@@ -199,21 +199,51 @@ Encounter choreography, fair ingress geometry, and strict player bounds implemen
   - Inset player movement limits ($X = \pm 13.5, Y = \pm 7.2$) to guarantee the full visible ship mesh footprint stays inside the camera viewport at all times (including banking, pitch, and Barrel Roll impulse).
 - Headless verification passed cleanly (exit code 0).
 
+### Screen-Pixel Target Picking + Physical Projectiles (Cut 6F)
+
+Screen-pixel target picking on Layer 16 implemented and validated:
+- **Screen-Space Target Picking:** Mouse pixel projects camera selection ray against dedicated `TargetArea` (Collision Layer 16). The nearest visible craft under the reticle resolves its exact current 3D centroid (`Option B: Target Centroid`).
+- **Fallback Aim Plane:** When aiming at empty space, targeting seamlessly falls back to the default distant aim plane ($Z = -40$).
+- **Physical Projectile Contract Preserved:** Firing remains 100% physical from alternating dual-cannon muzzles toward the resolved 3D point. No hitscan, no homing, no target-following post-launch.
+- **HUD Feedback:** Reticle lock indication displays target acquisition; HUD top banner displays real-time aim status.
+- **Manual player validation: PASS** (intuitive aiming on close and crossing targets; blue interceptor difficulty stems naturally from flight kinematics rather than projection distortion).
+
+### Transient Path Integration + Wave Cleanup + Roll Tuning (Cut 6G)
+
+Integrated authored Path3D trajectories into campaign flow, resolved wave cleanup semantics, and tuned roll cooldown:
+- **Transient Path3D Campaign Integration:** All 12 Waves across Stages 1, 2, and 3 route transient craft (**RAIDER**, **RAMMER**, **INTERCEPTOR**) through authored Godot `Path3D` curves with camera-relative entry ($Z \in [-25, -8]$).
+- **Two-Phase Wave Completion (Player-Driven Cleanup):** Wave clears strictly when required quota is met AND all active combatants are cleared.
+- **Barrel Roll Cooldown Tuning:** Cooldown set to $1.0\,\text{s}$.
+- **Manual player validation: PASS (Core mechanics validated; combat identified as substantially too easy / requiring increased concurrency, bullet pressure, and slowed POWER progression).**
+
+### Combat Pressure & POWER Tuning (Cut 6H)
+
+Comprehensive rebalancing of mechanical pressure and progression pacing:
+- **Enemy Concurrency Envelopes:**
+  - *Stage 1:* Typical active pressure 3–4 concurrent enemies (tightened timeline arrivals, 2 persistent STINGER anchors).
+  - *Stage 2:* Typical active pressure 4–5 concurrent enemies (2–3 persistent anchors + overlapping transient waves).
+  - *Stage 3:* Typical active pressure 5–6 concurrent enemies (3 persistent anchors + interleaved INTERCEPTOR/RAMMER/RAIDER waves).
+- **Hostile Projectile Suppression:**
+  - *STINGER (RED):* Ranged fire cadence increased to $1.1\text{s} - 1.9\text{s}$ at $36.0\,\text{units/s}$.
+  - *WEAVER (PURPLE):* Highly disruptive fire cadence increased to $0.85\text{s} - 1.5\text{s}$ at $38.0\,\text{units/s}$.
+- **Persistent Flight Activity:**
+  - STINGER strafe and diagonal sweep oscillation frequency boosted to $1.4\times$; active repositioning speed increased ($15\,\text{units/s}$ lateral, $24\,\text{units/s}$ depth) with shorter combat cycle ($8.0\text{s}$).
+  - WEAVER orbit frequency boosted to $1.75 - 1.9\times$ for lively multi-axis evasion.
+- **Selective Enemy Durability:**
+  - RAIDER: 3 HP (requires sustained tracking).
+  - INTERCEPTOR: 4 HP (rewarding continuous lead aim across crossing).
+  - RAMMER: 2 HP (fragile, rewards fast twitch interception).
+  - STINGER: 3 HP | WEAVER: 4 HP.
+- **POWER Progression Pacing:**
+  - Tuned `charge_to_tier_2 = 11.0` hits (slowed from 6.0) and `charge_to_tier_3 = 19.0` additional hits (slowed from 10.0), requiring 30 total continuous hits from zero.
+- **Audiovisual Revalidation Rule Recorded:** Mechanical pressure baseline must undergo a formal readability pass when representative audiovisual effects (trails, glow, explosions) are integrated.
+- **Headless verification passed cleanly (exit code 0).**
+
 ## ACTIVE
 
-### CUT 6 / 6A / 6B / 6C / 6D / 6D.1 / 6E / 6E.1 — Spawn-to-Engagement Corridors & Three-Stage Campaign Validation
+### CUT 6H — Combat Pressure & POWER Tuning (Under Manual Player Review)
 
-Manual player validation by Metal to confirm:
-1. **Spawn-to-Engagement Corridors:** Squads spawn at far sectors ($Z=-120$) and transition cleanly into distinct mid engagement sectors ($Z \in [-35, -45]$) without converging into a predictable central pre-aim spot.
-2. **Archetype Traversal Realization:**
-   - STINGERs hold distinct flanking positions (Left/Right) rather than centering.
-   - RAIDERs execute natural diagonal arcing passes across the screen matching ingress origin.
-   - RAMMERs & INTERCEPTORs inherit high-threat diving/crossing paths from their specific engagement sectors.
-3. **Formation Offsets:** V, Line, and Stagger formations maintain relative offsets through corridor transitions.
-4. **Reachability & Continuity:** Every enemy remains engageable within the dual-cannon firing envelope; all trajectories remain strictly $C^0$ continuous with zero snaps.
-5. **Player Bounds & Victory Authority:** Ship stays 100% inside screen bounds; Wave completion remains governed by required kill quotas.
-
-
+- Ready for Metal's manual playtest evaluation across all 3 Stages.
 
 ## PENDING
 

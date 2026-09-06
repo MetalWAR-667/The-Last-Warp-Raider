@@ -43,6 +43,8 @@ A spectacular shader that hides a hostile projectile is a failed shader.
 A detailed enemy that becomes unreadable while moving is worse than a
 simple enemy with a strong silhouette.
 
+> **Cross-System Revalidation Note:** Mechanical enemy and bullet density accepted during greybox testing (CUT 6H) must trigger a formal readability and combat-pressure rebalance pass once representative visual/audio assets (glow, trails, impact flashes, particle bursts, audio layering) are integrated.
+
 ## Vector Language
 
 Ships, enemies, defenses and structures should use deliberately simple

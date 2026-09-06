@@ -34,28 +34,37 @@ enum EntityState {
 	COMMITTED_PASS,      # High-speed committed charge / pass through near-player space
 	REPOSITIONING,       # Persistent targets (STINGER / WEAVER) smoothly changing combat position
 	RETREATING,          # Disengaging transiently or returning to deep space
-	EXITED               # Left combat volume / screen frustum, awaiting despawn
+	EXITED,              # Left combat volume / screen frustum, awaiting despawn
+	FOLLOWING_PATH       # CUT 6E.2: Following authored Path3D via PathFollow3D
 }
+
+# CUT 6E.2: Path3D Prototype Tracking
+var path_follow_node: PathFollow3D = null
+var is_path_driven: bool = false
+var path_speed: float = 38.0
+var path_duration_est: float = 4.0
+var path_route_name: String = ""
+var formation_local_offset: Vector3 = Vector3.ZERO
 
 # =========================================================================
 # PARAMETRIC FLIGHT PATTERN DICTIONARY
 # =========================================================================
 const FLIGHT_PATTERNS := {
-	# --- STINGER PATTERNS ---
+	# --- STINGER PATTERNS (Active lateral/depth ranged pressure) ---
 	"stinger_strafe": {
 		"type": PatternType.STRAFE,
 		"speed_z": 28.0,
-		"amplitude_x": 10.0,
-		"amplitude_y": 0.4,
-		"frequency": 1.0,
+		"amplitude_x": 11.5,
+		"amplitude_y": 1.2,
+		"frequency": 1.4,
 		"speed_profile": SpeedProfile.CONSTANT,
 	},
 	"stinger_diagonal": {
 		"type": PatternType.DIAGONAL,
 		"speed_z": 28.0,
-		"amplitude_x": 12.0,
-		"amplitude_y": 4.5,
-		"frequency": 1.0,
+		"amplitude_x": 13.0,
+		"amplitude_y": 5.5,
+		"frequency": 1.4,
 		"speed_profile": SpeedProfile.CONSTANT,
 	},
 	
@@ -117,23 +126,23 @@ const FLIGHT_PATTERNS := {
 		"speed_profile": SpeedProfile.VIOLENT_COMMIT,
 	},
 	
-	# --- WEAVER PATTERNS ---
+	# --- WEAVER PATTERNS (Harmonic multi-axis evasive flight) ---
 	"weaver_orbit": {
 		"type": PatternType.WEAVE_ORBIT,
-		"speed_z": 26.0,
-		"amplitude_x": 12.0,
-		"amplitude_y": 5.0,
-		"amplitude_z": 12.0,
-		"frequency": 1.3,
+		"speed_z": 28.0,
+		"amplitude_x": 13.5,
+		"amplitude_y": 6.0,
+		"amplitude_z": 14.0,
+		"frequency": 1.75,
 		"speed_profile": SpeedProfile.CONSTANT,
 	},
 	"weaver_orbit_wide": {
 		"type": PatternType.WEAVE_ORBIT,
-		"speed_z": 26.0,
-		"amplitude_x": 15.0,
-		"amplitude_y": 6.0,
-		"amplitude_z": 14.0,
-		"frequency": 1.5,
+		"speed_z": 28.0,
+		"amplitude_x": 16.5,
+		"amplitude_y": 7.0,
+		"amplitude_z": 16.0,
+		"frequency": 1.9,
 		"speed_profile": SpeedProfile.CONSTANT,
 	},
 	
@@ -173,7 +182,7 @@ var target_combat_pos: Vector3 = Vector3.ZERO
 var attack_exit_vector: Vector3 = Vector3.ZERO
 var attack_prepare_timer: float = 0.0
 var combat_lifespan: float = 0.0
-var max_combat_lifespan: float = 14.0 # Continuous repositioning interval
+var max_combat_lifespan: float = 8.0 # Active repositioning interval (reduced from 14.0s for lively movement)
 
 # Transient phase & origin tracking
 var phase_origin: Vector3 = Vector3.ZERO
@@ -217,7 +226,7 @@ signal enemy_escaped(enemy_instance: GreyboxTarget)
 func _ready() -> void:
 	health = max_health
 	bob_offset = randf() * TAU
-	shoot_timer = randf_range(fire_interval_min * 0.5, fire_interval_max)
+	shoot_timer = randf_range(fire_interval_min * 0.4, fire_interval_max)
 	move_time = phase_offset
 	combat_lifespan = 0.0
 	curve_dir = -1.0 if randf() < 0.5 else 1.0
@@ -267,6 +276,41 @@ func set_archetype_and_pattern(arch: Archetype, p_id: String, phase: float = 0.0
 	pattern_id = p_id
 	phase_offset = phase
 	move_time = phase
+	
+	# CUT 6H Archetype Stat & Firing Tuning
+	match archetype:
+		Archetype.STINGER:
+			max_health = 3
+			can_shoot = true
+			fire_interval_min = 1.1
+			fire_interval_max = 1.9
+			bullet_speed = 36.0
+		Archetype.RAIDER:
+			max_health = 3
+			can_shoot = true
+			fire_interval_min = 1.4
+			fire_interval_max = 2.4
+			bullet_speed = 36.0
+		Archetype.RAMMER:
+			max_health = 2
+			can_shoot = false
+			bullet_speed = 40.0
+		Archetype.WEAVER:
+			max_health = 4
+			can_shoot = true
+			fire_interval_min = 0.85
+			fire_interval_max = 1.5
+			bullet_speed = 38.0
+		Archetype.INTERCEPTOR:
+			max_health = 4
+			can_shoot = true
+			fire_interval_min = 1.2
+			fire_interval_max = 2.0
+			bullet_speed = 40.0
+			
+	health = max_health
+	shoot_timer = randf_range(fire_interval_min * 0.4, fire_interval_max)
+	
 	_setup_materials()
 	if mesh_instance:
 		mesh_instance.material_override = normal_mat
@@ -289,6 +333,23 @@ func init_far_spawn(target_x: float, target_y: float, target_z: float, spawn_z: 
 	hunt_timer = randf_range(1.0, 2.0)
 	attack_prepare_timer = randf_range(1.2, 2.5) + phase_offset
 
+# CUT 6E.2: Path3D Prototype Initializer
+func init_path_follow(p_follow: PathFollow3D, route_name: String, local_offset: Vector3 = Vector3.ZERO, spd: float = 38.0) -> void:
+	path_follow_node = p_follow
+	is_path_driven = true
+	path_route_name = route_name
+	formation_local_offset = local_offset
+	path_speed = spd
+	state = EntityState.FOLLOWING_PATH
+	
+	global_transform = path_follow_node.global_transform
+	if formation_local_offset != Vector3.ZERO:
+		position += formation_local_offset
+	
+	last_position = position
+	has_last_position = true
+	pass_progress = 0.0
+
 func _process(delta: float) -> void:
 	_process_lifecycle_and_movement(delta)
 	_diagnose_motion_continuity(delta)
@@ -299,9 +360,14 @@ func _process(delta: float) -> void:
 		if flash_timer <= 0.0 and mesh_instance:
 			mesh_instance.material_override = dive_mat if state == EntityState.COMMITTED_PASS else normal_mat
 	
-	# Only fire while in active combat or during committed dive / passes
-	if can_shoot and (state == EntityState.IN_COMBAT or state == EntityState.HUNTING or state == EntityState.COMMITTED_PASS):
-		_process_shooting(delta)
+	# Only fire while in active combat, hunting, committed dive / passes, or during combat section of path
+	if can_shoot:
+		if state == EntityState.IN_COMBAT or state == EntityState.HUNTING or state == EntityState.COMMITTED_PASS:
+			_process_shooting(delta)
+		elif state == EntityState.FOLLOWING_PATH and path_follow_node:
+			# Fire during the combat engagement section of the path (ratio 0.25 to 0.75)
+			if path_follow_node.progress_ratio >= 0.25 and path_follow_node.progress_ratio <= 0.75:
+				_process_shooting(delta)
 
 func _process_lifecycle_and_movement(delta: float) -> void:
 	move_time += delta
@@ -309,6 +375,9 @@ func _process_lifecycle_and_movement(delta: float) -> void:
 	var transit_spd: float = pattern_data.get("speed_z", 28.0)
 	
 	match state:
+		EntityState.FOLLOWING_PATH:
+			_process_path_follow_movement(delta)
+			
 		EntityState.SPAWNING_APPROACH:
 			# 1. FAR SPAWN -> CONTINUOUS FLIGHT TO COMBAT DEPTH
 			position.z = move_toward(position.z, target_combat_pos.z, transit_spd * delta)
@@ -535,10 +604,10 @@ func _trigger_persistent_reposition() -> void:
 	)
 
 func _process_persistent_reposition(delta: float) -> void:
-	# Continuous flight to new anchor without snapping
-	position.x = move_toward(position.x, target_combat_pos.x, 9.0 * delta)
-	position.y = move_toward(position.y, target_combat_pos.y, 9.0 * delta)
-	position.z = move_toward(position.z, target_combat_pos.z, 16.0 * delta)
+	# Continuous flight to new anchor without snapping (tuned for active combat in CUT 6H)
+	position.x = move_toward(position.x, target_combat_pos.x, 15.0 * delta)
+	position.y = move_toward(position.y, target_combat_pos.y, 15.0 * delta)
+	position.z = move_toward(position.z, target_combat_pos.z, 24.0 * delta)
 	
 	if position.distance_to(target_combat_pos) < 0.8:
 		base_pos = target_combat_pos
@@ -547,6 +616,8 @@ func _process_persistent_reposition(delta: float) -> void:
 func _handle_escape_exit() -> void:
 	state = EntityState.EXITED
 	# Transient escape is NOT a player kill
+	if path_follow_node and is_instance_valid(path_follow_node):
+		path_follow_node.queue_free()
 	enemy_escaped.emit(self)
 	queue_free()
 
@@ -567,15 +638,71 @@ func _diagnose_motion_continuity(delta: float) -> void:
 	
 	last_position = position
 
+func _process_path_follow_movement(delta: float) -> void:
+	if not path_follow_node or not is_instance_valid(path_follow_node):
+		_handle_escape_exit()
+		return
+	
+	# Speed profile evaluation along path progress ratio (0.0 to 1.0)
+	var r = path_follow_node.progress_ratio
+	var current_step_speed = path_speed
+	
+	match archetype:
+		Archetype.RAIDER:
+			# Fast ingress -> slightly slower engagement section -> fast egress
+			if r < 0.25:
+				current_step_speed = path_speed * 1.25
+			elif r < 0.75:
+				current_step_speed = path_speed * 0.85
+			else:
+				current_step_speed = path_speed * 1.35
+		Archetype.RAMMER:
+			# Fast approach -> brief tension slowdown -> dynamic player-sampled COMMIT
+			if r < 0.35:
+				current_step_speed = path_speed * 0.9
+			elif r < 0.55:
+				current_step_speed = path_speed * 0.7
+			else:
+				# Transition to dynamic player-sampled committed attack pass
+				var player = get_tree().get_first_node_in_group("player") as PlayerShip
+				var target_pos = player.global_position if player else Vector3.ZERO
+				_commit_rammer_attack(target_pos, 54.0)
+				return
+		Archetype.INTERCEPTOR:
+			# Steady entry -> fast crossing
+			if r < 0.3:
+				current_step_speed = path_speed * 0.95
+			else:
+				current_step_speed = path_speed * 1.35
+	
+	# Advance PathFollow3D progress in world units
+	path_follow_node.progress += current_step_speed * delta
+	
+	# Match PathFollow3D global transform + local formation offset
+	global_transform = path_follow_node.global_transform
+	if formation_local_offset != Vector3.ZERO:
+		# Apply offset in local rotated space
+		var rot_basis = path_follow_node.global_transform.basis
+		global_position += rot_basis * formation_local_offset
+	
+	pass_progress = path_follow_node.progress_ratio
+	
+	# Check egress / path completion
+	if path_follow_node.progress_ratio >= 0.999 or position.z >= attack_exit_z or absf(position.x) > 32.0:
+		_handle_escape_exit()
+
 func _update_debug_label() -> void:
 	if not debug_label_3d:
 		return
 	debug_label_3d.visible = debug_overlay_visible
 	if debug_overlay_visible:
-		var state_str = ["SPAWN", "COMBAT", "HUNT", "DIVE", "REPOS", "RETREAT", "EXIT"][clampi(state, 0, 6)]
+		var state_str = ["SPAWN", "COMBAT", "HUNT", "DIVE", "REPOS", "RETREAT", "EXIT", "PATH"][clampi(state, 0, 7)]
 		var arch_str = ["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][clampi(archetype, 0, 4)]
-		var progress_str = "prog: %.2f" % pass_progress if state == EntityState.IN_COMBAT else ("hunt: %.1f" % hunt_timer if state == EntityState.HUNTING else "v: %.0f" % committed_velocity.length())
-		debug_label_3d.text = "%s | %s [%s]\n%s → %s | %s" % [arch_str, state_str, progress_str, spawn_sector_name, engagement_sector_name, pattern_id]
+		var progress_str = "prog: %.2f" % pass_progress if (state == EntityState.IN_COMBAT or state == EntityState.FOLLOWING_PATH) else ("hunt: %.1f" % hunt_timer if state == EntityState.HUNTING else "v: %.0f" % committed_velocity.length())
+		if state == EntityState.FOLLOWING_PATH:
+			debug_label_3d.text = "%s | %s [%s]\nPATH: %s | spd: %.0f" % [arch_str, state_str, progress_str, path_route_name, path_speed]
+		else:
+			debug_label_3d.text = "%s | %s [%s]\n%s → %s | %s" % [arch_str, state_str, progress_str, spawn_sector_name, engagement_sector_name, pattern_id]
 
 func _process_shooting(delta: float) -> void:
 	shoot_timer -= delta
@@ -623,6 +750,8 @@ func take_hit(damage: int = 1, from_power: int = 1) -> void:
 
 func _destroy() -> void:
 	# Explicit PLAYER KILL
+	if path_follow_node and is_instance_valid(path_follow_node):
+		path_follow_node.queue_free()
 	enemy_destroyed.emit(self)
 	queue_free()
 

@@ -1,17 +1,17 @@
-[gd_scene load_steps=14 format=3 uid="uid://b6p4t1m8k5y3w"]
+[gd_scene format=3 uid="uid://b6p4t1m8k5y3w"]
 
-[ext_resource type="Script" path="res://src/greybox_arena.gd" id="1_arena"]
-[ext_resource type="PackedScene" uid="uid://e4k7v8a2n9m1c" path="res://src/player_ship.tscn" id="2_player"]
-[ext_resource type="Script" path="res://src/aim_reticle.gd" id="4_reticle"]
-[ext_resource type="Script" path="res://src/starfield.gd" id="5_starfield"]
-[ext_resource type="PackedScene" uid="uid://c8m3v7x9y1k2p" path="res://src/celestial_body.tscn" id="6_planet"]
+[ext_resource type="Script" uid="uid://bn3aryjsfbahd" path="res://src/greybox_arena.gd" id="1_arena"]
+[ext_resource type="PackedScene" uid="uid://86db6ds32rak" path="res://src/player_ship.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="4_reticle"]
+[ext_resource type="Script" uid="uid://cyhgprgk5oe7k" path="res://src/starfield.gd" id="5_starfield"]
+[ext_resource type="PackedScene" uid="uid://c8m3v7yay1k2p" path="res://src/celestial_body.tscn" id="6_planet"]
 [ext_resource type="AudioStream" uid="uid://c3js0tbdr2um7" path="res://assets/sound/voice/enemy_forces_approaching.wav" id="7_voice"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
-background_color = Color(0.015, 0.02, 0.05, 1.0)
+background_color = Color(0.015, 0.02, 0.05, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.5, 0.6, 0.8, 1.0)
+ambient_light_color = Color(0.5, 0.6, 0.8, 1)
 glow_enabled = true
 glow_intensity = 0.85
 glow_strength = 1.05
@@ -25,8 +25,8 @@ inner_radius = 0.9
 outer_radius = 1.1
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grid"]
-shading_mode = 0
 blend_mode = 1
+shading_mode = 0
 albedo_color = Color(0.08, 0.2, 0.38, 0.45)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
@@ -37,53 +37,104 @@ size = Vector2(90, 180)
 material = SubResource("StandardMaterial3D_grid")
 size = Vector2(90, 180)
 
-[node name="GreyboxArena" type="Node3D"]
+[sub_resource type="Curve3D" id="Curve3D_raider_cross_arc"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -24.865997, -9.97544, -16.279863, -5, 1, 15, 5, -1, -15, -0.92177963, 3, -25.177708, -4, 0, 10, 4, 0, -10, 4.3594894, 2.7177124, -19.432549, -3, -1, 10, 3, 1, -10, -9.728119, -2.3685162, -6.4694324, 0, 0, 0, 0, 0, 0, 24, 7.372532, 14),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_raider_cross_arc_mirror"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 24.865997, -9.97544, -16.279863, 5, 1, 15, -5, -1, -15, 0.92177963, 3, -25.177708, 4, 0, 10, -4, 0, -10, -4.3594894, 2.7177124, -19.432549, 3, -1, 10, -3, 1, -10, 9.728119, -2.3685162, -6.4694324, 0, 0, 0, 0, 0, 0, -24, 7.372532, 14),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_rammer_dive"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 10, -25.166008, 0, 2, 15, 0, -2, -15, 0, 6, -21.091787, 0, 1, 8, 0, -1, -8, 0, 2, -15.755962, 0, 0, 4, 0, 0, -4, 0, -1, -10, 0, 0, 0, 0, 0, 0, 0, -4, 16),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_interceptor_cross"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 20, 4, -8.064217, 4, 1, 15, -4, -1, -15, 12, 2, -12.300776, 4, 0, 10, -4, 0, -10, 3, 2.522995, -5.65057, 3, -1, 8, -3, 1, -8, -6, -2, -18, 0, 0, 0, 0, 0, 0, -22, -4, 14),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_interceptor_cross_mirror"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -20, 4, -8.064217, -4, 1, 15, 4, -1, -15, -12, 2, -12.300776, -4, 0, 10, 4, 0, -10, -3, 2.522995, -5.65057, -3, -1, 8, 3, 1, -8, 6, -2, -18, 0, 0, 0, 0, 0, 0, 22, -4, 14),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[node name="GreyboxArena" type="Node3D" unique_id=17471473]
 script = ExtResource("1_arena")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1473236569]
 environment = SubResource("Environment_main")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1709255525]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 10, 20, 10)
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=2013972535]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 12)
 current = true
 fov = 65.0
 
-[node name="Starfield" type="Node3D" parent="."]
+[node name="Starfield" type="Node3D" parent="." unique_id=1716180430]
 script = ExtResource("5_starfield")
 star_count = 500
 base_speed = 38.0
 
-[node name="CelestialBody" parent="." instance=ExtResource("6_planet")]
+[node name="CelestialBody" parent="." unique_id=457201994 instance=ExtResource("6_planet")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4, -130)
 visible = false
 
-[node name="HeroAudioPlayer" type="AudioStreamPlayer" parent="."]
+[node name="HeroAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=1322438488]
 stream = ExtResource("7_voice")
 volume_db = -2.0
 
-[node name="PlayerShip" parent="." instance=ExtResource("2_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+[node name="PlayerShip" parent="." unique_id=568233690 instance=ExtResource("2_player")]
 
-[node name="Reticle3DMarker" type="MeshInstance3D" parent="."]
+[node name="Reticle3DMarker" type="MeshInstance3D" parent="." unique_id=1240553400]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, -40)
 mesh = SubResource("TorusMesh_reticle")
 
-[node name="DepthGridFloor" type="MeshInstance3D" parent="."]
+[node name="DepthGridFloor" type="MeshInstance3D" parent="." unique_id=496364416]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -12, -40)
 mesh = SubResource("PlaneMesh_floor")
 
-[node name="DepthGridCeiling" type="MeshInstance3D" parent="."]
+[node name="DepthGridCeiling" type="MeshInstance3D" parent="." unique_id=1422203539]
 transform = Transform3D(1, 0, 0, 0, -1, 8.74228e-08, 0, -8.74228e-08, -1, 0, 12, -40)
 mesh = SubResource("PlaneMesh_ceiling")
 
-[node name="Targets" type="Node3D" parent="."]
+[node name="Targets" type="Node3D" parent="." unique_id=485618067]
 
-[node name="CanvasLayer" type="CanvasLayer" parent="."]
+[node name="FlightPaths" type="Node3D" parent="." unique_id=390568246]
 
-[node name="ScreenHitFlash" type="ColorRect" parent="CanvasLayer"]
+[node name="RaiderPath_Arc" type="Path3D" parent="FlightPaths" unique_id=386898373]
+curve = SubResource("Curve3D_raider_cross_arc")
+
+[node name="RaiderPath_Arc_Mirror" type="Path3D" parent="FlightPaths" unique_id=386898374]
+curve = SubResource("Curve3D_raider_cross_arc_mirror")
+
+[node name="RammerPath_Dive" type="Path3D" parent="FlightPaths" unique_id=423037738]
+curve = SubResource("Curve3D_rammer_dive")
+
+[node name="InterceptorPath_Cross" type="Path3D" parent="FlightPaths" unique_id=683338558]
+curve = SubResource("Curve3D_interceptor_cross")
+
+[node name="InterceptorPath_Cross_Mirror" type="Path3D" parent="FlightPaths" unique_id=683338559]
+curve = SubResource("Curve3D_interceptor_cross_mirror")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1070682254]
+
+[node name="ScreenHitFlash" type="ColorRect" parent="CanvasLayer" unique_id=354280386]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -92,7 +143,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 0, 0, 0)
 
-[node name="AimReticle" type="Control" parent="CanvasLayer"]
+[node name="AimReticle" type="Control" parent="CanvasLayer" unique_id=1081170232]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -102,28 +153,28 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("4_reticle")
 
-[node name="DebugLabel" type="Label" parent="CanvasLayer"]
+[node name="DebugLabel" type="Label" parent="CanvasLayer" unique_id=315341750]
 offset_left = 20.0
 offset_top = 20.0
 offset_right = 700.0
 offset_bottom = 80.0
 text = "CUT 6: THREE-STAGE MULTI-WAVE FLOW"
 
-[node name="StageLabel" type="Label" parent="CanvasLayer"]
+[node name="StageLabel" type="Label" parent="CanvasLayer" unique_id=101530005]
 offset_left = 20.0
 offset_top = 80.0
 offset_right = 500.0
 offset_bottom = 105.0
 text = "STAGE 1 — DEEP SPACE"
 
-[node name="WaveLabel" type="Label" parent="CanvasLayer"]
+[node name="WaveLabel" type="Label" parent="CanvasLayer" unique_id=1731496240]
 offset_left = 20.0
 offset_top = 105.0
 offset_right = 300.0
 offset_bottom = 130.0
 text = "WAVE 1 / 4"
 
-[node name="WaveProgressBar" type="ProgressBar" parent="CanvasLayer"]
+[node name="WaveProgressBar" type="ProgressBar" parent="CanvasLayer" unique_id=1742713542]
 offset_left = 20.0
 offset_top = 130.0
 offset_right = 240.0
@@ -131,14 +182,14 @@ offset_bottom = 138.0
 max_value = 24.0
 show_percentage = false
 
-[node name="PowerLabel" type="Label" parent="CanvasLayer"]
+[node name="PowerLabel" type="Label" parent="CanvasLayer" unique_id=2143063979]
 offset_left = 20.0
 offset_top = 150.0
 offset_right = 500.0
 offset_bottom = 175.0
 text = "WEAPON: POWER I"
 
-[node name="PowerBar" type="ProgressBar" parent="CanvasLayer"]
+[node name="PowerBar" type="ProgressBar" parent="CanvasLayer" unique_id=1695903165]
 offset_left = 20.0
 offset_top = 178.0
 offset_right = 240.0
@@ -146,14 +197,15 @@ offset_bottom = 188.0
 max_value = 6.0
 show_percentage = false
 
-[node name="RollLabel" type="Label" parent="CanvasLayer"]
+[node name="RollLabel" type="Label" parent="CanvasLayer" unique_id=958963499]
 offset_left = 20.0
 offset_top = 196.0
 offset_right = 400.0
 offset_bottom = 220.0
 text = "ROLL: [READY] (Shift / Q / E)"
 
-[node name="BannerLabel" type="Label" parent="CanvasLayer"]
+[node name="BannerLabel" type="Label" parent="CanvasLayer" unique_id=849971126]
+visible = false
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -165,6 +217,5 @@ offset_right = 300.0
 offset_bottom = -100.0
 grow_horizontal = 2
 grow_vertical = 2
-horizontal_alignment = 1
 text = "STAGE 1 — DEEP SPACE"
-visible = false
+horizontal_alignment = 1

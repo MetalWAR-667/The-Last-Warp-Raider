@@ -19,8 +19,8 @@ var invulnerability_timer: float = 0.0
 var current_velocity: Vector3 = Vector3.ZERO
 
 
-# Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B)
-@export var barrel_roll_cooldown_max: float = 2.5
+# Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B / 6G)
+@export var barrel_roll_cooldown_max: float = 1.0
 @export var barrel_roll_duration: float = 0.45
 @export var barrel_roll_invuln_duration: float = 0.38
 var barrel_roll_cooldown: float = 0.0
@@ -28,11 +28,11 @@ var is_barrel_rolling: bool = false
 var barrel_roll_timer: float = 0.0
 var roll_direction: float = 1.0 # +1 right, -1 left
 
-# POWER Loop System (Tiers I, II, III)
+# POWER Loop System (Tiers I, II, III) - Tuned for CUT 6H denser combat
 @export var power_level: int = 1
 @export var power_charge: float = 0.0
-@export var charge_to_tier_2: float = 6.0  # 6 hits to reach POWER II
-@export var charge_to_tier_3: float = 10.0 # 10 additional hits to reach POWER III
+@export var charge_to_tier_2: float = 11.0  # 11 confirmed hits to reach POWER II (slowed from 6.0)
+@export var charge_to_tier_3: float = 19.0 # 19 additional confirmed hits to reach POWER III (slowed from 10.0)
 
 @onready var mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var left_cannon: Marker3D = $LeftCannon

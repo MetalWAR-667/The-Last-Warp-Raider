@@ -28,6 +28,12 @@ enum StageID {
 @onready var celestial_body: CelestialBody = $CelestialBody
 @onready var audio_player: AudioStreamPlayer = $HeroAudioPlayer
 @onready var targets_root: Node3D = $Targets
+@onready var flight_paths_root: Node3D = $FlightPaths
+@onready var raider_path_node: Path3D = $FlightPaths/RaiderPath_Arc
+@onready var raider_path_mirror_node: Path3D = $FlightPaths/RaiderPath_Arc_Mirror
+@onready var rammer_path_node: Path3D = $FlightPaths/RammerPath_Dive
+@onready var interceptor_path_node: Path3D = $FlightPaths/InterceptorPath_Cross
+@onready var interceptor_path_mirror_node: Path3D = $FlightPaths/InterceptorPath_Cross_Mirror
 
 var target_scene = preload("res://src/greybox_target.tscn")
 var sound_approaching = preload("res://assets/sound/voice/enemy_forces_approaching.wav")
@@ -155,6 +161,7 @@ var required_archetype: GreyboxTarget.Archetype = GreyboxTarget.Archetype.STINGE
 var required_pattern_id: String = "stinger_strafe"
 var required_spawn_sector: SpawnSector = SpawnSector.FAR_CENTER
 var required_engagement_sector: EngagementSector = EngagementSector.MID_CENTER
+var is_wave_cleanup_phase: bool = false
 
 # Authored Timeline Events Array
 var wave_timeline: Array = []
@@ -183,26 +190,106 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
 		elif event.keycode == KEY_5:
 			_start_isolated_test_archetype(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+		elif event.keycode == KEY_6:
+			# Direct Comparison: Current Parametric RAIDER
+			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+		elif event.keycode == KEY_7:
+			# Direct Comparison: Path3D RAIDER (Reference Route)
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 1)
+		elif event.keycode == KEY_Y:
+			# Path3D RAIDER (Mirrored Variant Route)
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", 38.0, 1)
+		elif event.keycode == KEY_8:
+			# Direct Comparison: Path3D RAMMER (Hybrid Ingress -> Dynamic Commit)
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", 44.0, 1)
+		elif event.keycode == KEY_9:
+			# Direct Comparison: Path3D INTERCEPTOR (Reference Crossing)
+			_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", 48.0, 1)
+		elif event.keycode == KEY_U:
+			# Path3D INTERCEPTOR (Mirrored Variant Crossing)
+			_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", 48.0, 1)
+		elif event.keycode == KEY_P:
+			# Formation Experiment: 3 RAIDERs following RaiderPath_Arc with offset
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 3)
 		elif event.keycode == KEY_0:
 			_start_stage(StageID.STAGE_1_DEEP_SPACE)
 
 var is_isolated_test_mode: bool = false
 var isolated_test_name: String = ""
+var isolated_path_test_route: String = ""
+var isolated_path_test_arch: GreyboxTarget.Archetype = GreyboxTarget.Archetype.RAIDER
+var isolated_path_test_spd: float = 38.0
+var isolated_path_test_count: int = 1
+var is_path_test_mode: bool = false
 
 func _start_isolated_test_archetype(arch: GreyboxTarget.Archetype, p_id: String, s_sec: SpawnSector = SpawnSector.FAR_LEFT, e_sec: EngagementSector = EngagementSector.MID_LEFT) -> void:
 	is_isolated_test_mode = true
-	isolated_test_name = "%s [%s]" % [["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][arch], p_id]
+	is_path_test_mode = false
+	isolated_test_name = "PARAMETRIC: %s [%s]" % [["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][arch], p_id]
 	_clear_targets()
 	wave_timeline.clear()
 	pressure_templates.clear()
 	_setup_wave_requirements(999, 1, arch, p_id, s_sec, e_sec, 1, 3.0)
 	_add_pressure_template(arch, p_id, s_sec, e_sec)
 	_spawn_squad(arch, p_id, s_sec, e_sec, FormationType.SOLO, 1, false)
-	_show_banner("TEST MODE: %s" % isolated_test_name, Color(0.2, 2.5, 1.2), 2.0)
+	_show_banner("TEST: %s" % isolated_test_name, Color(0.2, 2.5, 1.2), 2.0)
+
+func _start_isolated_path_test(arch: GreyboxTarget.Archetype, route_node_name: String, spd: float = 38.0, count: int = 1) -> void:
+	is_isolated_test_mode = true
+	is_path_test_mode = true
+	isolated_path_test_route = route_node_name
+	isolated_path_test_arch = arch
+	isolated_path_test_spd = spd
+	isolated_path_test_count = count
+	var arch_str = ["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][arch]
+	isolated_test_name = "PATH3D: %s (%s, cnt: %d)" % [arch_str, route_node_name, count]
+	_clear_targets()
+	wave_timeline.clear()
+	pressure_templates.clear()
+	pressure_spawn_cooldown = 4.0
+	_spawn_path_squad(arch, route_node_name, spd, count, false)
+	_show_banner("TEST: %s" % isolated_test_name, Color(0.3, 2.5, 3.0), 2.0)
+
+func _spawn_path_squad(arch: GreyboxTarget.Archetype, route_node_name: String, spd: float, count: int, is_required: bool = false) -> void:
+	var path_node: Path3D = null
+	if flight_paths_root:
+		path_node = flight_paths_root.get_node_or_null(route_node_name) as Path3D
+	if not path_node:
+		push_error("[CUT 6G] Flight path node not found: %s" % route_node_name)
+		return
+	
+	for i in range(count):
+		# Create PathFollow3D under the Path3D
+		var p_follow = PathFollow3D.new()
+		p_follow.loop = false
+		p_follow.rotation_mode = PathFollow3D.ROTATION_ORIENTED
+		p_follow.use_model_front = false
+		path_node.add_child(p_follow)
+		
+		# For multi-craft squad, apply progress offset along the curve
+		var progress_offset = float(i) * 6.5 # 6.5 units offset along curve
+		p_follow.progress = progress_offset
+		
+		var t = target_scene.instantiate() as GreyboxTarget
+		targets_root.add_child(t)
+		t.is_required_target = is_required
+		t.set_archetype_and_pattern(arch, route_node_name, 0.0)
+		
+		# Connect signals
+		t.enemy_destroyed.connect(_on_enemy_destroyed)
+		t.enemy_escaped.connect(_on_enemy_escaped)
+		
+		var lateral_offset = Vector3.ZERO
+		if count > 1 and i > 0:
+			var side = -1.0 if (i % 2 == 1) else 1.0
+			lateral_offset = Vector3(side * 1.8, (float(i) * 0.4), 0.0)
+		
+		t.init_path_follow(p_follow, route_node_name, lateral_offset, spd)
 
 func _start_wave(wave_index: int) -> void:
 	current_wave_idx = wave_index
 	is_wave_intermission = false
+	is_wave_cleanup_phase = false
 	wave_timer = 0.0
 	wave_timeline.clear()
 	wave_timeline_idx = 0
@@ -314,43 +401,58 @@ func _clamp_safe_combat_depth_point(pt: Vector3) -> Vector3:
 	)
 
 func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSector, e_sector: EngagementSector, formation: FormationType, count: int, is_required: bool = false, phase_step: float = 0.2) -> void:
-	var base_far_pt = _resolve_spawn_sector_pos(s_sector)
-	var base_combat_pt = _resolve_engagement_sector_pos(e_sector, arch)
-	
-	var s_name = _get_spawn_sector_name(s_sector)
-	var e_name = _get_engagement_sector_name(e_sector)
-	
-	# Compute natural lateral traversal direction: if entering from left, curve toward right (+1.0); if right, curve toward left (-1.0)
-	var natural_curve_dir = 1.0 if base_far_pt.x < 0 else -1.0
-	
-	for i in range(count):
-		var offset_spawn = Vector3.ZERO
-		var offset_combat = Vector3.ZERO
-		var member_phase = float(i) * phase_step
-		
-		match formation:
-			FormationType.SOLO:
-				pass
-			FormationType.V:
-				var side = -1.0 if (i % 2 == 1) else 1.0
-				var tier = float((i + 1) / 2)
-				offset_spawn = Vector3(side * tier * 2.8, tier * 1.2, -tier * 4.0)
-				offset_combat = Vector3(side * tier * 2.0, tier * 0.8, 0.0)
-			FormationType.LINE_H:
-				var x_span = (float(i) - float(count - 1) * 0.5) * 3.5
-				offset_spawn = Vector3(x_span, 0.0, 0.0)
-				offset_combat = Vector3(x_span * 0.7, 0.0, 0.0)
-			FormationType.STAGGER:
-				offset_spawn = Vector3(float(i) * 2.5, float(i) * 1.5, -float(i) * 5.0)
-				offset_combat = Vector3(float(i) * 1.8, float(i) * 0.8, 0.0)
-			FormationType.COLUMN:
-				offset_spawn = Vector3(0.0, 0.0, -float(i) * 8.0)
-				offset_combat = Vector3(0.0, 0.0, 0.0)
-		
-		var final_spawn = _clamp_safe_spawn_point(base_far_pt + offset_spawn)
-		var final_combat = _clamp_safe_combat_depth_point(base_combat_pt + offset_combat)
-		
-		_spawn_enemy(final_combat, arch, p_id, member_phase, is_required, -120.0, final_spawn, s_name, e_name, natural_curve_dir)
+	match arch:
+		GreyboxTarget.Archetype.RAIDER:
+			var route = "RaiderPath_Arc"
+			if p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_RIGHT, SpawnSector.FAR_UPPER_RIGHT, SpawnSector.FAR_LOWER_RIGHT]:
+				route = "RaiderPath_Arc_Mirror"
+			_spawn_path_squad(arch, route, 38.0, count, is_required)
+			return
+		GreyboxTarget.Archetype.RAMMER:
+			_spawn_path_squad(arch, "RammerPath_Dive", 44.0, count, is_required)
+			return
+		GreyboxTarget.Archetype.INTERCEPTOR:
+			var route = "InterceptorPath_Cross"
+			if p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_LEFT, SpawnSector.FAR_UPPER_LEFT, SpawnSector.FAR_LOWER_LEFT]:
+				route = "InterceptorPath_Cross_Mirror"
+			_spawn_path_squad(arch, route, 48.0, count, is_required)
+			return
+		_:
+			# STINGER & WEAVER (Persistent targets using continuous parametric corridor approach)
+			var base_far_pt = _resolve_spawn_sector_pos(s_sector)
+			var base_combat_pt = _resolve_engagement_sector_pos(e_sector, arch)
+			var s_name = _get_spawn_sector_name(s_sector)
+			var e_name = _get_engagement_sector_name(e_sector)
+			var natural_curve_dir = 1.0 if base_far_pt.x < 0 else -1.0
+			
+			for i in range(count):
+				var offset_spawn = Vector3.ZERO
+				var offset_combat = Vector3.ZERO
+				var member_phase = float(i) * phase_step
+				
+				match formation:
+					FormationType.SOLO:
+						pass
+					FormationType.V:
+						var side = -1.0 if (i % 2 == 1) else 1.0
+						var tier = float((i + 1) / 2)
+						offset_spawn = Vector3(side * tier * 2.8, tier * 1.2, -tier * 4.0)
+						offset_combat = Vector3(side * tier * 2.0, tier * 0.8, 0.0)
+					FormationType.LINE_H:
+						var x_span = (float(i) - float(count - 1) * 0.5) * 3.5
+						offset_spawn = Vector3(x_span, 0.0, 0.0)
+						offset_combat = Vector3(x_span * 0.7, 0.0, 0.0)
+					FormationType.STAGGER:
+						offset_spawn = Vector3(float(i) * 2.5, float(i) * 1.5, -float(i) * 5.0)
+						offset_combat = Vector3(float(i) * 1.8, float(i) * 0.8, 0.0)
+					FormationType.COLUMN:
+						offset_spawn = Vector3(0.0, 0.0, -float(i) * 8.0)
+						offset_combat = Vector3(0.0, 0.0, 0.0)
+				
+				var final_spawn = _clamp_safe_spawn_point(base_far_pt + offset_spawn)
+				var final_combat = _clamp_safe_combat_depth_point(base_combat_pt + offset_combat)
+				
+				_spawn_enemy(final_combat, arch, p_id, member_phase, is_required, -120.0, final_spawn, s_name, e_name, natural_curve_dir)
 
 func _spawn_enemy(combat_pos: Vector3, arch: GreyboxTarget.Archetype, p_id: String, phase: float = 0.0, is_required: bool = false, far_spawn_z: float = -120.0, explicit_spawn_pos: Vector3 = Vector3.ZERO, s_name: String = "FAR_C", e_name: String = "MID_C", initial_curve_dir: float = 0.0) -> void:
 	if not target_scene:
@@ -389,136 +491,183 @@ func _add_timeline_event(time_s: float, arch: GreyboxTarget.Archetype, p_id: Str
 
 func _spawn_stage_1_wave(w: int) -> void:
 	match w:
-		0: # Wave 1A (Teach STINGER - RED): 2 Required Kills, 2 Distinct Slots (LEFT & RIGHT anchors)
-			_setup_wave_requirements(2, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, 0, 4.0)
+		0: # Wave 1A (Teach STINGER - RED): 3 Required Kills, 2 Distinct Slots (LEFT & RIGHT anchors)
+			_setup_wave_requirements(3, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, 1, 3.0)
 			_spawn_enemy(Vector3(-6.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-12, 4, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(6.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(12, 4, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
 			
-		1: # Wave 1B (Teach RAIDER - GREEN): 1 STINGER (MID_TOP) + Crossing RAIDER corridors (FAR_UL -> MID_L -> EXIT_R)
-			_setup_wave_requirements(3, 1, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, 2, 3.5)
-			_spawn_enemy(Vector3(0, 3.8, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(0, 6.5, -120), "FAR_T", "MID_T")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(5.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
 			
-			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+		1: # Wave 1B (Teach RAIDER - GREEN): 2 STINGERs + Crossing RAIDER corridors (3-4 concurrent)
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, 2, 2.5)
+			_spawn_enemy(Vector3(-5.0, 3.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-8, 6, -120), "FAR_UL", "MID_T")
+			_spawn_enemy(Vector3(5.0, 3.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(8, 6, -120), "FAR_UR", "MID_T")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
 			
-		2: # Wave 1C (Escalate STINGER movement): STINGERs at MID_LEFT and MID_RIGHT | RAIDER S-Pass through MID_CENTER
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_diagonal", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 3.0)
+			_add_timeline_event(1.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(3.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(6.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			
+		2: # Wave 1C (Escalate STINGER movement): STINGERs at MID_LEFT and MID_RIGHT | Multi-RAIDER sweeps
+			_setup_wave_requirements(5, 2, GreyboxTarget.Archetype.STINGER, "stinger_diagonal", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 2.4)
 			_spawn_enemy(Vector3(-7.0, -1.5, -45), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-11, -3, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(7.0, -1.5, -45), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 3.14, true, -120.0, Vector3(11, -3, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
 			
-			_add_timeline_event(2.5, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
-			_add_timeline_event(6.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.V, 3)
-			_add_timeline_event(11.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.2, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(3.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(6.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
 			
-		3: # Wave 1D (Teach RAMMER - ORANGE): STINGER anchors + Top/Corner RAMMER Hunt origins
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_CENTER, EngagementSector.MID_CENTER, 2, 3.0)
+		3: # Wave 1D (Teach RAMMER - ORANGE): STINGER anchors + Interleaved RAMMER Hunt & RAIDER crosses
+			_setup_wave_requirements(5, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_CENTER, EngagementSector.MID_CENTER, 2, 2.2)
 			_spawn_enemy(Vector3(-6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4.5, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(10, 4.5, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
-			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
 			
-			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(5.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
-			_add_timeline_event(12.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(1.2, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(3.2, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(8.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(10.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(10.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
 
 func _spawn_stage_2_wave(w: int) -> void:
 	match w:
-		0: # Wave 2A (Introduce WEAVER - PURPLE): STINGER at MID_LEFT + WEAVER orbiting MID_RIGHT
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 1, 4.0)
+		0: # Wave 2A (Introduce WEAVER - PURPLE): STINGER at MID_LEFT + WEAVER orbiting MID_RIGHT (4 concurrent)
+			_setup_wave_requirements(5, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 3, 2.0)
 			_spawn_enemy(Vector3(-7.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-12, 4.5, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(6.5, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit", 0.0, true, -120.0, Vector3(10, 0, -120), "FAR_R", "MID_R")
-			_add_timeline_event(4.0, GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(8.5, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
 			
-		1: # Wave 2B (WEAVER + Fast RAIDER passes): WEAVER at MID_TOP | Diagonal crossing RAIDERs
-			_setup_wave_requirements(3, 1, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, 2, 3.0)
+			_add_timeline_event(1.2, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(3.2, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(6.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(8.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(11.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			
+		1: # Wave 2B (WEAVER + Fast RAIDER passes): STINGER + WEAVER + Continuous Crossing RAIDERs (4-5 concurrent)
+			_setup_wave_requirements(5, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, 3, 1.8)
+			_spawn_enemy(Vector3(-6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(0, 3.5, -40), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(0, 6, -120), "FAR_T", "MID_T")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_LOWER_RIGHT, EngagementSector.MID_RIGHT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_LOWER_RIGHT, EngagementSector.MID_RIGHT)
 			
-			_add_timeline_event(1.8, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(4.5, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_LOWER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(8.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.V, 3)
-			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(2.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_LOWER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(5.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(7.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(10.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(12.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
 			
-		2: # Wave 2C (WEAVER + RAMMER collision threat): STINGER (MID_LEFT) + WEAVER (MID_RIGHT) + Top RAMMER dives
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 2.8)
+		2: # Wave 2C (WEAVER + RAMMER collision threat): STINGER + WEAVER + Dynamic RAMMER dives
+			_setup_wave_requirements(6, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 3, 1.8)
 			_spawn_enemy(Vector3(-6.5, 2.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(6.5, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit", 1.5, true, -120.0, Vector3(10, -2, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
 			
-			_add_timeline_event(2.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(6.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
-			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
-			_add_timeline_event(13.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(2.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(5.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(7.2, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
 			
-		3: # Wave 2D (Stage 2 Climax): STINGER (MID_TOP) + WEAVER (MID_BOTTOM) + Flank RAIDER/RAMMER flows
-			_setup_wave_requirements(5, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_BOTTOM, EngagementSector.MID_BOTTOM, 2, 2.5)
+		3: # Wave 2D (Stage 2 Climax): 3 Persistent Anchors (2 STINGERs + 1 WEAVER) + Flank flows (5 concurrent)
+			_setup_wave_requirements(7, 3, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_BOTTOM, EngagementSector.MID_BOTTOM, 3, 1.6)
 			_spawn_enemy(Vector3(-7.0, 3.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-10, 5, -120), "FAR_UL", "MID_T")
-			_spawn_enemy(Vector3(6.0, -2.5, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(10, -4, -120), "FAR_LR", "MID_B")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
-			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_spawn_enemy(Vector3(7.0, 3.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 3.14, true, -120.0, Vector3(10, 5, -120), "FAR_UR", "MID_T")
+			_spawn_enemy(Vector3(0.0, -2.5, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(0, -4, -120), "FAR_LR", "MID_B")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
 			
-			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.V, 3)
-			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
-			_add_timeline_event(12.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(2.6, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(4.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(7.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
 
 func _spawn_stage_3_wave(w: int) -> void:
 	match w:
-		0: # Wave 3A (Introduce INTERCEPTOR - BLUE): STINGERs (LEFT & RIGHT) + Lateral Crossing INTERCEPTORs
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_diagonal", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, 2, 3.0)
+		0: # Wave 3A (Introduce INTERCEPTOR - BLUE): 2 STINGERs + Rapid Crossing INTERCEPTORs (5 concurrent)
+			_setup_wave_requirements(6, 2, GreyboxTarget.Archetype.STINGER, "stinger_diagonal", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, 3, 1.6)
 			_spawn_enemy(Vector3(-7.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-12, 4, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(7.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.5, true, -120.0, Vector3(12, 4, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
 			
-			_add_timeline_event(2.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(6.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(10.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(2.6, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(4.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(4.8, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(7.5, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(10.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(10.5, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
 			
-		1: # Wave 3B (INTERCEPTOR + RAIDER crossing pressure): STINGER (MID_CENTER) + Opposing Crossing Corridors
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_CENTER, EngagementSector.MID_CENTER, 2, 2.5)
+		1: # Wave 3B (INTERCEPTOR + RAIDER crossing pressure): 2 STINGERs + Crossing Corridors (5-6 concurrent)
+			_setup_wave_requirements(6, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_CENTER, EngagementSector.MID_CENTER, 4, 1.5)
 			_spawn_enemy(Vector3(-6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4, -120), "FAR_L", "MID_L")
 			_spawn_enemy(Vector3(6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(10, 4, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
-			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
 			
-			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(5.0, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(8.5, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.V, 3)
-			_add_timeline_event(12.0, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(2.2, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(4.2, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(4.2, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(6.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.2, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
 			
-		2: # Wave 3C (INTERCEPTOR + RAMMER + WEAVER): STINGER (MID_LEFT) + WEAVER (MID_RIGHT) + Multi-angle threats
-			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 2.2)
-			_spawn_enemy(Vector3(-6.0, 2.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-9, 3, -120), "FAR_L", "MID_L")
-			_spawn_enemy(Vector3(6.0, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(9, 0, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
-			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+		2: # Wave 3C (INTERCEPTOR + RAMMER + WEAVER): 3 Persistent Anchors (2 STINGERs + 1 WEAVER) + Multi-angle threats
+			_setup_wave_requirements(7, 3, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 4, 1.4)
+			_spawn_enemy(Vector3(-6.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-9, 3, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 3.14, true, -120.0, Vector3(9, 3, -120), "FAR_R", "MID_R")
+			_spawn_enemy(Vector3(0.0, -1.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(0, 0, -120), "FAR_T", "MID_C")
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
 			
-			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
-			_add_timeline_event(5.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
-			_add_timeline_event(12.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(2.4, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(4.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(4.5, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(7.0, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.LINE_H, 2)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
 			
-		3: # Wave 3D (Grand Climax): STINGER (MID_LEFT) + WEAVER (MID_RIGHT) + Full directional traversal pressure
-			_setup_wave_requirements(6, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 3, 2.0)
+		3: # Wave 3D (Grand Climax): 3 Persistent Anchors (2 STINGERs + 1 WEAVER) + Full directional assault (5-6 concurrent)
+			_setup_wave_requirements(8, 3, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 4, 1.3)
 			_spawn_enemy(Vector3(-7.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-12, 4, -120), "FAR_L", "MID_L")
-			_spawn_enemy(Vector3(6.5, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(10, 2, -120), "FAR_R", "MID_R")
-			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
-			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
-			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+			_spawn_enemy(Vector3(7.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 3.14, true, -120.0, Vector3(12, 4, -120), "FAR_R", "MID_R")
+			_spawn_enemy(Vector3(0.0, -2.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(0, 2, -120), "FAR_T", "MID_B")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
 			
-			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.V, 3)
-			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
-			_add_timeline_event(8.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
-			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.LINE_H, 2)
-			_add_timeline_event(15.0, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(1.0, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(2.8, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(4.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(4.8, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(7.2, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.LINE_H, 2)
+			_add_timeline_event(9.8, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.8, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(12.5, GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.5, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(15.0, GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(15.0, GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
 
 func _setup_wave_requirements(req_quota: int, active_slots: int, main_arch: GreyboxTarget.Archetype, main_pattern: String, spawn_sec: SpawnSector, engage_sec: EngagementSector, max_pressure: int, pressure_interval: float) -> void:
 	required_targets_total = req_quota
@@ -546,6 +695,13 @@ func _count_active_required_targets() -> int:
 			count += 1
 	return count
 
+func _count_all_active_combat_targets() -> int:
+	var count = 0
+	for child in targets_root.get_children():
+		if child is GreyboxTarget and not child.is_queued_for_deletion():
+			count += 1
+	return count
+
 func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 	total_kills += 1
 	
@@ -564,15 +720,31 @@ func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 				var s_name = _get_spawn_sector_name(s_sec)
 				var e_name = _get_engagement_sector_name(e_sec)
 				_spawn_enemy(combat_pt, required_archetype, required_pattern_id, randf() * TAU, true, -120.0, spawn_pt, s_name, e_name)
+	
+	# If in cleanup phase, check if all active combat targets are cleared
+	if is_wave_cleanup_phase:
+		if _count_all_active_combat_targets() - 1 <= 0:
+			_on_wave_completed()
 
 func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
 	total_escapes += 1
 	# Escaped pressure enemies NEVER contribute to kills or Wave progress
+	# If in cleanup phase, an escaping transient target brings us closer to wave clear
+	if is_wave_cleanup_phase:
+		if _count_all_active_combat_targets() - 1 <= 0:
+			_on_wave_completed()
 
 func _on_wave_requirements_completed() -> void:
-	# All required targets killed by player! Cancel future timeline events
+	# All required targets killed by player! Enter Wave Cleanup Phase
+	is_wave_cleanup_phase = true
 	wave_timeline.clear()
-	_on_wave_completed()
+	pressure_templates.clear()
+	
+	# If no combat targets are left on field, complete wave immediately; otherwise wait for player cleanup / escapes
+	if _count_all_active_combat_targets() - 1 <= 0:
+		_on_wave_completed()
+	else:
+		_show_banner("OBJECTIVE CLEAR >>> CLEANUP REMAINING FORCES", Color(0.4, 2.5, 1.0), 2.0)
 
 func _count_active_pressure_targets() -> int:
 	var count = 0
@@ -582,7 +754,19 @@ func _count_active_pressure_targets() -> int:
 	return count
 
 func _process_authored_timeline_and_pressure(delta: float) -> void:
-	if is_wave_intermission or required_targets_remaining <= 0:
+	if is_wave_intermission:
+		return
+	
+	# CUT 6E.2: Continuous loop for Path3D test mode
+	if is_path_test_mode:
+		pressure_spawn_cooldown -= delta
+		if pressure_spawn_cooldown <= 0.0:
+			pressure_spawn_cooldown = 4.0
+			if _count_active_pressure_targets() < isolated_path_test_count + 1:
+				_spawn_path_squad(isolated_path_test_arch, isolated_path_test_route, isolated_path_test_spd, isolated_path_test_count)
+		return
+	
+	if required_targets_remaining <= 0:
 		return
 	
 	wave_timer += delta
@@ -702,26 +886,64 @@ func _handle_banner(delta: float) -> void:
 # AIMING, HUD & FEEDBACK
 # =========================================================================
 
+# CUT 6F: Screen-Pixel Target Picking State
+var current_picked_target: GreyboxTarget = null
+var is_screen_target_picked: bool = false
+var picked_target_info_str: String = "TARGET: NONE | AIM_PLANE"
+
 func _process_aiming_and_reticle(_delta: float) -> void:
 	if not camera or not player:
 		return
 	var mouse_pos = get_viewport().get_mouse_position()
 	var ray_origin = camera.project_ray_origin(mouse_pos)
 	var ray_dir = camera.project_ray_normal(mouse_pos)
-	var target_z = camera.global_position.z - aim_depth
+	
+	# 1. Screen-pixel target picking via physics ray query against TargetArea (Collision Layer 16)
+	var space_state = get_world_3d().direct_space_state
+	var ray_query = PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 180.0, 16)
+	ray_query.collide_with_areas = true
+	ray_query.collide_with_bodies = false
+	var ray_hit = space_state.intersect_ray(ray_query)
 	
 	var aim_world_pos: Vector3
-	if absf(ray_dir.z) > 0.0001:
-		var t = (target_z - ray_origin.z) / ray_dir.z
-		aim_world_pos = ray_origin + ray_dir * t
-	else:
-		aim_world_pos = ray_origin + ray_dir * aim_depth
+	var has_picked_target = false
+	current_picked_target = null
+	
+	if not ray_hit.is_empty():
+		var collider = ray_hit.get("collider")
+		var target_obj: GreyboxTarget = null
+		if collider is Area3D:
+			if collider is GreyboxTarget:
+				target_obj = collider
+			elif collider.get_parent() is GreyboxTarget:
+				target_obj = collider.get_parent() as GreyboxTarget
+		
+		if target_obj and is_instance_valid(target_obj) and not target_obj.is_queued_for_deletion():
+			current_picked_target = target_obj
+			has_picked_target = true
+			is_screen_target_picked = true
+			# Option B (Clean Centroid Aiming): Resolve exact 3D center of picked craft
+			aim_world_pos = target_obj.global_position
+			var arch_name = ["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][clampi(target_obj.archetype, 0, 4)]
+			picked_target_info_str = "TARGET: %s | Z=%.1f | PICKED" % [arch_name, target_obj.global_position.z]
+	
+	if not has_picked_target:
+		# Fallback: Raycast to fixed distant aim depth plane (-40 Z)
+		is_screen_target_picked = false
+		var target_z = camera.global_position.z - aim_depth
+		if absf(ray_dir.z) > 0.0001:
+			var t = (target_z - ray_origin.z) / ray_dir.z
+			aim_world_pos = ray_origin + ray_dir * t
+		else:
+			aim_world_pos = ray_origin + ray_dir * aim_depth
+		picked_target_info_str = "TARGET: NONE | AIM_PLANE (Z=%.0f)" % target_z
 	
 	player.set_aim_target(aim_world_pos)
 	if reticle_3d_marker:
 		reticle_3d_marker.global_position = aim_world_pos
 	
-	var is_locked = _check_target_lock(player.global_position, aim_world_pos)
+	# Target lock feedback is true if screen ray selected target, or fallback sphere overlaps
+	var is_locked = is_screen_target_picked or _check_target_lock(player.global_position, aim_world_pos)
 	if reticle_ui:
 		reticle_ui.update_reticle_position(mouse_pos, is_locked)
 
@@ -751,6 +973,9 @@ func _process_hud_text() -> void:
 	if wave_label:
 		if is_wave_intermission:
 			wave_label.text = "WAVE %d / %d  [STANDBY]" % [current_wave_idx + 1, max_waves_in_stage]
+		elif is_wave_cleanup_phase:
+			var remaining_combatants = _count_all_active_combat_targets()
+			wave_label.text = "WAVE %d / %d  [CLEANUP: %d REMAINING]" % [current_wave_idx + 1, max_waves_in_stage, remaining_combatants]
 		else:
 			wave_label.text = "WAVE %d / %d  (REQUIRED: %d / %d)" % [
 				current_wave_idx + 1, max_waves_in_stage,
@@ -763,12 +988,13 @@ func _process_hud_text() -> void:
 	
 	if debug_label and player:
 		if is_isolated_test_mode:
-			debug_label.text = "TEST MODE: %s | [0]: Back to Campaign | [F3]: Overlay\n[1]: RAIDER Arc | [2]: RAIDER Ellipse | [3]: RAIDER S-Pass | [4]: RAMMER | [5]: INTERCEPTOR\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
-				isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
+			debug_label.text = "CUT 6G: [%s]\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8]: RAMMER Hybrid | [9/U]: INTERCEPTOR Paths | [P]: Squad\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
+				picked_target_info_str, isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
 			]
 		else:
-			debug_label.text = "CUT 6E: AUTHORED WAVE TIMELINE & SAFE SPAWN SECTORS | [F3]: Overlay\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll | [1-5]: Test Modes | [0]: Campaign\nShield: %d / %d | REQ QUOTA: %d | KILLS: %d | ESCAPES: %d" % [
-				player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
+			var cleanup_str = " | [CLEANUP ACTIVE: %d]" % _count_all_active_combat_targets() if is_wave_cleanup_phase else ""
+			debug_label.text = "CUT 6G: TRANSIENT PATHS + WAVE CLEANUP%s\nAIMING: [%s] | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll (1.0s CD) | Shield: %d / %d | REQ: %d | K: %d | ESC: %d" % [
+				cleanup_str, picked_target_info_str, player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
 			]
 
 

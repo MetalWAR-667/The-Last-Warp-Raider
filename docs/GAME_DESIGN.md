@@ -284,16 +284,36 @@ Three distinct spatial volumes govern combat:
 2. **Targetable Ingress / Engagement Volume:** Safe far-spawn space and combat depth where enemies approach, maneuver, and remain engageable by the player's firing model.
 3. **Egress Volume:** Transient craft may exit the screen boundaries after their attack passes, cleanly despawning off-screen.
 
-### Spawn-to-Engagement Corridors & Anti-Convergence Rules
-To prevent predictable central convergence and player pre-aim camping:
-- **Spawn Sectors** (`FAR_CENTER`, `FAR_UPPER_LEFT`, `FAR_UPPER_RIGHT`, `FAR_LOWER_LEFT`, `FAR_LOWER_RIGHT`) originate enemies in deep space ($Z \approx -120$).
-- **Engagement Sectors** (`MID_CENTER`, `MID_LEFT`, `MID_RIGHT`, `MID_TOP`, `MID_BOTTOM`) define authored combat anchors at reachable depth ($Z \in [-35, -45]$).
-- Enemies do not converge into a single central point. Instead, each formation follows an authored corridor:
-  $$\text{SpawnSector} \longrightarrow \text{EngagementSector} \longrightarrow \text{Pattern / Pass} \longrightarrow \text{Egress}$$
-- **STINGERs** anchor across distinct sectors (e.g. holding Left Flank and Right Flank simultaneously).
-- **RAIDERs** preserve lateral momentum from their ingress side across the screen (e.g. Upper Left entry arcs diagonally across center toward Right Egress).
-- **RAMMERs** and **INTERCEPTORs** execute high-threat passes originating directly from flank and top engagement anchors.
+### Authored Transient Flight Paths (Path3D & Hybrid Dives)
+Authored Godot `Path3D` trajectories govern transient craft (**RAIDER**, **RAMMER**, **INTERCEPTOR**):
+- **Immediate Combat Entry:** Transient craft begin directly within visible camera-relative combat depths ($Z \in [-25, -8]$) already executing curved maneuvers rather than crawling from deep space ($Z = -120$).
+- **Multi-Axis Dynamics:** Curves use all 3 spatial axes, producing non-linear depth variations, sweeping crossing passes, and close camera proximity before clean egress.
+- **Hybrid RAMMER Dives:** RAMMERs approach along curved ingress before locking onto the player's sampled coordinates and executing a high-speed non-homing collision dive.
+- **Continuous Egress:** Transient craft that complete their route exit screen boundaries naturally and despawn without contributing to player kill count.
 
+### Two-Phase Wave Completion (Player-Driven Cleanup)
+To ensure that combat encounters are fully earned and enemies are never magically vanished:
+1. **Phase 1 (Objective Active):** Player fights to fulfill the authored required kill quota (`required_targets_remaining`). Future timeline spawns and replenishment operate continuously.
+2. **Phase 2 (Cleanup Phase):** When the required quota reaches 0, new timeline and pressure spawns cease immediately. Active combatants remain on screen and active—the wave completes only when `active_combat_targets == 0` (either destroyed by the player or having completed their natural flight egress).
+
+### Evasive Barrel Roll Cooldown Tuning
+- **Cooldown:** Tuned to $1.0\,\text{s}$ (down from $2.5\,\text{s}$) to provide rapid, responsive emergency defensive maneuverability under dense multi-angle bullet and collision pressure.
+
+### Mechanical Combat Pressure & Durability Baseline (Cut 6H)
+> *Note:* Current numbers establish the **greybox mechanical-pressure baseline** and will undergo a readability and intensity revalidation pass after rich audiovisual content (trails, glow, explosions) is integrated.
+- **Stage Concurrency Envelopes:**
+  - *Stage 1 (Deep Space):* 3–4 active concurrent threats (persistent anchors + transient sweeps).
+  - *Stage 2 (Planetary Approach):* 4–5 active concurrent threats (evasive WEAVERs + RAMMER dive threats).
+  - *Stage 3 (Hyperspace):* 5–6 active concurrent threats (multi-angle INTERCEPTOR crossing + dense suppressing fire).
+- **Archetype Durability & Firing Cadence:**
+  - **STINGER (RED):** 3 HP | Steady ranged suppression (cadence $1.1\text{s} - 1.9\text{s}$, speed $36.0$) with active repositioning ($8.0\text{s}$ cycle).
+  - **RAIDER (GREEN):** 3 HP | Fast harassment pass ($1.4\text{s} - 2.4\text{s}$, speed $36.0$) requiring sustained tracking over single hits.
+  - **RAMMER (ORANGE):** 2 HP | High-threat collision diver without projectile fire; fragile to reward quick twitch kills.
+  - **WEAVER (PURPLE):** 4 HP | Highly evasive multi-axis orbital flight with rapid disruptive fire ($0.85\text{s} - 1.5\text{s}$, speed $38.0$).
+  - **INTERCEPTOR (BLUE):** 4 HP | High-durability predictive crossing craft ($1.2\text{s} - 2.0\text{s}$, speed $40.0$) rewarding continuous aim tracking.
+- **POWER Progression Pacing:**
+  - *POWER I $\rightarrow$ POWER II:* 11 confirmed hits (slowed from 6).
+  - *POWER II $\rightarrow$ POWER III:* 19 additional confirmed hits (slowed from 10). Total 30 hits from zero without taking damage.
 
 The Fortress Run is a **recombination and escalation of existing
 mechanics**, not a second game.

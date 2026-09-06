@@ -18,3 +18,10 @@ mesh = SubResource("BoxMesh_target")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_target")
+
+[node name="TargetArea" type="Area3D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TargetArea"]
+shape = SubResource("BoxShape3D_target")
