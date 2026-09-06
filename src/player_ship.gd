@@ -2,8 +2,8 @@ extends Node3D
 class_name PlayerShip
 
 @export var move_speed: float = 24.0
-@export var bounds_x: float = 18.0
-@export var bounds_y: float = 9.0
+@export var bounds_x: float = 13.5 # Inset to keep full visible ship footprint in viewport
+@export var bounds_y: float = 7.2  # Inset to keep full visible ship footprint in viewport
 @export var max_roll: float = deg_to_rad(28.0)
 @export var max_pitch: float = deg_to_rad(15.0)
 @export var roll_speed: float = 10.0
@@ -16,6 +16,8 @@ var fire_cooldown: float = 0.0
 var current_shield: int = 5
 var hit_flash_timer: float = 0.0
 var invulnerability_timer: float = 0.0
+var current_velocity: Vector3 = Vector3.ZERO
+
 
 # Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B)
 @export var barrel_roll_cooldown_max: float = 2.5
@@ -141,7 +143,7 @@ func _handle_movement(delta: float) -> void:
 	if move_input.length_squared() > 1.0:
 		move_input = move_input.normalized()
 	
-	# Small responsive lateral evasion boost if barrel rolling
+	var prev_pos = position
 	var effective_speed = move_speed
 	if is_barrel_rolling:
 		effective_speed = move_speed * 1.35
@@ -154,10 +156,16 @@ func _handle_movement(delta: float) -> void:
 		position.x += move_input.x * effective_speed * delta
 	
 	position.y += move_input.y * effective_speed * delta
-	
+
+	# Strictly clamp inside visible viewport bounds (including barrel roll)
 	position.x = clampf(position.x, -bounds_x, bounds_x)
 	position.y = clampf(position.y, -bounds_y, bounds_y)
 	
+	if delta > 0.0001:
+		current_velocity = (position - prev_pos) / delta
+	else:
+		current_velocity = Vector3.ZERO
+
 	if is_barrel_rolling:
 		# Full 360 degree spin around Z axis with easing
 		var progress = barrel_roll_timer / barrel_roll_duration

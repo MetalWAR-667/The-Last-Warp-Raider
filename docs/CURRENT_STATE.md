@@ -2,8 +2,8 @@
 
 **Status date:** 2026-09-06\
 **Project:** Warp Arcade Jam 2026 entry\
-**Phase:** PRE-PRODUCTION / ATTACK RUNS & BARREL ROLL VALIDATION\
-**Current cut:** ATTACK RUNS + BARREL ROLL VALIDATION → THREE-WAVE COMBAT FLOW\
+**Phase:** PRE-PRODUCTION / THREE-STAGE ARCADE FLOW VALIDATION\
+**Current cut:** THREE-STAGE MULTI-WAVE COMBAT FLOW → FORTRESS RUN\
 **Renderer target:** Godot 4 Forward+\
 **Primary delivery:** Desktop\
 **Web/HTML5:** Optional feasibility target, not a design constraint
@@ -16,14 +16,18 @@
 -   Genre: front-facing vector-style SHMUP.
 -   Core loop: **Move → Aim → Shoot → Dodge → Deal damage without being
     hit → Charge → Hit harder → Survive**
--   Controls: WASD movement + independent mouse reticle.
+-   Controls: WASD movement + independent mouse reticle + Barrel Roll (`Shift`/`Q`/`E`).
 -   Reticle represents firing direction into scene depth.
+-   Barrel Roll / Emergency Evasion: **ACCEPTED CORE MECHANIC** (360° spin, invulnerability window, short cooldown).
 -   POWER has three tiers: I / II / III.
 -   POWER charge rewards effective damage while avoiding hits.
 -   Passive survival does not charge POWER.
--   Environmental progression: **Wave 1 (Deep Space) → Wave 2 (Planetary Approach) → Wave 3 (Warp / Hyperspace) → Fortress Run / Core**.
--   Inter-Wave Hero Moments: approved visual/pacing concept (speed ramp, starfield acceleration, camera FOV kick, SAM voice calls), seamlessly executed in the gameplay scene without separate cutscene architecture.
--   Target successful run: approximately 5--8 minutes, subject to playtesting.
+-   Hierarchy & Terminology:
+    - **STAGE:** Major visual/narrative chapter (Stage 1: Deep Space $\rightarrow$ Stage 2: Planetary Approach $\rightarrow$ Stage 3: Hyperspace $\rightarrow$ Fortress Run).
+    - **WAVE:** Bounded combat encounter inside a Stage (4 Waves per Stage).
+    - **HERO MOMENT:** Short authored transition beat connecting Stages.
+-   POWER and score carry across Waves and Stages.
+-   Target successful run: approximately 5--8 minutes total (open-space stages ~9-12m), subject to playtesting.
 -   Visual North Star: **SIMPLE GEOMETRY. VIVID COLOR. FLUID MOTION. WOW.**
 -   Visual priority: **READABILITY → MOTION → COLOR → GLOW → DETAIL**
 -   Geometry/models remain deliberately simple; visual complexity comes
@@ -98,34 +102,131 @@ Differentiated movement patterns and group formations implemented without framew
 - **Pattern B (Diagonal Sweep):** Figure-8 diagonal cross sweepers exercising full 2D reticle tracking at far depth ($Z=-55$).
 - **Pattern C (Depth Approach / Flyby):** Staggered V-formation advancing from $-125$ to $-12$ Z before resetting.
 - Hostile projectile firing and damage detection fully active across all moving targets.
-- **Manual player observation:** Moving targets improved tracking, but distant floating enemies required high-speed kinetic dive threats (Attack Runs) and emergency evasion testing.
+- **Manual player validation: PASS** (tracking moving targets feels natural; close-range dive requirement identified).
 
-### Attack Runs & Barrel Roll (Cut 5B Implementation)
+### Attack Runs & Barrel Roll (Cut 5B)
 
 Kinetic close-range pressure and panic evasion loop implemented:
 - **Pattern D (Attack Run Enemies):** High-speed ($52 \text{ units/s}$) dive from far depth ($-110$ Z), committing toward player airspace and crossing through screen boundaries (left, right, top, bottom exits) before recycling. Shifts to alert orange material during dive. Physical ship-to-ship collision enabled.
 - **Barrel Roll (`Shift` / `Q` / `E`):** Fast 360° spin ($0.45\text{s}$) along player ship axis with $0.38\text{s}$ invulnerability window, HDR emission flash, and $2.5\text{s}$ cooldown. Preserves movement momentum while granting defensive immunity to preserve POWER.
+- **Manual player validation: PASS** (Attack runs provide urgent kinetic threat; Barrel Roll officially accepted as core mechanic).
+
+### Three-Stage Multi-Wave Combat Flow (Cut 6)
+
+Structured campaign progression architecture implemented:
+- **Stage 1 (Deep Space - Learn):** 4 Waves escalating from isolated strafers $\rightarrow$ diagonal sweepers $\rightarrow$ depth V-formation $\rightarrow$ introductory Attack Run.
+- **Hero Moment 1 (Destination Reveal):** Stage 1 clear, combat pressure lifts, SAM voice alert, planetary celestial body appears and looms on horizon.
+- **Stage 2 (Planetary Approach - Combine):** 4 Waves combining movement families with active celestial body backdrop and escalating Attack Run divers.
+- **Hero Moment 2 (Warp Entry):** Stage 2 clear, brief calm, rapid starfield acceleration ($45 \rightarrow 180$), camera FOV kick ($68^\circ \rightarrow 85^\circ$), SAM voice alert, transition to Stage 3.
+- **Stage 3 (Hyperspace - Survive):** 4 Waves in high-speed hyperspace tunnel ($140\text{ units/s}$) escalating to open-space combat climax combining all movement families.
+- **Arrival Moment:** Warp speed collapses, camera FOV normalizes, SAM voice announces arrival at fortress.
+- POWER carries seamlessly across waves, stages, and hero moments.
+
+### Enemy Spawn, Reachability & Attack Path Correction (Cut 6A)
+
+Canonical spatial choreography and lifecycle rules implemented:
+- Strict spatial rule enforced: near-player space is **transient attack space**, never persistent combat space.
+- Canonical entity lifecycle:
+  `FAR SPAWN (-120 Z) → APPROACH (-35 to -50 Z) → IN COMBAT → RETREAT (-120 Z) or COMMITTED PASS (+16 Z) → DESPAWN → REPLACEMENT SPAWN (-120 Z)`.
+- All Wave enemies spawn far in deep space and smoothly transit forward into reachable combat depth ($Z \in [-35, -50]$).
+- Dual-cannon physical convergence trajectory is guaranteed natural reach on all active combat targets.
+- Disengaged or surviving enemies cleanly retreat to deep space or commit to high-speed passes, freeing nodes and spawning fresh replacements from far space.
+
+### Enemy Archetypes & Flight Language (Cut 6B)
+
+Five distinct enemy archetypes with separated intention and fluid flight language implemented:
+- **1. STINGER (RED):** Persistent anchor / ranged pressure. Stays until destroyed, performing stable lateral strafes and diagonal sweeps with smooth repositioning.
+- **2. RAIDER (GREEN):** Fast harassment pass craft with curved flight geometry (Arc Passes, Elliptical trajectories, S-curves) and a fluid speed profile (fast entry $\rightarrow$ firing deceleration $\rightarrow$ exit acceleration). May escape.
+- **3. RAMMER (ORANGE):** Direct collision threat. Distinct **Hunt Phase** (decelerates and makes limited tracking corrections) $\rightarrow$ **Commit Phase** (locks trajectory, flashes bright gold, violent acceleration through near space). Natural trigger for Barrel Roll. May escape.
+- **4. WEAVER (PURPLE):** Complex multi-axis tracking challenge introduced in Stage 2. Graceful orbital looping and continuous depth oscillation ($Z \in [-28, -56]$) within reachable combat space. Persistent until killed.
+- **5. INTERCEPTOR (BLUE):** Predictive crossing threat introduced in Stage 3. Samples player position and velocity to compute a single cutting trajectory across the player's path before committing decisively. May escape.
+- **Kill vs Escape Contract:** Player kills strictly awarded on weapon destruction; transient escapes tracked independently without rewarding score/kills.
+- **Visual & Contrast Priority:** Archetype hull colors remain vibrant and distinct under Forward+ HDR bloom/warp while hostile projectiles preserve universal pure-white core + orange-red halo.
+
+### Wave Completion & Required Target Contract (Cut 6C)
+
+Strict offensive progression architecture implemented:
+- **Canonical Rule Enforced:** `NO SHOOTING = NO PROGRESSION`.
+- **Elapsed Wave Time Authority Removed:** Timers no longer clear Waves or grant victory. A Wave continues indefinitely until all authored **Required Targets** are destroyed by the player.
+- **Required vs Pressure Roles:**
+  - *Required Targets:* Authored combat objectives (primarily STINGER / WEAVER anchors) that must be killed by the player to advance.
+  - *Pressure Targets:* Transient craft (RAIDER / RAMMER / INTERCEPTOR) that perform flybys/dives and recycle to provide bounded combat pressure while required targets remain active.
+  - *Escape $\neq$ Progress:* Pressure-target escapes do not advance Wave progress or count as kills.
+- **Variable Wave Duration:** Skilled, aggressive players clear Waves faster; passive dodging makes zero progress.
+- **Bounded Concurrency:** Pressure slots and spawn intervals maintain a strictly controlled maximum number of simultaneous threats.
+- Headless execution test passed cleanly (exit code 0).
+
+### Parametric Flight Patterns & Teleport Diagnostics (Cut 6D)
+
+Motion continuity and lightweight parametric pattern architecture implemented:
+- **Teleport / Snapping Root Causes Diagnosed & Fixed:**
+  1. *Spawning Handoff:* Eliminated discrete position snapping upon reaching combat depth; transit smoothly glides into base anchor coordinates without discontinuous jumps.
+  2. *Anchor Repositioning:* Refactored `_process_persistent_reposition()` to smoothly fly persistent targets to new anchor coordinates using interpolated motion rather than sudden position resetting.
+  3. *Single-Frame Diagnostic:* Added runtime continuity monitor detecting and logging any single-frame displacement exceeding $70\text{ units/s} \times \Delta t$.
+- **Parametric Flight Pattern Dictionary (`FLIGHT_PATTERNS`):**
+  - Lightweight dictionary replacing scattered constants with authored motion parameters (`type`, `speed_z`, `amplitude_x`, `amplitude_y`, `frequency`, `speed_profile`).
+  - Authored patterns: `stinger_strafe`, `stinger_diagonal`, `raider_arc`, `raider_arc_wide`, `raider_ellipse`, `raider_s_pass`, `rammer_hunt`, `rammer_hunt_fast`, `weaver_orbit`, `weaver_orbit_wide`, `interceptor_cross`.
+- **Persistent Slot vs Kill Quota:**
+  - Decoupled on-screen concurrent target slots from wave kill requirements.
+  - When a required target is destroyed and quota remains, a replacement spawns seamlessly from deep space ($-120$ Z) and flies continuously into combat depth.
+- **Diagnostic Tooling:**
+  - Added 3D billboarded debug overlay on targets showing `ARCHETYPE | STATE | PATTERN_ID`, toggled in real time via `[F3]`.
+### Transient Flight Continuity Audit (Cut 6D.1)
+
+Comprehensive audit and correction of transient enemy flight families (**RAIDER**, **RAMMER**, **INTERCEPTOR**):
+- **Root Cause Analysis (RAIDER Snapping):**
+  - RAIDER parametric curves (`raider_arc`, `raider_ellipse`, `raider_s_pass`) evaluated absolute coordinates with non-zero initial values ($t=0 \implies X = -\text{amp\_x}$, etc.), causing an immediate position jump upon transitioning from `SPAWNING_APPROACH` into `IN_COMBAT`.
+  - Phase handoff captured `phase_origin = position` and reformulated parametric trajectories as offsets starting strictly at zero ($t=0 \implies \text{offset} = 0$), guaranteeing exact $C^0$ positional continuity.
+- **Audit Findings (RAMMER & INTERCEPTOR):**
+  - RAMMER and INTERCEPTOR verified continuous: transition from `HUNTING` into `COMMITTED_PASS` locks trajectory vector directly from current world position, producing purely velocity-driven motion with zero position reset.
+- **Isolated Test Mode:**
+  - Added dedicated debug hotkeys `[1]` to `[5]` to spawn isolated recurring streams of individual transient patterns (Arc, Ellipse, S-Pass, Rammer Hunt, Interceptor Cross) for instant repetitive continuity verification, plus `[0]` to resume normal campaign progression.
+- **Diagnostic Tooling Extended:**
+  - `[F3]` target debug labels now display progress/phase (`prog: 0.42`, `hunt: 1.2`, or dive speed `v: 54`), state, archetype, pattern ID, and instance ID.
+### Authored Wave Timeline + Safe Spawn Sectors + Player Bounds (Cut 6E)
+
+Encounter choreography, fair ingress geometry, and strict player bounds implemented:
+- **Authored Wave Timeline:**
+  - Pacing decoupled from victory: each Wave defines sequential squad entry events (`time`, `archetype`, `pattern`, `spawn_sector`, `formation`, `count`).
+  - Required kill quota retains sole authority over Wave completion.
+  - Early clear cancels unused pending timeline events.
+  - Fallback bounded pressure activates if timeline finishes while quota remains.
+- **Safe Spawn Sectors & Anti-Camp Variety:**
+  - Replaced deterministic fixed-point spawning with 9 authored sectors (`FAR_CENTER`, `FAR_LEFT`, `FAR_RIGHT`, `FAR_TOP`, `FAR_BOTTOM`, `FAR_UPPER_LEFT`, `FAR_UPPER_RIGHT`, `FAR_LOWER_LEFT`, `FAR_LOWER_RIGHT`).
+  - Derived safe far-spawn ranges ($X \in [-16, 16], Y \in [-8, 8]$ at $Z = -120$) to guarantee every enemy and formation member is naturally targetable by the dual-cannon firing cone.
+  - Formations supported: `SOLO`, `V` (3-craft), `LINE_H` (2-craft horizontal), `STAGGER`, `COLUMN`.
+- **Player Viewport Visibility & Bounds Contract:**
+  - Inset player movement limits ($X = \pm 13.5, Y = \pm 7.2$) to guarantee the full visible ship mesh footprint stays inside the camera viewport at all times (including banking, pitch, and Barrel Roll impulse).
+- Headless verification passed cleanly (exit code 0).
 
 ## ACTIVE
 
-### Cut 5B Manual Playtesting & Evaluation
+### CUT 6 / 6A / 6B / 6C / 6D / 6D.1 / 6E / 6E.1 — Spawn-to-Engagement Corridors & Three-Stage Campaign Validation
 
-Metal evaluating kinetic dive urgency, cross-screen readability, and deciding if Barrel Roll is permanently accepted into the core design.
+Manual player validation by Metal to confirm:
+1. **Spawn-to-Engagement Corridors:** Squads spawn at far sectors ($Z=-120$) and transition cleanly into distinct mid engagement sectors ($Z \in [-35, -45]$) without converging into a predictable central pre-aim spot.
+2. **Archetype Traversal Realization:**
+   - STINGERs hold distinct flanking positions (Left/Right) rather than centering.
+   - RAIDERs execute natural diagonal arcing passes across the screen matching ingress origin.
+   - RAMMERs & INTERCEPTORs inherit high-threat diving/crossing paths from their specific engagement sectors.
+3. **Formation Offsets:** V, Line, and Stagger formations maintain relative offsets through corridor transitions.
+4. **Reachability & Continuity:** Every enemy remains engageable within the dual-cannon firing envelope; all trajectories remain strictly $C^0$ continuous with zero snaps.
+5. **Player Bounds & Victory Authority:** Ship stays 100% inside screen bounds; Wave completion remains governed by required kill quotas.
+
+
 
 ## PENDING
 
-After Cut 5B validation:
+After Cut 6 validation:
 
 1.  Optional Web/Compatibility feasibility check.
-2.  Three-wave flow (Wave 1 Deep Space $\rightarrow$ Wave 2 Planetary $\rightarrow$ Wave 3 Warp).
-3.  Fortress Run.
-4.  Complete Core / victory / defeat / restart loop.
-5.  Visual and audio polish.
-6.  Optional arcade extras.
+2.  Fortress Run (Structures, Obstacles, Trench Navigation, Fixed Defenses).
+3.  Destructible Fortress Core / Win / Loss / Restart loop.
+4.  Visual and audio polish.
+5.  Optional arcade extras.
 
 ## DEFERRED / CANDIDATE MECHANICS
 
--   **Barrel Roll / Emergency Evasion:** `ACTIVE CANDIDATE / PROTOTYPE VALIDATION` in Cut 5B.
 -   Web/HTML5 submission.
 -   TOP 10.
 -   record display.
@@ -146,9 +247,9 @@ runtime TTS/MIDI or reusable jam framework.
 ### Spatial Aiming Feel
 
 WASD movement plus independent mouse aiming in a front-facing pseudo-3D
-space must feel immediately understandable under dodge pressure and moving enemy patterns.
+space must feel immediately understandable across multi-stage combat escalation.
 
-**Validation:** movement & formation testing before full wave orchestration.
+**Validation:** playtesting complete 3-stage flow before building the Fortress Run.
 
 ### Visual Readability
 
@@ -173,16 +274,18 @@ degrading the desktop visual target.
 
 ## Immediate Next Cut
 
-# CUT 6: THREE-WAVE COMBAT FLOW
+# CUT 7: FORTRESS RUN & CORE
 
 Goal:
 
-> Implement the structured 3-wave progression (Wave 1: Deep Space $\rightarrow$ Wave 2: Planetary Approach $\rightarrow$ Wave 3: Hyperspace Warp) with wave timers, wave transitions, escalating formations, and inter-wave hero moments.
+> Recombine established flight, aiming, dodging, barrel roll, and weapon power mechanics inside a high-speed approaching structure with environmental obstacles, fixed defenses, and a destructible Core climax.
 
 Exit criteria:
-- Structured Wave 1, 2, and 3 pacing.
-- Seamless inter-wave hero transitions between waves.
-- Formations spawning and clearing by wave.
+- Approaching trench / fortress structure geometry.
+- Fixed turrets and mobile defensive obstacles.
+- Destructible Core target with hitstop and climax feedback.
+- Complete Victory / Defeat / Fast Restart loop.
+
 
 
 

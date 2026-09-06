@@ -168,35 +168,52 @@ aiming.
 
 ## Game Structure
 
-### Wave 1 --- Introduction
+The overall campaign structure follows a clear hierarchical progression:
 
-Teach movement, aiming and firing through simple threats.
+**RUN → STAGE → WAVES → HERO MOMENT → NEXT STAGE**
 
-Establish:
+- **Stage:** A major visual/narrative section of the journey.
+- **Wave:** A bounded combat encounter inside a Stage.
+- **Hero Moment:** A short authored transition beat between Stages (executed seamlessly in the gameplay scene).
 
--   the spatial relationship between ship, reticle and depth;
--   basic enemy approach;
--   hostile fire;
--   the POWER feedback loop.
+POWER and score carry naturally across Waves and Stages.
 
-### Wave 2 --- Pressure
+### STAGE 1 — DEEP SPACE (Learn)
 
-Increase enemy density and introduce attacks or movement patterns that
-make active dodging necessary.
+Teach movement, aiming, depth perception, and firing through escalating combat encounters.
 
-The player should now need to attack accurately while moving rather than
-treating aiming and dodging as separate activities.
+- **Wave 1A:** Simple lateral moving targets. Learn mouse tracking while maneuvering.
+- **Wave 1B:** Diagonal tracking. Exercises the 2D reticle area.
+- **Wave 1C:** Depth approach formation. Demonstrates depth scaling and trajectory convergence.
+- **Wave 1D:** Attack Runs. Introduces high-speed close-range passes and emergency Barrel Roll defense.
 
-### Wave 3 --- Assault
+**HERO MOMENT 1 (Destination Reveal):** Stage 1 clear, combat pressure lifts, brief breathing space, planetary body appears on the horizon.
 
-Combine established threats at higher intensity.
+### STAGE 2 — PLANETARY APPROACH (Combine)
 
-This is the peak open-space combat wave. It should test the complete
-loop without introducing a new subsystem.
+Combine established enemy movement families and threats in overlapping formations.
 
-### Final Phase --- Fortress Run
+- **Wave 2A:** Re-establish combat against planetary backdrop.
+- **Wave 2B:** Overlapping lateral strafers + diagonal sweepers.
+- **Wave 2C:** Ranged projectile suppression combined with aggressive Attack Runs.
+- **Wave 2D:** Climax formation + rapid depth approaches + frequent Attack Runs.
 
-The player reaches the enemy installation.
+**HERO MOMENT 2 (Warp Entry):** Stage 2 clear, brief calm, rapid starfield acceleration and streak stretching, camera FOV kick, SAM voice alert, hyperspace entry into Stage 3.
+
+### STAGE 3 — HYPERSPACE (Survive)
+
+Peak open-space combat intensity inside the high-speed warp tunnel.
+
+- **Wave 3A:** Adaptation to warp tunnel environment with moderate pressure.
+- **Wave 3B:** Dense crossing trajectories.
+- **Wave 3C:** High-frequency Attack Runs and multi-depth projectile barrages.
+- **Wave 3D:** Open-space combat climax combining all movement families and intensive Barrel Roll usage.
+
+**ARRIVAL MOMENT:** Warp collapses, revealing the destination fortress.
+
+### FINAL PHASE — FORTRESS RUN (Climax)
+
+The player penetrates the enemy installation.
 
 Controls and fundamental rules do not change.
 
@@ -208,12 +225,83 @@ Controls and fundamental rules do not change.
 -   POWER progression continues to reward aggressive no-hit play.
 -   The final Core is a clear priority target, not a new boss subsystem.
 
+## Enemy Archetypes & Flight Language
+
+Enemy roles are clearly separated by color, combat intention, and flight language:
+
+> **ARCHETYPE** defines combat intention. **STATE** defines the phase of engagement. **FLIGHT PATTERN** defines the parametric trajectory used to express it.
+
+| Archetype | Hull Color | Intent | Persistence | Canonical Resolution |
+| :--- | :--- | :--- | :--- | :--- |
+| **STINGER** | **RED** | Persistent ranged pressure / anchor | Stays until destroyed | Killed by Player |
+| **RAIDER** | **GREEN** | Fast curved harassment pass | May escape | Killed or Escaped |
+| **RAMMER** | **ORANGE** | Direct collision dive / evasion trigger | May escape | Killed or Escaped |
+| **WEAVER** | **PURPLE** | Multi-axis evasive tracking challenge | Stays until destroyed | Killed by Player |
+| **INTERCEPTOR** | **BLUE** | Predictive crossing / cut-off attack | May escape | Killed or Escaped |
+
+### Entity States
+1. `SPAWNING_APPROACH`: Smooth transit from deep ingress ($-120$ Z) to combat depth ($-35 \dots -50$ Z).
+2. `IN_COMBAT`: Active engagement executing parametric flight pattern.
+3. `HUNTING`: Lead/tracking phase before committing to high-speed run.
+4. `COMMITTED_PASS`: Violent dive/pass through near-player space with HDR flash.
+5. `REPOSITIONING`: Smooth continuous flight to new anchor coordinates for persistent targets.
+6. `RETREATING`: Smooth disengagement into deep space.
+7. `EXITED`: Clean boundary departure awaiting despawn.
+
+### Parametric Flight Pattern Dictionary
+A lightweight dictionary of parametric trajectories replaces hardcoded movement routines without introducing complex animation systems:
+- `stinger_strafe`, `stinger_diagonal`: Ranged anchors with harmonic oscillation and roll-banking.
+- `raider_arc`, `raider_arc_wide`, `raider_ellipse`, `raider_s_pass`: High-speed curved harassment runs.
+- `rammer_hunt`, `rammer_hunt_fast`: Lead tracking followed by violent dive.
+- `weaver_orbit`, `weaver_orbit_wide`: Lissajous 3D figure-eight evasive maneuvers.
+- `interceptor_cross`: Angular intercept cutting across player firing lanes.
+
+### Kill vs Escape Contract
+- **Player Kill:** Explicitly awarded only when the player's weapon fire destroys the target before it leaves.
+- **Escape:** When transient craft (**RAIDER**, **RAMMER**, **INTERCEPTOR**) complete their attack pass and exit screen boundaries, they cleanly despawn without counting as player kills.
+- **Target Availability:** Persistent craft (**STINGER**, **WEAVER**) maintain target availability throughout the wave, repositioning within reachable depth ($Z \in [-30, -60]$) rather than escaping.
+
+## Wave Completion & Required Target Contract
+
+Progression through the arcade run is governed by a strict offensive requirement:
+
+> **NO SHOOTING = NO PROGRESSION**
+
+### Wave Choreography & Authored Timelines
+Waves use authored timeline events to control when and from which safe far-space sectors squads/pressure enemies enter.
+- **Timeline Controls Pacing, Never Victory:** Encounter timeline events sequence squad arrivals and pressure rhythm, but the encounter clears strictly when the required kill quota is reached.
+- **Early Clear Cancels Pending Events:** Skilled, fast play that finishes the kill quota cancels unused future timeline events and advances immediately.
+- **Fallback Bounded Pressure:** If the authored timeline completes before the kill quota is met, bounded baseline pressure continues until the player finishes the objective.
+
+### Safe Spawn Sectors & Targetable Ingress
+Enemy ingress begins inside the player's valid targetable far-space volume.
+- **Anti-Camp Spawn Variety:** Enemies originate from varied authored far sectors (`FAR_CENTER`, `FAR_LEFT`, `FAR_RIGHT`, `FAR_TOP`, `FAR_BOTTOM`, `FAR_UPPER_LEFT`, etc.) with controlled randomized offsets.
+- **Targetability Contract:** Spawn variety must defeat pre-aiming without creating unreachable enemies. Every spawn point and squad member remains visible and targetable within the player's dual-cannon engagement cone.
+
+### Player Screen-Bounds & Three Spatial Volumes
+Three distinct spatial volumes govern combat:
+1. **Player Movement Volume:** The player ship remains fully visible inside the gameplay viewport at all times (including during Barrel Roll and lateral impulse). Screen edges are physical movement boundaries, not clipping safe zones.
+2. **Targetable Ingress / Engagement Volume:** Safe far-spawn space and combat depth where enemies approach, maneuver, and remain engageable by the player's firing model.
+3. **Egress Volume:** Transient craft may exit the screen boundaries after their attack passes, cleanly despawning off-screen.
+
+### Spawn-to-Engagement Corridors & Anti-Convergence Rules
+To prevent predictable central convergence and player pre-aim camping:
+- **Spawn Sectors** (`FAR_CENTER`, `FAR_UPPER_LEFT`, `FAR_UPPER_RIGHT`, `FAR_LOWER_LEFT`, `FAR_LOWER_RIGHT`) originate enemies in deep space ($Z \approx -120$).
+- **Engagement Sectors** (`MID_CENTER`, `MID_LEFT`, `MID_RIGHT`, `MID_TOP`, `MID_BOTTOM`) define authored combat anchors at reachable depth ($Z \in [-35, -45]$).
+- Enemies do not converge into a single central point. Instead, each formation follows an authored corridor:
+  $$\text{SpawnSector} \longrightarrow \text{EngagementSector} \longrightarrow \text{Pattern / Pass} \longrightarrow \text{Egress}$$
+- **STINGERs** anchor across distinct sectors (e.g. holding Left Flank and Right Flank simultaneously).
+- **RAIDERs** preserve lateral momentum from their ingress side across the screen (e.g. Upper Left entry arcs diagonally across center toward Right Egress).
+- **RAMMERs** and **INTERCEPTORs** execute high-threat passes originating directly from flank and top engagement anchors.
+
+
 The Fortress Run is a **recombination and escalation of existing
 mechanics**, not a second game.
 
 Obstacles are effectively threats that cannot be shot away. Fixed
 defenses are enemies that do not move. Mobile enemies are already-known
 combat threats placed inside a more constrained environment.
+
 
 ## Win / Loss
 

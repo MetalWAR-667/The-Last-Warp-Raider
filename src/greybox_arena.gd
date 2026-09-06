@@ -1,29 +1,54 @@
 extends Node3D
 
-@export var aim_depth: float = 40.0 # Depth plane in front of camera
+enum StageID {
+	STAGE_1_DEEP_SPACE,
+	HERO_MOMENT_1_DESTINATION_REVEAL,
+	STAGE_2_PLANETARY_APPROACH,
+	HERO_MOMENT_2_WARP_ENTRY,
+	STAGE_3_HYPERSPACE,
+	STAGE_3_ARRIVAL_REVEAL
+}
+
+@export var aim_depth: float = 40.0
 
 @onready var camera: Camera3D = $Camera3D
 @onready var player: PlayerShip = $PlayerShip
 @onready var reticle_ui: AimReticle = $CanvasLayer/AimReticle
 @onready var debug_label: Label = $CanvasLayer/DebugLabel
+@onready var stage_label: Label = $CanvasLayer/StageLabel
+@onready var wave_label: Label = $CanvasLayer/WaveLabel
+@onready var wave_progress_bar: ProgressBar = $CanvasLayer/WaveProgressBar
 @onready var power_label: Label = $CanvasLayer/PowerLabel
 @onready var power_bar: ProgressBar = $CanvasLayer/PowerBar
 @onready var roll_label: Label = $CanvasLayer/RollLabel
-@onready var power_banner: Label = $CanvasLayer/PowerBanner
-@onready var transition_banner: Label = $CanvasLayer/TransitionBanner
+@onready var banner_label: Label = $CanvasLayer/BannerLabel
 @onready var reticle_3d_marker: MeshInstance3D = $Reticle3DMarker
 @onready var screen_hit_flash: ColorRect = $CanvasLayer/ScreenHitFlash
 @onready var starfield: Starfield = $Starfield
+@onready var celestial_body: CelestialBody = $CelestialBody
 @onready var audio_player: AudioStreamPlayer = $HeroAudioPlayer
+@onready var targets_root: Node3D = $Targets
+
+var target_scene = preload("res://src/greybox_target.tscn")
+var sound_approaching = preload("res://assets/sound/voice/enemy_forces_approaching.wav")
+var sound_sector_clear = preload("res://assets/sound/voice/sector_clear.wav")
+var sound_warning = preload("res://assets/sound/voice/warning3x.wav")
+
+var current_stage: StageID = StageID.STAGE_1_DEEP_SPACE
+var current_wave_idx: int = 0
+var max_waves_in_stage: int = 4
+
+# Wave pacing timers
+var wave_timer: float = 0.0
+var wave_duration: float = 24.0
+var wave_intermission_timer: float = 0.0
+var is_wave_intermission: bool = false
+var hero_moment_timer: float = 0.0
 
 var reticle_3d_mat: StandardMaterial3D
 var hit_flash_alpha: float = 0.0
 var banner_timer: float = 0.0
-var transition_banner_timer: float = 0.0
 
-# Hero Transition State (T key triggers test hero transition)
-var is_in_warp_burst: bool = false
-var warp_transition_timer: float = 0.0
 var original_fov: float = 65.0
 var target_fov: float = 65.0
 
@@ -32,7 +57,7 @@ func _ready() -> void:
 	
 	reticle_3d_mat = StandardMaterial3D.new()
 	reticle_3d_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	reticle_3d_mat.albedo_color = Color(0.4, 2.5, 1.0, 0.9) # HDR Phosphor reticle marker
+	reticle_3d_mat.albedo_color = Color(0.4, 2.5, 1.0, 0.9)
 	if reticle_3d_marker:
 		reticle_3d_marker.material_override = reticle_3d_mat
 	
@@ -42,49 +67,647 @@ func _ready() -> void:
 		player.power_upgraded.connect(_on_power_upgraded)
 		player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.is_echo():
-		if event.keycode == KEY_T:
-			trigger_hero_warp_transition()
-
-func trigger_hero_warp_transition() -> void:
-	if is_in_warp_burst:
-		return
-	is_in_warp_burst = true
-	warp_transition_timer = 2.8
 	
-	if audio_player and audio_player.stream:
-		audio_player.play()
-	
-	if transition_banner:
-		transition_banner.text = ">>> HYPERSPACE ACCELERATION <<<"
-		transition_banner.visible = true
-		transition_banner_timer = 2.5
-	
-	if starfield:
-		starfield.set_warp_speed(190.0, 3.0)
-	
-	target_fov = 85.0
+	# Start Stage 1 Wave 1
+	_start_stage(StageID.STAGE_1_DEEP_SPACE)
 
 func _process(delta: float) -> void:
-	var mouse_pos = get_viewport().get_mouse_position()
+	_process_stage_and_wave_flow(delta)
+	_process_aiming_and_reticle(delta)
+	_process_hud_text()
+	_handle_screen_hit_flash(delta)
+	_handle_banner(delta)
+
+# =========================================================================
+# STAGE & WAVE LOGIC
+# =========================================================================
+
+func _start_stage(new_stage: StageID) -> void:
+	current_stage = new_stage
+	current_wave_idx = 0
 	
-	if is_in_warp_burst:
-		warp_transition_timer -= delta
-		if warp_transition_timer <= 0.0:
-			is_in_warp_burst = false
-			target_fov = original_fov
+	match current_stage:
+		StageID.STAGE_1_DEEP_SPACE:
+			max_waves_in_stage = 4
+			target_fov = 65.0
 			if starfield:
-				starfield.set_warp_speed(35.0, 2.0)
+				starfield.set_warp_speed(38.0, 2.0)
+			if celestial_body:
+				celestial_body.visible = false
+			_show_banner("STAGE 1 — DEEP SPACE", Color(0.3, 1.8, 2.5), 3.0)
+			_start_wave(0)
+			
+		StageID.STAGE_2_PLANETARY_APPROACH:
+			max_waves_in_stage = 4
+			target_fov = 68.0
+			if starfield:
+				starfield.set_warp_speed(45.0, 2.0)
+			if celestial_body:
+				celestial_body.visible = true
+				celestial_body.position = Vector3(18.0, 4.0, -110.0)
+				celestial_body.scale = Vector3(16.0, 16.0, 16.0)
+			_show_banner("STAGE 2 — PLANETARY APPROACH", Color(0.9, 1.5, 0.4), 3.0)
+			_start_wave(0)
+			
+		StageID.STAGE_3_HYPERSPACE:
+			max_waves_in_stage = 4
+			target_fov = 76.0
+			if starfield:
+				starfield.set_warp_speed(140.0, 3.0)
+			if celestial_body:
+				celestial_body.visible = false
+			_show_banner("STAGE 3 — HYPERSPACE", Color(0.3, 2.5, 3.0), 3.0)
+			_start_wave(0)
+
+enum SpawnSector {
+	FAR_CENTER,
+	FAR_LEFT,
+	FAR_RIGHT,
+	FAR_TOP,
+	FAR_BOTTOM,
+	FAR_UPPER_LEFT,
+	FAR_UPPER_RIGHT,
+	FAR_LOWER_LEFT,
+	FAR_LOWER_RIGHT
+}
+
+enum EngagementSector {
+	MID_CENTER,
+	MID_LEFT,
+	MID_RIGHT,
+	MID_TOP,
+	MID_BOTTOM
+}
+
+enum FormationType {
+	SOLO,
+	V,
+	LINE_H,
+	STAGGER,
+	COLUMN
+}
+
+# Wave Required Targets & Authored Timeline Tracking
+var required_targets_remaining: int = 0
+var required_targets_total: int = 0
+var active_required_slots: int = 2
+var required_archetype: GreyboxTarget.Archetype = GreyboxTarget.Archetype.STINGER
+var required_pattern_id: String = "stinger_strafe"
+var required_spawn_sector: SpawnSector = SpawnSector.FAR_CENTER
+var required_engagement_sector: EngagementSector = EngagementSector.MID_CENTER
+
+# Authored Timeline Events Array
+var wave_timeline: Array = []
+var wave_timeline_idx: int = 0
+
+# Baseline Fallback Pressure (used when timeline events conclude but quota remains)
+var pressure_templates: Array = []
+var max_active_pressure: int = 2
+var pressure_spawn_cooldown: float = 0.0
+var pressure_spawn_interval: float = 3.5
+
+var total_kills: int = 0
+var total_escapes: int = 0
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F3:
+			GreyboxTarget.debug_overlay_visible = not GreyboxTarget.debug_overlay_visible
+		elif event.keycode == KEY_1:
+			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+		elif event.keycode == KEY_2:
+			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+		elif event.keycode == KEY_3:
+			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+		elif event.keycode == KEY_4:
+			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+		elif event.keycode == KEY_5:
+			_start_isolated_test_archetype(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+		elif event.keycode == KEY_0:
+			_start_stage(StageID.STAGE_1_DEEP_SPACE)
+
+var is_isolated_test_mode: bool = false
+var isolated_test_name: String = ""
+
+func _start_isolated_test_archetype(arch: GreyboxTarget.Archetype, p_id: String, s_sec: SpawnSector = SpawnSector.FAR_LEFT, e_sec: EngagementSector = EngagementSector.MID_LEFT) -> void:
+	is_isolated_test_mode = true
+	isolated_test_name = "%s [%s]" % [["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][arch], p_id]
+	_clear_targets()
+	wave_timeline.clear()
+	pressure_templates.clear()
+	_setup_wave_requirements(999, 1, arch, p_id, s_sec, e_sec, 1, 3.0)
+	_add_pressure_template(arch, p_id, s_sec, e_sec)
+	_spawn_squad(arch, p_id, s_sec, e_sec, FormationType.SOLO, 1, false)
+	_show_banner("TEST MODE: %s" % isolated_test_name, Color(0.2, 2.5, 1.2), 2.0)
+
+func _start_wave(wave_index: int) -> void:
+	current_wave_idx = wave_index
+	is_wave_intermission = false
+	wave_timer = 0.0
+	wave_timeline.clear()
+	wave_timeline_idx = 0
+	pressure_templates.clear()
+	pressure_spawn_cooldown = 2.0
 	
+	# Clear previous wave targets
+	_clear_targets()
+	
+	# Spawn authored Wave composition based on Stage + Wave
+	match current_stage:
+		StageID.STAGE_1_DEEP_SPACE:
+			_spawn_stage_1_wave(wave_index)
+		StageID.STAGE_2_PLANETARY_APPROACH:
+			_spawn_stage_2_wave(wave_index)
+		StageID.STAGE_3_HYPERSPACE:
+			_spawn_stage_3_wave(wave_index)
+
+func _clear_targets() -> void:
+	for child in targets_root.get_children():
+		child.queue_free()
+
+# =========================================================================
+# SAFE SPAWN SECTOR, ENGAGEMENT SECTOR & FORMATION RESOLUTION
+# =========================================================================
+
+func _get_spawn_sector_name(sector: SpawnSector) -> String:
+	return ["FAR_C", "FAR_L", "FAR_R", "FAR_T", "FAR_B", "FAR_UL", "FAR_UR", "FAR_LL", "FAR_LR"][sector]
+
+func _get_engagement_sector_name(sector: EngagementSector) -> String:
+	return ["MID_C", "MID_L", "MID_R", "MID_T", "MID_B"][sector]
+
+# Safe far-spawn bounds derived from dual-cannon engagement cone (Z = -120)
+func _resolve_spawn_sector_pos(sector: SpawnSector) -> Vector3:
+	var x: float = 0.0
+	var y: float = 0.0
+	var z: float = -120.0
+	
+	match sector:
+		SpawnSector.FAR_CENTER:
+			x = randf_range(-3.5, 3.5)
+			y = randf_range(-2.0, 3.0)
+		SpawnSector.FAR_LEFT:
+			x = randf_range(-14.0, -8.0)
+			y = randf_range(-2.5, 3.0)
+		SpawnSector.FAR_RIGHT:
+			x = randf_range(8.0, 14.0)
+			y = randf_range(-2.5, 3.0)
+		SpawnSector.FAR_TOP:
+			x = randf_range(-6.5, 6.5)
+			y = randf_range(4.0, 7.2)
+		SpawnSector.FAR_BOTTOM:
+			x = randf_range(-6.5, 6.5)
+			y = randf_range(-7.0, -3.5)
+		SpawnSector.FAR_UPPER_LEFT:
+			x = randf_range(-13.0, -6.5)
+			y = randf_range(3.5, 7.0)
+		SpawnSector.FAR_UPPER_RIGHT:
+			x = randf_range(6.5, 13.0)
+			y = randf_range(3.5, 7.0)
+		SpawnSector.FAR_LOWER_LEFT:
+			x = randf_range(-13.0, -6.5)
+			y = randf_range(-6.5, -3.0)
+		SpawnSector.FAR_LOWER_RIGHT:
+			x = randf_range(6.5, 13.0)
+			y = randf_range(-6.5, -3.0)
+			
+	return Vector3(x, y, z)
+
+# Reachable Engagement Sector Anchors ($Z \in [-35, -45]$)
+func _resolve_engagement_sector_pos(sector: EngagementSector, arch: GreyboxTarget.Archetype) -> Vector3:
+	var combat_z = -36.0 if arch == GreyboxTarget.Archetype.STINGER else (-42.0 if arch == GreyboxTarget.Archetype.WEAVER else -40.0)
+	var x: float = 0.0
+	var y: float = 0.0
+	
+	match sector:
+		EngagementSector.MID_CENTER:
+			x = randf_range(-2.5, 2.5)
+			y = randf_range(-1.0, 2.5)
+		EngagementSector.MID_LEFT:
+			x = randf_range(-8.5, -5.0)
+			y = randf_range(-1.5, 3.0)
+		EngagementSector.MID_RIGHT:
+			x = randf_range(5.0, 8.5)
+			y = randf_range(-1.5, 3.0)
+		EngagementSector.MID_TOP:
+			x = randf_range(-4.5, 4.5)
+			y = randf_range(3.0, 4.8)
+		EngagementSector.MID_BOTTOM:
+			x = randf_range(-4.5, 4.5)
+			y = randf_range(-4.0, -2.0)
+			
+	return Vector3(x, y, combat_z)
+
+func _clamp_safe_spawn_point(pt: Vector3) -> Vector3:
+	# Keep spawn point strictly within targetable far cone: X in [-16, 16], Y in [-8, 8]
+	return Vector3(
+		clampf(pt.x, -16.0, 16.0),
+		clampf(pt.y, -8.0, 8.0),
+		pt.z
+	)
+
+func _clamp_safe_combat_depth_point(pt: Vector3) -> Vector3:
+	# Keep combat depth anchor reachable: X in [-12, 12], Y in [-5.5, 5.5]
+	return Vector3(
+		clampf(pt.x, -12.0, 12.0),
+		clampf(pt.y, -5.5, 5.5),
+		clampf(pt.z, -50.0, -32.0)
+	)
+
+func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSector, e_sector: EngagementSector, formation: FormationType, count: int, is_required: bool = false, phase_step: float = 0.2) -> void:
+	var base_far_pt = _resolve_spawn_sector_pos(s_sector)
+	var base_combat_pt = _resolve_engagement_sector_pos(e_sector, arch)
+	
+	var s_name = _get_spawn_sector_name(s_sector)
+	var e_name = _get_engagement_sector_name(e_sector)
+	
+	# Compute natural lateral traversal direction: if entering from left, curve toward right (+1.0); if right, curve toward left (-1.0)
+	var natural_curve_dir = 1.0 if base_far_pt.x < 0 else -1.0
+	
+	for i in range(count):
+		var offset_spawn = Vector3.ZERO
+		var offset_combat = Vector3.ZERO
+		var member_phase = float(i) * phase_step
+		
+		match formation:
+			FormationType.SOLO:
+				pass
+			FormationType.V:
+				var side = -1.0 if (i % 2 == 1) else 1.0
+				var tier = float((i + 1) / 2)
+				offset_spawn = Vector3(side * tier * 2.8, tier * 1.2, -tier * 4.0)
+				offset_combat = Vector3(side * tier * 2.0, tier * 0.8, 0.0)
+			FormationType.LINE_H:
+				var x_span = (float(i) - float(count - 1) * 0.5) * 3.5
+				offset_spawn = Vector3(x_span, 0.0, 0.0)
+				offset_combat = Vector3(x_span * 0.7, 0.0, 0.0)
+			FormationType.STAGGER:
+				offset_spawn = Vector3(float(i) * 2.5, float(i) * 1.5, -float(i) * 5.0)
+				offset_combat = Vector3(float(i) * 1.8, float(i) * 0.8, 0.0)
+			FormationType.COLUMN:
+				offset_spawn = Vector3(0.0, 0.0, -float(i) * 8.0)
+				offset_combat = Vector3(0.0, 0.0, 0.0)
+		
+		var final_spawn = _clamp_safe_spawn_point(base_far_pt + offset_spawn)
+		var final_combat = _clamp_safe_combat_depth_point(base_combat_pt + offset_combat)
+		
+		_spawn_enemy(final_combat, arch, p_id, member_phase, is_required, -120.0, final_spawn, s_name, e_name, natural_curve_dir)
+
+func _spawn_enemy(combat_pos: Vector3, arch: GreyboxTarget.Archetype, p_id: String, phase: float = 0.0, is_required: bool = false, far_spawn_z: float = -120.0, explicit_spawn_pos: Vector3 = Vector3.ZERO, s_name: String = "FAR_C", e_name: String = "MID_C", initial_curve_dir: float = 0.0) -> void:
+	if not target_scene:
+		return
+	var t = target_scene.instantiate() as GreyboxTarget
+	targets_root.add_child(t)
+	t.far_spawn_z = far_spawn_z
+	t.combat_depth_z = combat_pos.z
+	t.is_required_target = is_required
+	if initial_curve_dir != 0.0:
+		t.curve_dir = initial_curve_dir
+	
+	t.set_archetype_and_pattern(arch, p_id, phase)
+	
+	# Connect lifecycle signals
+	t.enemy_destroyed.connect(_on_enemy_destroyed)
+	t.enemy_escaped.connect(_on_enemy_escaped)
+	
+	# Safe continuous ingress handoff with corridor metadata
+	t.init_far_spawn(combat_pos.x, combat_pos.y, combat_pos.z, far_spawn_z, explicit_spawn_pos, s_name, e_name)
+
+# =========================================================================
+# AUTHORED WAVE COMPOSITION & TIMELINE DEFINITIONS
+# =========================================================================
+
+func _add_timeline_event(time_s: float, arch: GreyboxTarget.Archetype, p_id: String, s_sec: SpawnSector, e_sec: EngagementSector, formation: FormationType, count: int = 1) -> void:
+	wave_timeline.append({
+		"time": time_s,
+		"arch": arch,
+		"pattern": p_id,
+		"spawn_sector": s_sec,
+		"engagement_sector": e_sec,
+		"formation": formation,
+		"count": count
+	})
+
+func _spawn_stage_1_wave(w: int) -> void:
+	match w:
+		0: # Wave 1A (Teach STINGER - RED): 2 Required Kills, 2 Distinct Slots (LEFT & RIGHT anchors)
+			_setup_wave_requirements(2, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, 0, 4.0)
+			_spawn_enemy(Vector3(-6.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-12, 4, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(12, 4, -120), "FAR_R", "MID_R")
+			
+		1: # Wave 1B (Teach RAIDER - GREEN): 1 STINGER (MID_TOP) + Crossing RAIDER corridors (FAR_UL -> MID_L -> EXIT_R)
+			_setup_wave_requirements(3, 1, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, 2, 3.5)
+			_spawn_enemy(Vector3(0, 3.8, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(0, 6.5, -120), "FAR_T", "MID_T")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
+			
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			
+		2: # Wave 1C (Escalate STINGER movement): STINGERs at MID_LEFT and MID_RIGHT | RAIDER S-Pass through MID_CENTER
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_diagonal", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 3.0)
+			_spawn_enemy(Vector3(-7.0, -1.5, -45), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-11, -3, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(7.0, -1.5, -45), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 3.14, true, -120.0, Vector3(11, -3, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			
+			_add_timeline_event(2.5, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(6.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.V, 3)
+			_add_timeline_event(11.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			
+		3: # Wave 1D (Teach RAMMER - ORANGE): STINGER anchors + Top/Corner RAMMER Hunt origins
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_CENTER, EngagementSector.MID_CENTER, 2, 3.0)
+			_spawn_enemy(Vector3(-6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4.5, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(10, 4.5, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(5.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+
+func _spawn_stage_2_wave(w: int) -> void:
+	match w:
+		0: # Wave 2A (Introduce WEAVER - PURPLE): STINGER at MID_LEFT + WEAVER orbiting MID_RIGHT
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 1, 4.0)
+			_spawn_enemy(Vector3(-7.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-12, 4.5, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit", 0.0, true, -120.0, Vector3(10, 0, -120), "FAR_R", "MID_R")
+			_add_timeline_event(4.0, GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(8.5, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			
+		1: # Wave 2B (WEAVER + Fast RAIDER passes): WEAVER at MID_TOP | Diagonal crossing RAIDERs
+			_setup_wave_requirements(3, 1, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, 2, 3.0)
+			_spawn_enemy(Vector3(0, 3.5, -40), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(0, 6, -120), "FAR_T", "MID_T")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_LOWER_RIGHT, EngagementSector.MID_RIGHT)
+			
+			_add_timeline_event(1.8, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(4.5, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_LOWER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(8.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.V, 3)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			
+		2: # Wave 2C (WEAVER + RAMMER collision threat): STINGER (MID_LEFT) + WEAVER (MID_RIGHT) + Top RAMMER dives
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 2.8)
+			_spawn_enemy(Vector3(-6.5, 2.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit", 1.5, true, -120.0, Vector3(10, -2, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			
+			_add_timeline_event(2.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(6.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(9.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(13.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			
+		3: # Wave 2D (Stage 2 Climax): STINGER (MID_TOP) + WEAVER (MID_BOTTOM) + Flank RAIDER/RAMMER flows
+			_setup_wave_requirements(5, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_BOTTOM, EngagementSector.MID_BOTTOM, 2, 2.5)
+			_spawn_enemy(Vector3(-7.0, 3.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-10, 5, -120), "FAR_UL", "MID_T")
+			_spawn_enemy(Vector3(6.0, -2.5, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(10, -4, -120), "FAR_LR", "MID_B")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.V, 3)
+			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.LINE_H, 2)
+
+func _spawn_stage_3_wave(w: int) -> void:
+	match w:
+		0: # Wave 3A (Introduce INTERCEPTOR - BLUE): STINGERs (LEFT & RIGHT) + Lateral Crossing INTERCEPTORs
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_diagonal", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, 2, 3.0)
+			_spawn_enemy(Vector3(-7.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-12, 4, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(7.5, 2.5, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.5, true, -120.0, Vector3(12, 4, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+			
+			_add_timeline_event(2.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(6.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(10.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			
+		1: # Wave 3B (INTERCEPTOR + RAIDER crossing pressure): STINGER (MID_CENTER) + Opposing Crossing Corridors
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.STINGER, "stinger_strafe", SpawnSector.FAR_CENTER, EngagementSector.MID_CENTER, 2, 2.5)
+			_spawn_enemy(Vector3(-6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, true, -120.0, Vector3(-10, 4, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.5, true, -120.0, Vector3(10, 4, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT)
+			
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_arc_wide", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(5.0, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(8.5, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.V, 3)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+			
+		2: # Wave 3C (INTERCEPTOR + RAMMER + WEAVER): STINGER (MID_LEFT) + WEAVER (MID_RIGHT) + Multi-angle threats
+			_setup_wave_requirements(4, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 2, 2.2)
+			_spawn_enemy(Vector3(-6.0, 2.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-9, 3, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.0, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(9, 0, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+			
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.SOLO, 1)
+			_add_timeline_event(5.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(9.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			_add_timeline_event(12.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.LINE_H, 2)
+			
+		3: # Wave 3D (Grand Climax): STINGER (MID_LEFT) + WEAVER (MID_RIGHT) + Full directional traversal pressure
+			_setup_wave_requirements(6, 2, GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, 3, 2.0)
+			_spawn_enemy(Vector3(-7.5, 3.0, -35), GreyboxTarget.Archetype.STINGER, "stinger_diagonal", 0.0, true, -120.0, Vector3(-12, 4, -120), "FAR_L", "MID_L")
+			_spawn_enemy(Vector3(6.5, 0.0, -42), GreyboxTarget.Archetype.WEAVER, "weaver_orbit_wide", 0.0, true, -120.0, Vector3(10, 2, -120), "FAR_R", "MID_R")
+			_add_pressure_template(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+			_add_pressure_template(GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+			_add_pressure_template(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+			
+			_add_timeline_event(2.0, GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.V, 3)
+			_add_timeline_event(5.5, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_UPPER_RIGHT, EngagementSector.MID_RIGHT, FormationType.SOLO, 1)
+			_add_timeline_event(8.5, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT, FormationType.SOLO, 1)
+			_add_timeline_event(12.0, GreyboxTarget.Archetype.RAMMER, "rammer_hunt_fast", SpawnSector.FAR_TOP, EngagementSector.MID_TOP, FormationType.LINE_H, 2)
+			_add_timeline_event(15.0, GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT, FormationType.LINE_H, 2)
+
+func _setup_wave_requirements(req_quota: int, active_slots: int, main_arch: GreyboxTarget.Archetype, main_pattern: String, spawn_sec: SpawnSector, engage_sec: EngagementSector, max_pressure: int, pressure_interval: float) -> void:
+	required_targets_total = req_quota
+	required_targets_remaining = req_quota
+	active_required_slots = active_slots
+	required_archetype = main_arch
+	required_pattern_id = main_pattern
+	required_spawn_sector = spawn_sec
+	required_engagement_sector = engage_sec
+	max_active_pressure = max_pressure
+	pressure_spawn_interval = pressure_interval
+
+func _add_pressure_template(arch: GreyboxTarget.Archetype, pattern_p_id: String, s_sec: SpawnSector, e_sec: EngagementSector) -> void:
+	pressure_templates.append({
+		"arch": arch,
+		"pattern_id": pattern_p_id,
+		"spawn_sector": s_sec,
+		"engagement_sector": e_sec
+	})
+
+func _count_active_required_targets() -> int:
+	var count = 0
+	for child in targets_root.get_children():
+		if child is GreyboxTarget and child.is_required_target and not child.is_queued_for_deletion():
+			count += 1
+	return count
+
+func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
+	total_kills += 1
+	
+	if enemy.is_required_target:
+		required_targets_remaining -= 1
+		if required_targets_remaining <= 0:
+			required_targets_remaining = 0
+			_on_wave_requirements_completed()
+		else:
+			# Replenish required target slot from varied safe sector if quota remains
+			if _count_active_required_targets() - 1 < active_required_slots:
+				var s_sec = required_spawn_sector if randf() < 0.5 else SpawnSector.FAR_TOP
+				var e_sec = required_engagement_sector if randf() < 0.5 else EngagementSector.MID_CENTER
+				var spawn_pt = _resolve_spawn_sector_pos(s_sec)
+				var combat_pt = _clamp_safe_combat_depth_point(_resolve_engagement_sector_pos(e_sec, required_archetype))
+				var s_name = _get_spawn_sector_name(s_sec)
+				var e_name = _get_engagement_sector_name(e_sec)
+				_spawn_enemy(combat_pt, required_archetype, required_pattern_id, randf() * TAU, true, -120.0, spawn_pt, s_name, e_name)
+
+func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
+	total_escapes += 1
+	# Escaped pressure enemies NEVER contribute to kills or Wave progress
+
+func _on_wave_requirements_completed() -> void:
+	# All required targets killed by player! Cancel future timeline events
+	wave_timeline.clear()
+	_on_wave_completed()
+
+func _count_active_pressure_targets() -> int:
+	var count = 0
+	for child in targets_root.get_children():
+		if child is GreyboxTarget and not child.is_required_target and not child.is_queued_for_deletion():
+			count += 1
+	return count
+
+func _process_authored_timeline_and_pressure(delta: float) -> void:
+	if is_wave_intermission or required_targets_remaining <= 0:
+		return
+	
+	wave_timer += delta
+	
+	# 1. Process authored timeline events sequentially
+	while wave_timeline_idx < wave_timeline.size():
+		var event = wave_timeline[wave_timeline_idx]
+		if wave_timer >= event.time:
+			wave_timeline_idx += 1
+			if _count_active_pressure_targets() < max_active_pressure + 2:
+				_spawn_squad(event.arch, event.pattern, event.spawn_sector, event.engagement_sector, event.formation, event.count, false)
+		else:
+			break
+			
+	# 2. Fallback bounded pressure loop (fires if timeline finished but required quota remains)
+	if wave_timeline_idx >= wave_timeline.size() and max_active_pressure > 0 and not pressure_templates.is_empty():
+		pressure_spawn_cooldown -= delta
+		if pressure_spawn_cooldown <= 0.0:
+			pressure_spawn_cooldown = pressure_spawn_interval
+			if _count_active_pressure_targets() < max_active_pressure:
+				var template = pressure_templates.pick_random()
+				_spawn_squad(template.arch, template.pattern_id, template.spawn_sector, template.engagement_sector, FormationType.SOLO, 1, false)
+
+func _process_stage_and_wave_flow(delta: float) -> void:
 	if camera:
-		camera.fov = lerpf(camera.fov, target_fov, 4.0 * delta)
+		camera.fov = lerpf(camera.fov, target_fov, 3.5 * delta)
 	
-	# Raycast from camera through mouse position to aim depth plane (Z = -aim_depth)
+	match current_stage:
+		StageID.STAGE_1_DEEP_SPACE, StageID.STAGE_2_PLANETARY_APPROACH, StageID.STAGE_3_HYPERSPACE:
+			if is_wave_intermission:
+				wave_intermission_timer -= delta
+				if wave_intermission_timer <= 0.0:
+					_start_wave(current_wave_idx + 1)
+			else:
+				_process_authored_timeline_and_pressure(delta)
+					
+		StageID.HERO_MOMENT_1_DESTINATION_REVEAL:
+			hero_moment_timer -= delta
+			# Slowly move planet closer
+			if celestial_body:
+				celestial_body.position.z = lerpf(celestial_body.position.z, -85.0, delta * 0.8)
+			if hero_moment_timer <= 0.0:
+				_start_stage(StageID.STAGE_2_PLANETARY_APPROACH)
+				
+		StageID.HERO_MOMENT_2_WARP_ENTRY:
+			hero_moment_timer -= delta
+			if hero_moment_timer <= 0.0:
+				_start_stage(StageID.STAGE_3_HYPERSPACE)
+				
+		StageID.STAGE_3_ARRIVAL_REVEAL:
+			# Arrival at fortress entrance
+			pass
+
+func _on_wave_completed() -> void:
+	if current_wave_idx + 1 < max_waves_in_stage:
+		# Short wave breath
+		is_wave_intermission = true
+		wave_intermission_timer = 2.5
+		_clear_targets()
+		_show_banner("WAVE %d CLEARED" % (current_wave_idx + 1), Color(0.3, 1.8, 2.5), 1.8)
+	else:
+		# Stage Cleared! Enter Hero Moment
+		_on_stage_completed()
+
+
+func _on_stage_completed() -> void:
+	_clear_targets()
+	
+	match current_stage:
+		StageID.STAGE_1_DEEP_SPACE:
+			current_stage = StageID.HERO_MOMENT_1_DESTINATION_REVEAL
+			hero_moment_timer = 4.0
+			_play_voice(sound_sector_clear)
+			_show_banner("STAGE 1 CLEAR >>> DESTINATION REVEAL", Color(0.4, 2.5, 1.0), 3.5)
+			if celestial_body:
+				celestial_body.visible = true
+				celestial_body.position = Vector3(16.0, 4.0, -140.0)
+				celestial_body.scale = Vector3(14.0, 14.0, 14.0)
+				
+		StageID.STAGE_2_PLANETARY_APPROACH:
+			current_stage = StageID.HERO_MOMENT_2_WARP_ENTRY
+			hero_moment_timer = 4.5
+			_play_voice(sound_approaching)
+			_show_banner("STAGE 2 CLEAR >>> WARP ACCELERATION", Color(0.3, 2.5, 3.0), 4.0)
+			# Rapid speed ramp & FOV kick
+			if starfield:
+				starfield.set_warp_speed(180.0, 3.5)
+			target_fov = 85.0
+			
+		StageID.STAGE_3_HYPERSPACE:
+			current_stage = StageID.STAGE_3_ARRIVAL_REVEAL
+			_play_voice(sound_warning)
+			_show_banner("WARP COLLAPSE >>> FORTRESS ARRIVAL", Color(3.0, 2.0, 0.4), 5.0)
+			if starfield:
+				starfield.set_warp_speed(20.0, 2.0)
+			target_fov = 65.0
+
+func _play_voice(stream: AudioStream) -> void:
+	if audio_player and stream:
+		audio_player.stream = stream
+		audio_player.play()
+
+func _show_banner(text: String, col: Color, dur: float) -> void:
+	if banner_label:
+		banner_label.text = text
+		banner_label.modulate = col
+		banner_label.visible = true
+		banner_timer = dur
+
+func _handle_banner(delta: float) -> void:
+	if banner_timer > 0.0:
+		banner_timer -= delta
+		if banner_timer <= 0.0 and banner_label:
+			banner_label.visible = false
+
+# =========================================================================
+# AIMING, HUD & FEEDBACK
+# =========================================================================
+
+func _process_aiming_and_reticle(_delta: float) -> void:
+	if not camera or not player:
+		return
+	var mouse_pos = get_viewport().get_mouse_position()
 	var ray_origin = camera.project_ray_origin(mouse_pos)
 	var ray_dir = camera.project_ray_normal(mouse_pos)
-	
 	var target_z = camera.global_position.z - aim_depth
 	
 	var aim_world_pos: Vector3
@@ -94,45 +717,80 @@ func _process(delta: float) -> void:
 	else:
 		aim_world_pos = ray_origin + ray_dir * aim_depth
 	
-	if player:
-		player.set_aim_target(aim_world_pos)
-	
+	player.set_aim_target(aim_world_pos)
 	if reticle_3d_marker:
 		reticle_3d_marker.global_position = aim_world_pos
 	
 	var is_locked = _check_target_lock(player.global_position, aim_world_pos)
-	
 	if reticle_ui:
 		reticle_ui.update_reticle_position(mouse_pos, is_locked)
+
+
+func _process_hud_text() -> void:
+	if stage_label:
+		match current_stage:
+			StageID.STAGE_1_DEEP_SPACE:
+				stage_label.text = "STAGE 1 — DEEP SPACE"
+				stage_label.modulate = Color(0.3, 1.8, 2.5)
+			StageID.HERO_MOMENT_1_DESTINATION_REVEAL:
+				stage_label.text = "STAGE 1 COMPLETE >>> DESTINATION DETECTED"
+				stage_label.modulate = Color(0.4, 2.5, 1.0)
+			StageID.STAGE_2_PLANETARY_APPROACH:
+				stage_label.text = "STAGE 2 — PLANETARY APPROACH"
+				stage_label.modulate = Color(0.9, 1.5, 0.4)
+			StageID.HERO_MOMENT_2_WARP_ENTRY:
+				stage_label.text = "STAGE 2 COMPLETE >>> WARP ACCELERATION"
+				stage_label.modulate = Color(0.3, 2.5, 3.0)
+			StageID.STAGE_3_HYPERSPACE:
+				stage_label.text = "STAGE 3 — HYPERSPACE"
+				stage_label.modulate = Color(0.3, 2.5, 3.0)
+			StageID.STAGE_3_ARRIVAL_REVEAL:
+				stage_label.text = "STAGE 3 COMPLETE >>> ARRIVAL"
+				stage_label.modulate = Color(3.0, 2.0, 0.4)
 	
-	_handle_screen_hit_flash(delta)
-	_handle_banner(delta)
+	if wave_label:
+		if is_wave_intermission:
+			wave_label.text = "WAVE %d / %d  [STANDBY]" % [current_wave_idx + 1, max_waves_in_stage]
+		else:
+			wave_label.text = "WAVE %d / %d  (REQUIRED: %d / %d)" % [
+				current_wave_idx + 1, max_waves_in_stage,
+				(required_targets_total - required_targets_remaining), required_targets_total
+			]
+	
+	if wave_progress_bar:
+		wave_progress_bar.max_value = required_targets_total if required_targets_total > 0 else 1
+		wave_progress_bar.value = (required_targets_total - required_targets_remaining)
 	
 	if debug_label and player:
-		debug_label.text = "CUT 5B: ATTACK RUNS + BARREL ROLL\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Barrel Roll | [T]: Warp Test\nShield: %d / %d | Ship: (%.1f, %.1f)" % [
-			player.current_shield, player.max_shield, player.position.x, player.position.y
-		]
+		if is_isolated_test_mode:
+			debug_label.text = "TEST MODE: %s | [0]: Back to Campaign | [F3]: Overlay\n[1]: RAIDER Arc | [2]: RAIDER Ellipse | [3]: RAIDER S-Pass | [4]: RAMMER | [5]: INTERCEPTOR\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
+				isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
+			]
+		else:
+			debug_label.text = "CUT 6E: AUTHORED WAVE TIMELINE & SAFE SPAWN SECTORS | [F3]: Overlay\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll | [1-5]: Test Modes | [0]: Campaign\nShield: %d / %d | REQ QUOTA: %d | KILLS: %d | ESCAPES: %d" % [
+				player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
+			]
+
+
 
 func _on_barrel_roll_state_changed(is_rolling: bool, cooldown_left: float, _cooldown_max: float) -> void:
 	if not roll_label:
 		return
 	if is_rolling:
 		roll_label.text = "ROLL: >>> EVADING <<<"
-		roll_label.modulate = Color(3.0, 2.5, 0.5) # Bright gold
+		roll_label.modulate = Color(3.0, 2.5, 0.5)
 	elif cooldown_left > 0.0:
 		roll_label.text = "ROLL: COOLDOWN (%.1fs)" % cooldown_left
 		roll_label.modulate = Color(0.6, 0.6, 0.6)
 	else:
 		roll_label.text = "ROLL: [READY] (Shift / Q / E)"
-		roll_label.modulate = Color(0.2, 2.5, 1.2) # Bright green
+		roll_label.modulate = Color(0.2, 2.5, 1.2)
 
 func _on_power_changed(level: int, current_charge: float, max_charge: float) -> void:
 	if not power_label or not power_bar:
 		return
-	
 	var tier_roman = ["I", "II", "III"][clampi(level - 1, 0, 2)]
 	var tier_color = [Color(0.3, 2.0, 2.5), Color(0.2, 2.5, 1.2), Color(3.0, 2.8, 0.8)][clampi(level - 1, 0, 2)]
-	
 	if level >= 3:
 		power_label.text = "WEAPON: POWER III [MAXIMUM]"
 		power_label.modulate = tier_color
@@ -146,23 +804,8 @@ func _on_power_changed(level: int, current_charge: float, max_charge: float) -> 
 		power_bar.value = current_charge
 
 func _on_power_upgraded(new_level: int) -> void:
-	if power_banner:
-		var tier_roman = ["I", "II", "III"][clampi(new_level - 1, 0, 2)]
-		power_banner.text = ">>> POWER UP: TIER %s <<<" % tier_roman
-		power_banner.modulate = [Color(0.3, 2.0, 2.5), Color(0.2, 2.5, 1.2), Color(3.0, 2.8, 0.8)][clampi(new_level - 1, 0, 2)]
-		power_banner.visible = true
-		banner_timer = 1.5
-
-func _handle_banner(delta: float) -> void:
-	if banner_timer > 0.0:
-		banner_timer -= delta
-		if banner_timer <= 0.0 and power_banner:
-			power_banner.visible = false
-	
-	if transition_banner_timer > 0.0:
-		transition_banner_timer -= delta
-		if transition_banner_timer <= 0.0 and transition_banner:
-			transition_banner.visible = false
+	var tier_roman = ["I", "II", "III"][clampi(new_level - 1, 0, 2)]
+	_show_banner(">>> POWER UP: TIER %s <<<" % tier_roman, Color(0.3, 2.5, 3.0), 1.5)
 
 func _on_player_damaged() -> void:
 	hit_flash_alpha = 0.35
@@ -177,8 +820,7 @@ func _handle_screen_hit_flash(delta: float) -> void:
 
 func _check_target_lock(from_pos: Vector3, to_pos: Vector3) -> bool:
 	var shoot_dir = (to_pos - from_pos).normalized()
-	var targets = get_tree().get_nodes_in_group("targets")
-	for node in targets:
+	for node in targets_root.get_children():
 		if node is GreyboxTarget:
 			var target_pos = node.global_position
 			var to_target = target_pos - from_pos

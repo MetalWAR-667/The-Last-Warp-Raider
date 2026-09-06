@@ -141,6 +141,14 @@ Default family:
 -   deep violet/purple;
 -   other restrained cool tones.
 
+The environment progresses across Stages:
+1. **STAGE 1 — DEEP SPACE:** Deep blue/indigo void with layered, cool-cyan star particles.
+2. **STAGE 2 — PLANETARY APPROACH:** Deep void with visible procedural celestial body / planetary horizon.
+3. **STAGE 3 — WARP / HYPERSPACE:** High-speed starfield streaking, tunnel distortion, and accelerated cool/cyan energy.
+4. **FORTRESS RUN:** Geometrical fortress approach and trench climax.
+
+Visual/audio identity belongs primarily to the **Stage**, while **Waves** control combat rhythm inside it. Music and environmental treatments have room to breathe across several combat encounters rather than changing every Wave.
+
 The environment may become vivid during transitions or peaks, but must
 remain subordinate to active threats.
 
@@ -160,16 +168,16 @@ thickness, glow and/or color.
 
 Default family:
 
--   saturated red;
--   orange;
--   hot magenta;
--   other high-energy warm colors.
+-   **RED (STINGER):** Saturated red — persistent anchor target.
+-   **GREEN (RAIDER):** Electric phosphor green — fast curved harassment pass target.
+-   **ORANGE (RAMMER):** Intense orange-gold — direct collision threat / dive commitment.
+-   **PURPLE (WEAVER):** Vivid saturated purple/violet — multi-axis evasive persistent target.
+-   **BLUE (INTERCEPTOR):** Electric vivid blue/cyan — predictive crossing cut-off threat.
 
-**Hostile projectiles should use a bright/white core plus a warm
-saturated halo whenever practical.**
+**Hostile projectiles maintain separate priority:**
+- Hostile projectiles strictly use a **bright pure-white core plus an intense saturated orange-red halo** across all archetypes.
+- Projectiles are never recolored by enemy archetype to preserve 100% split-second dodge readability over warp effects and stars.
 
-They must remain visible over warp distortion, grids, stars and enemy
-geometry.
 
 ### Contrast Rule
 

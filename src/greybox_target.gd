@@ -1,40 +1,189 @@
 extends Area3D
 class_name GreyboxTarget
 
-enum MovePattern {
-	STATIONARY,
-	LATERAL_STRAFE,      # Pattern A: Horizontal tracking
-	DIAGONAL_SWEEP,      # Pattern B: 2D sweeping across area
-	DEPTH_APPROACH,      # Pattern C: Flyby toward camera through depth
-	ATTACK_RUN           # Pattern D (Cut 5B): High-speed committed pass through player's near airspace
+enum Archetype {
+	STINGER,      # RED: Persistent anchor / pressure target (stays until killed)
+	RAIDER,       # GREEN: Fast harassment pass / curved opportunity target (may escape)
+	RAMMER,       # ORANGE: Direct collision threat / Hunt -> Commit -> Violent dive (may escape)
+	WEAVER,       # PURPLE: Complex multi-axis tracking / evasive persistent target (stays until killed)
+	INTERCEPTOR   # BLUE: Predictive crossing threat (may escape)
 }
 
+enum PatternType {
+	STRAFE,
+	DIAGONAL,
+	ARC_PASS,
+	ELLIPTICAL_PASS,
+	S_PASS,
+	WEAVE_ORBIT,
+	CURVED_HUNT,
+	PREDICTIVE_CROSS
+}
+
+enum SpeedProfile {
+	CONSTANT,
+	FAST_SLOW_FAST,
+	ACCELERATE_OUT,
+	VIOLENT_COMMIT
+}
+
+enum EntityState {
+	SPAWNING_APPROACH,   # Moving from far spawn (-120 Z) to target combat depth (-35..-50 Z)
+	IN_COMBAT,           # Active combat engagement / maneuver execution
+	HUNTING,             # RAMMER / INTERCEPTOR acquiring / tracking player before commitment
+	COMMITTED_PASS,      # High-speed committed charge / pass through near-player space
+	REPOSITIONING,       # Persistent targets (STINGER / WEAVER) smoothly changing combat position
+	RETREATING,          # Disengaging transiently or returning to deep space
+	EXITED               # Left combat volume / screen frustum, awaiting despawn
+}
+
+# =========================================================================
+# PARAMETRIC FLIGHT PATTERN DICTIONARY
+# =========================================================================
+const FLIGHT_PATTERNS := {
+	# --- STINGER PATTERNS ---
+	"stinger_strafe": {
+		"type": PatternType.STRAFE,
+		"speed_z": 28.0,
+		"amplitude_x": 10.0,
+		"amplitude_y": 0.4,
+		"frequency": 1.0,
+		"speed_profile": SpeedProfile.CONSTANT,
+	},
+	"stinger_diagonal": {
+		"type": PatternType.DIAGONAL,
+		"speed_z": 28.0,
+		"amplitude_x": 12.0,
+		"amplitude_y": 4.5,
+		"frequency": 1.0,
+		"speed_profile": SpeedProfile.CONSTANT,
+	},
+	
+	# --- RAIDER PATTERNS (Cheap parametric variants) ---
+	"raider_arc": {
+		"type": PatternType.ARC_PASS,
+		"speed_z": 42.0,
+		"amplitude_x": 13.0,
+		"amplitude_y": 2.5,
+		"frequency": 1.0,
+		"duration": 5.5,
+		"speed_profile": SpeedProfile.FAST_SLOW_FAST,
+	},
+	"raider_arc_wide": {
+		"type": PatternType.ARC_PASS,
+		"speed_z": 42.0,
+		"amplitude_x": 17.0,
+		"amplitude_y": 3.2,
+		"frequency": 1.0,
+		"duration": 5.0,
+		"speed_profile": SpeedProfile.FAST_SLOW_FAST,
+	},
+	"raider_ellipse": {
+		"type": PatternType.ELLIPTICAL_PASS,
+		"speed_z": 40.0,
+		"amplitude_x": 12.0,
+		"amplitude_y": 5.0,
+		"frequency": 1.2,
+		"duration": 5.5,
+		"speed_profile": SpeedProfile.ACCELERATE_OUT,
+	},
+	"raider_s_pass": {
+		"type": PatternType.S_PASS,
+		"speed_z": 44.0,
+		"amplitude_x": 14.0,
+		"amplitude_y": 3.0,
+		"frequency": 1.5,
+		"duration": 5.2,
+		"speed_profile": SpeedProfile.CONSTANT,
+	},
+	
+	# --- RAMMER PATTERNS ---
+	"rammer_hunt": {
+		"type": PatternType.CURVED_HUNT,
+		"speed_z": 32.0,
+		"amplitude_x": 6.0,
+		"amplitude_y": 3.0,
+		"frequency": 0.8,
+		"commit_speed": 54.0,
+		"speed_profile": SpeedProfile.VIOLENT_COMMIT,
+	},
+	"rammer_hunt_fast": {
+		"type": PatternType.CURVED_HUNT,
+		"speed_z": 36.0,
+		"amplitude_x": 7.0,
+		"amplitude_y": 3.5,
+		"frequency": 1.0,
+		"commit_speed": 58.0,
+		"speed_profile": SpeedProfile.VIOLENT_COMMIT,
+	},
+	
+	# --- WEAVER PATTERNS ---
+	"weaver_orbit": {
+		"type": PatternType.WEAVE_ORBIT,
+		"speed_z": 26.0,
+		"amplitude_x": 12.0,
+		"amplitude_y": 5.0,
+		"amplitude_z": 12.0,
+		"frequency": 1.3,
+		"speed_profile": SpeedProfile.CONSTANT,
+	},
+	"weaver_orbit_wide": {
+		"type": PatternType.WEAVE_ORBIT,
+		"speed_z": 26.0,
+		"amplitude_x": 15.0,
+		"amplitude_y": 6.0,
+		"amplitude_z": 14.0,
+		"frequency": 1.5,
+		"speed_profile": SpeedProfile.CONSTANT,
+	},
+	
+	# --- INTERCEPTOR PATTERNS ---
+	"interceptor_cross": {
+		"type": PatternType.PREDICTIVE_CROSS,
+		"speed_z": 36.0,
+		"amplitude_x": 8.0,
+		"amplitude_y": 4.0,
+		"frequency": 1.0,
+		"commit_speed": 58.0,
+		"speed_profile": SpeedProfile.VIOLENT_COMMIT,
+	}
+}
+
+@export var archetype: Archetype = Archetype.STINGER
+@export var pattern_id: String = "stinger_strafe"
 @export var max_health: int = 3
 @export var can_shoot: bool = true
 @export var fire_interval_min: float = 1.8
 @export var fire_interval_max: float = 3.2
 @export var bullet_speed: float = 36.0
 
-@export var move_pattern: MovePattern = MovePattern.STATIONARY
-@export var move_speed: float = 8.0
-@export var move_range_x: float = 12.0
-@export var move_range_y: float = 5.0
 @export var phase_offset: float = 0.0
 
-# Depth approach parameters
-@export var approach_start_z: float = -90.0
-@export var approach_end_z: float = -12.0
-@export var approach_speed: float = 18.0
+# Far-Spawn & Reachable Boundaries
+@export var far_spawn_z: float = -120.0
+@export var combat_depth_z: float = -38.0
+@export var attack_exit_z: float = 16.0
 
-# Attack Run parameters (Pattern D)
-@export var attack_dive_speed: float = 48.0
-@export var attack_start_z: float = -110.0
-@export var attack_exit_z: float = 14.0 # Crosses past camera
-enum AttackState { PREPARING, COMMITTED_DIVE, EXITING }
-var attack_state: AttackState = AttackState.PREPARING
-var attack_prepare_timer: float = 0.0
-var attack_target_pos: Vector3 = Vector3.ZERO
+# Wave Encounter Role: REQUIRED TARGET vs PRESSURE TARGET
+@export var is_required_target: bool = false
+
+# Entity Lifecycle & State
+var state: EntityState = EntityState.SPAWNING_APPROACH
+var target_combat_pos: Vector3 = Vector3.ZERO
 var attack_exit_vector: Vector3 = Vector3.ZERO
+var attack_prepare_timer: float = 0.0
+var combat_lifespan: float = 0.0
+var max_combat_lifespan: float = 14.0 # Continuous repositioning interval
+
+# Transient phase & origin tracking
+var phase_origin: Vector3 = Vector3.ZERO
+var phase_t: float = 0.0
+var pass_progress: float = 0.0
+var curve_dir: float = 1.0
+
+# Hunt / Commit tracking variables
+var hunt_timer: float = 0.0
+var committed_velocity: Vector3 = Vector3.ZERO
 
 var health: int = 3
 var base_pos: Vector3
@@ -42,6 +191,13 @@ var bob_offset: float = 0.0
 var flash_timer: float = 0.0
 var shoot_timer: float = 0.0
 var move_time: float = 0.0
+
+# Diagnostic & Corridor metadata
+var spawn_sector_name: String = "FAR_C"
+var engagement_sector_name: String = "MID_C"
+var last_position: Vector3 = Vector3.ZERO
+var has_last_position: bool = false
+static var debug_overlay_visible: bool = false
 
 @onready var mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
@@ -52,131 +208,374 @@ var normal_mat: StandardMaterial3D
 var hit_mat: StandardMaterial3D
 var dive_mat: StandardMaterial3D
 
+# Temporary diagnostic label
+var debug_label_3d: Label3D
+
+signal enemy_destroyed(enemy_instance: GreyboxTarget)
+signal enemy_escaped(enemy_instance: GreyboxTarget)
+
 func _ready() -> void:
 	health = max_health
-	base_pos = position
 	bob_offset = randf() * TAU
 	shoot_timer = randf_range(fire_interval_min * 0.5, fire_interval_max)
 	move_time = phase_offset
+	combat_lifespan = 0.0
+	curve_dir = -1.0 if randf() < 0.5 else 1.0
 	
+	_setup_materials()
+	_setup_debug_label()
+	
+	if mesh_instance:
+		mesh_instance.material_override = normal_mat
+
+func _setup_materials() -> void:
 	normal_mat = StandardMaterial3D.new()
 	normal_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	normal_mat.albedo_color = Color(1.0, 0.25, 0.25, 1.0) # Saturated red
 	
+	# Archetype Canonical Colors (Readable under Forward+ Glow/Warp)
+	match archetype:
+		Archetype.STINGER:
+			normal_mat.albedo_color = Color(1.8, 0.25, 0.25, 1.0) # Saturated Vivid RED
+		Archetype.RAIDER:
+			normal_mat.albedo_color = Color(0.2, 1.8, 0.35, 1.0) # Electric Saturated GREEN
+		Archetype.RAMMER:
+			normal_mat.albedo_color = Color(2.2, 0.85, 0.1, 1.0) # Intense Saturated ORANGE
+		Archetype.WEAVER:
+			normal_mat.albedo_color = Color(1.6, 0.2, 2.2, 1.0) # High-Glow Saturated PURPLE
+		Archetype.INTERCEPTOR:
+			normal_mat.albedo_color = Color(0.2, 1.2, 2.5, 1.0) # Electric Vivid BLUE
+			
 	dive_mat = StandardMaterial3D.new()
 	dive_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dive_mat.albedo_color = Color(1.0, 0.55, 0.1, 1.0) # Hot orange-gold alert during attack run
+	dive_mat.albedo_color = Color(3.0, 1.2, 0.2, 1.0) # Hot gold-orange commitment flash
 	
 	hit_mat = StandardMaterial3D.new()
 	hit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hit_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0) # White hit flash
-	
-	if mesh_instance:
-		mesh_instance.material_override = normal_mat
-	
-	if move_pattern == MovePattern.ATTACK_RUN:
-		_reset_attack_run()
+	hit_mat.albedo_color = Color(2.5, 2.5, 2.5, 1.0) # Pure white HDR hit flash
 
-func _reset_attack_run() -> void:
-	attack_state = AttackState.PREPARING
-	attack_prepare_timer = randf_range(0.8, 2.2) + phase_offset
-	position = Vector3(randf_range(-14.0, 14.0), randf_range(2.0, 8.0), attack_start_z)
+func _setup_debug_label() -> void:
+	debug_label_3d = Label3D.new()
+	debug_label_3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	debug_label_3d.pixel_size = 0.012
+	debug_label_3d.position = Vector3(0, 1.8, 0)
+	debug_label_3d.visible = debug_overlay_visible
+	debug_label_3d.modulate = Color(1.0, 1.0, 0.2)
+	add_child(debug_label_3d)
+
+func set_archetype_and_pattern(arch: Archetype, p_id: String, phase: float = 0.0) -> void:
+	archetype = arch
+	pattern_id = p_id
+	phase_offset = phase
+	move_time = phase
+	_setup_materials()
 	if mesh_instance:
 		mesh_instance.material_override = normal_mat
+
+func init_far_spawn(target_x: float, target_y: float, target_z: float, spawn_z: float = -120.0, initial_pos: Vector3 = Vector3.ZERO, s_sector_name: String = "FAR_C", e_sector_name: String = "MID_C") -> void:
+	target_combat_pos = Vector3(target_x, target_y, target_z)
+	base_pos = target_combat_pos
+	spawn_sector_name = s_sector_name
+	engagement_sector_name = e_sector_name
+	if initial_pos != Vector3.ZERO:
+		position = initial_pos
+	else:
+		position = Vector3(target_x * 0.45, target_y * 0.45, spawn_z)
+	last_position = position
+	has_last_position = true
+	state = EntityState.SPAWNING_APPROACH
+	pass_progress = 0.0
+	phase_t = 0.0
+	phase_origin = position
+	hunt_timer = randf_range(1.0, 2.0)
+	attack_prepare_timer = randf_range(1.2, 2.5) + phase_offset
 
 func _process(delta: float) -> void:
-	_process_movement(delta)
+	_process_lifecycle_and_movement(delta)
+	_diagnose_motion_continuity(delta)
+	_update_debug_label()
 	
 	if flash_timer > 0.0:
 		flash_timer -= delta
-		if flash_timer <= 0.0:
-			if mesh_instance:
-				mesh_instance.material_override = dive_mat if (move_pattern == MovePattern.ATTACK_RUN and attack_state != AttackState.PREPARING) else normal_mat
+		if flash_timer <= 0.0 and mesh_instance:
+			mesh_instance.material_override = dive_mat if state == EntityState.COMMITTED_PASS else normal_mat
 	
-	if can_shoot:
+	# Only fire while in active combat or during committed dive / passes
+	if can_shoot and (state == EntityState.IN_COMBAT or state == EntityState.HUNTING or state == EntityState.COMMITTED_PASS):
 		_process_shooting(delta)
 
-func _process_movement(delta: float) -> void:
+func _process_lifecycle_and_movement(delta: float) -> void:
 	move_time += delta
+	var pattern_data = FLIGHT_PATTERNS.get(pattern_id, FLIGHT_PATTERNS["stinger_strafe"])
+	var transit_spd: float = pattern_data.get("speed_z", 28.0)
 	
-	# Gentle idle hover/spin for standard patterns
-	if move_pattern != MovePattern.ATTACK_RUN:
-		rotate_y(delta * 0.8)
-		rotate_x(delta * 0.4)
+	match state:
+		EntityState.SPAWNING_APPROACH:
+			# 1. FAR SPAWN -> CONTINUOUS FLIGHT TO COMBAT DEPTH
+			position.z = move_toward(position.z, target_combat_pos.z, transit_spd * delta)
+			position.x = move_toward(position.x, target_combat_pos.x, 14.0 * delta)
+			position.y = move_toward(position.y, target_combat_pos.y, 14.0 * delta)
+			
+			rotate_y(delta * 0.8)
+			rotate_x(delta * 0.4)
+			
+			# Continuous handoff into combat or hunting when within arrival threshold
+			if absf(position.z - target_combat_pos.z) < 0.5:
+				base_pos = target_combat_pos
+				phase_origin = position
+				phase_t = 0.0
+				pass_progress = 0.0
+				
+				if archetype == Archetype.RAMMER or archetype == Archetype.INTERCEPTOR:
+					state = EntityState.HUNTING
+				else:
+					state = EntityState.IN_COMBAT
+					
+		EntityState.IN_COMBAT:
+			combat_lifespan += delta
+			_process_parametric_flight(delta, pattern_data)
+			
+		EntityState.HUNTING:
+			_process_hunting_behavior(delta, pattern_data)
+			
+		EntityState.COMMITTED_PASS:
+			_process_committed_pass(delta)
+			
+		EntityState.REPOSITIONING:
+			_process_persistent_reposition(delta)
+			
+		EntityState.RETREATING:
+			# Disengage smoothly into deep space
+			position.z -= transit_spd * 1.2 * delta
+			position.x += sin(move_time * 2.0) * delta * 4.0
+			rotate_y(delta * 1.2)
+			if position.z <= far_spawn_z:
+				_handle_escape_exit()
+
+func _process_parametric_flight(delta: float, data: Dictionary) -> void:
+	rotate_y(delta * 0.8)
+	rotate_x(delta * 0.4)
 	
-	match move_pattern:
-		MovePattern.STATIONARY:
-			position.y = base_pos.y + sin(Time.get_ticks_msec() * 0.003 + bob_offset) * 0.5
-		
-		MovePattern.LATERAL_STRAFE:
-			# Pattern A: Smooth horizontal oscillation with banking
-			var offset_x = sin(move_time * (move_speed / move_range_x)) * move_range_x
+	var p_type: int = data.get("type", PatternType.STRAFE)
+	var amp_x: float = data.get("amplitude_x", 10.0)
+	var amp_y: float = data.get("amplitude_y", 3.0)
+	var freq: float = data.get("frequency", 1.0)
+	var p_dur: float = data.get("duration", 5.5)
+	
+	match p_type:
+		PatternType.STRAFE:
+			# Horizontal tracking anchor (STINGER)
+			var offset_x = sin(move_time * freq * 0.7) * amp_x
 			position.x = base_pos.x + offset_x
-			position.y = base_pos.y + sin(move_time * 2.0 + bob_offset) * 0.4
-			var vel_x = cos(move_time * (move_speed / move_range_x))
+			position.y = base_pos.y + sin(move_time * 2.0 + bob_offset) * amp_y
+			var vel_x = cos(move_time * freq * 0.7)
 			rotation.z = lerpf(rotation.z, -vel_x * 0.35, delta * 5.0)
-		
-		MovePattern.DIAGONAL_SWEEP:
-			# Pattern B: Diagonal figure-8 sweep exercising full 2D reticle tracking
-			var offset_x = sin(move_time * (move_speed / move_range_x)) * move_range_x
-			var offset_y = sin(move_time * (move_speed / move_range_x) * 2.0) * move_range_y
+			
+			if archetype == Archetype.STINGER and combat_lifespan >= max_combat_lifespan:
+				_trigger_persistent_reposition()
+				
+		PatternType.DIAGONAL:
+			# Figure-8 2D tracking anchor (STINGER)
+			var offset_x = sin(move_time * freq * 0.7) * amp_x
+			var offset_y = sin(move_time * freq * 1.4) * amp_y
 			position.x = base_pos.x + offset_x
 			position.y = base_pos.y + offset_y
-			var vel_x = cos(move_time * (move_speed / move_range_x))
+			var vel_x = cos(move_time * freq * 0.7)
 			rotation.z = lerpf(rotation.z, -vel_x * 0.4, delta * 5.0)
-		
-		MovePattern.DEPTH_APPROACH:
-			# Pattern C: Advances smoothly through forward depth from far to near, then loops
-			position.z += approach_speed * delta
-			position.x = base_pos.x + sin(move_time * 1.5) * 4.0
-			position.y = base_pos.y + cos(move_time * 1.5) * 2.0
-			if position.z >= approach_end_z:
-				position.z = approach_start_z
-		
-		MovePattern.ATTACK_RUN:
-			_process_attack_run(delta)
-
-func _process_attack_run(delta: float) -> void:
-	match attack_state:
-		AttackState.PREPARING:
-			# Loiter at distance before locking onto player space
-			position.x += sin(move_time * 2.5) * delta * 4.0
-			position.y += cos(move_time * 2.0) * delta * 2.0
-			attack_prepare_timer -= delta
-			if attack_prepare_timer <= 0.0:
-				_commit_attack_dive()
-		
-		AttackState.COMMITTED_DIVE:
-			# High-speed committed charge toward acquired player region and through screen exit
-			position += attack_exit_vector * attack_dive_speed * delta
 			
-			# Orient aggressively along dive direction
-			if attack_exit_vector.length_squared() > 0.001:
-				look_at(global_position + attack_exit_vector, Vector3.UP)
+			if archetype == Archetype.STINGER and combat_lifespan >= max_combat_lifespan:
+				_trigger_persistent_reposition()
+				
+		PatternType.ARC_PASS:
+			# Parabolic curved flyby in X/Z with fast-slow-fast profile (C0 continuous from phase_origin)
+			pass_progress += delta / p_dur
+			var t = clampf(pass_progress, 0.0, 1.0)
 			
-			# Check if passed behind player / camera
-			if position.z >= attack_exit_z or absf(position.x) > 28.0 or absf(position.y) > 16.0:
-				_reset_attack_run()
+			# Sinusoidal lateral arc: 0 at t=0, peak at t=0.5, 0 at t=1.0
+			var x_offset = curve_dir * sin(t * PI) * amp_x
+			var y_offset = sin(t * TAU) * amp_y
+			var z_offset = t * (attack_exit_z + 4.0 - phase_origin.z)
+			
+			position.x = phase_origin.x + x_offset
+			position.y = phase_origin.y + y_offset
+			position.z = phase_origin.z + z_offset
+			
+			rotation.z = -curve_dir * cos(t * PI) * 0.5
+			
+			if t >= 1.0 or position.z >= attack_exit_z or absf(position.x) > 28.0:
+				_handle_escape_exit()
+				
+		PatternType.ELLIPTICAL_PASS:
+			# Partial ellipse in X/Y accelerating through depth (C0 continuous from phase_origin)
+			pass_progress += delta / p_dur
+			var t = clampf(pass_progress, 0.0, 1.0)
+			
+			# Smooth offset starting at 0 at t=0
+			var x_offset = (1.0 - cos(t * PI * 1.5)) * amp_x * curve_dir * 0.7
+			var y_offset = sin(t * PI * 1.5) * amp_y
+			var z_offset = (t * t) * (attack_exit_z + 4.0 - phase_origin.z)
+			
+			position.x = phase_origin.x + x_offset
+			position.y = phase_origin.y + y_offset
+			position.z = phase_origin.z + z_offset
+			
+			rotation.z = -curve_dir * sin(t * PI) * 0.4
+			
+			if t >= 1.0 or position.z >= attack_exit_z or absf(position.x) > 28.0:
+				_handle_escape_exit()
+				
+		PatternType.S_PASS:
+			# Sinusoidal S-curve across lateral plane (C0 continuous from phase_origin)
+			pass_progress += delta / p_dur
+			var t = clampf(pass_progress, 0.0, 1.0)
+			
+			var x_offset = sin(t * TAU * 1.5) * amp_x * curve_dir
+			var y_offset = (1.0 - cos(t * PI)) * amp_y * 0.5
+			var z_offset = t * (attack_exit_z + 4.0 - phase_origin.z)
+			
+			position.x = phase_origin.x + x_offset
+			position.y = phase_origin.y + y_offset
+			position.z = phase_origin.z + z_offset
+			
+			rotation.z = -curve_dir * cos(t * TAU * 1.5) * 0.45
+			
+			if t >= 1.0 or position.z >= attack_exit_z or absf(position.x) > 28.0:
+				_handle_escape_exit()
+				
+		PatternType.WEAVE_ORBIT:
+			# Harmonic multi-axis orbital looping & continuous depth oscillation (WEAVER)
+			var amp_z: float = data.get("amplitude_z", 12.0)
+			var orbit_t = move_time * freq
+			var weave_x = sin(orbit_t) * amp_x
+			var weave_y = sin(orbit_t * 2.0) * amp_y
+			var weave_z = cos(orbit_t * 1.2) * amp_z
+			
+			position.x = base_pos.x + weave_x
+			position.y = base_pos.y + weave_y
+			position.z = clampf(combat_depth_z + weave_z, -56.0, -28.0)
+			
+			var vel_x = cos(orbit_t)
+			rotation.z = lerpf(rotation.z, -vel_x * 0.5, delta * 4.0)
+			rotation.y = lerpf(rotation.y, vel_x * 0.3, delta * 4.0)
+			
+			if combat_lifespan >= max_combat_lifespan:
+				_trigger_persistent_reposition()
 
-func _commit_attack_dive() -> void:
-	attack_state = AttackState.COMMITTED_DIVE
+func _process_hunting_behavior(delta: float, data: Dictionary) -> void:
+	hunt_timer -= delta
+	
+	var player = get_tree().get_first_node_in_group("player") as PlayerShip
+	var target_pos = player.global_position if player else Vector3.ZERO
+	var commit_spd: float = data.get("commit_speed", 54.0)
+	
+	if archetype == Archetype.RAMMER:
+		# RAMMER: Hunt phase - smooth limited tracking correction while gliding forward
+		position.x = move_toward(position.x, target_pos.x, 8.0 * delta)
+		position.y = move_toward(position.y, target_pos.y, 8.0 * delta)
+		position.z = move_toward(position.z, combat_depth_z + 4.0, delta * 6.0)
+		
+		rotate_z(sin(move_time * 6.0) * delta * 0.5)
+		
+		if hunt_timer <= 0.0 or position.z >= -26.0:
+			_commit_rammer_attack(target_pos, commit_spd)
+			
+	elif archetype == Archetype.INTERCEPTOR:
+		# INTERCEPTOR: Sample player velocity to compute crossing point
+		var player_vel = player.current_velocity if player and "current_velocity" in player else Vector3.ZERO
+		position.x += sin(move_time * 2.0) * delta * 3.0
+		position.y += cos(move_time * 2.0) * delta * 2.0
+		
+		if hunt_timer <= 0.0:
+			_commit_interceptor_attack(target_pos, player_vel, commit_spd)
+
+func _commit_rammer_attack(player_target_pos: Vector3, spd: float) -> void:
+	state = EntityState.COMMITTED_PASS
 	if mesh_instance:
 		mesh_instance.material_override = dive_mat
 	
-	var player = get_tree().get_first_node_in_group("player")
-	var target_pt = player.global_position if player else Vector3.ZERO
+	# Compute fixed locked attack velocity directly from exact current position
+	var aim_spot = Vector3(player_target_pos.x, player_target_pos.y, attack_exit_z + 4.0)
+	attack_exit_vector = (aim_spot - position).normalized()
+	committed_velocity = attack_exit_vector * spd
+
+func _commit_interceptor_attack(player_pos: Vector3, player_vel: Vector3, spd: float) -> void:
+	state = EntityState.COMMITTED_PASS
+	if mesh_instance:
+		mesh_instance.material_override = dive_mat
 	
-	# Select a high-speed exit vector that sweeps through the player's airspace with controlled variation
-	var exit_types = [
-		Vector3(randf_range(-18.0, -26.0), randf_range(-6.0, 6.0), attack_exit_z), # Left exit
-		Vector3(randf_range(18.0, 26.0), randf_range(-6.0, 6.0), attack_exit_z),  # Right exit
-		Vector3(randf_range(-10.0, 10.0), randf_range(-14.0, -20.0), attack_exit_z), # Bottom exit
-		Vector3(randf_range(-10.0, 10.0), randf_range(14.0, 20.0), attack_exit_z)    # Top exit
-	]
-	var chosen_exit = exit_types.pick_random()
+	# Predicted crossing destination in 0.65s
+	var intercept_lead_time = 0.65
+	var predicted_x = clampf(player_pos.x + player_vel.x * intercept_lead_time, -16.0, 16.0)
+	var predicted_y = clampf(player_pos.y + player_vel.y * intercept_lead_time, -8.0, 8.0)
 	
-	# Vector starts at current pos and charges toward player region then blows through chosen exit
-	attack_exit_vector = (chosen_exit - position).normalized()
+	var exit_x = -predicted_x * 1.5 if absf(predicted_x) > 2.0 else (24.0 if randf() < 0.5 else -24.0)
+	var final_exit = Vector3(exit_x, predicted_y * 1.2, attack_exit_z + 4.0)
+	
+	# Compute fixed locked intercept velocity directly from exact current position
+	attack_exit_vector = (final_exit - position).normalized()
+	committed_velocity = attack_exit_vector * spd
+
+func _process_committed_pass(delta: float) -> void:
+	# Continuous violent acceleration with zero homing correction (C0 continuous)
+	position += committed_velocity * delta
+	
+	if committed_velocity.length_squared() > 0.001:
+		look_at(global_position + committed_velocity, Vector3.UP)
+	
+	if position.z >= attack_exit_z or absf(position.x) > 30.0 or absf(position.y) > 20.0:
+		_handle_escape_exit()
+
+func _trigger_persistent_reposition() -> void:
+	# Persistent targets smoothly fly to a new anchor coordinate
+	state = EntityState.REPOSITIONING
+	combat_lifespan = 0.0
+	target_combat_pos = Vector3(
+		randf_range(-10.0, 10.0),
+		randf_range(-4.0, 5.0),
+		randf_range(-34.0, -48.0)
+	)
+
+func _process_persistent_reposition(delta: float) -> void:
+	# Continuous flight to new anchor without snapping
+	position.x = move_toward(position.x, target_combat_pos.x, 9.0 * delta)
+	position.y = move_toward(position.y, target_combat_pos.y, 9.0 * delta)
+	position.z = move_toward(position.z, target_combat_pos.z, 16.0 * delta)
+	
+	if position.distance_to(target_combat_pos) < 0.8:
+		base_pos = target_combat_pos
+		state = EntityState.IN_COMBAT
+
+func _handle_escape_exit() -> void:
+	state = EntityState.EXITED
+	# Transient escape is NOT a player kill
+	enemy_escaped.emit(self)
+	queue_free()
+
+func _diagnose_motion_continuity(delta: float) -> void:
+	if not has_last_position:
+		last_position = position
+		has_last_position = true
+		return
+	
+	var frame_displacement = position.distance_to(last_position)
+	var max_expected_speed = 70.0 # Upper bound for high-speed dives
+	var max_allowed_displacement = max_expected_speed * delta + 0.6
+	
+	if frame_displacement > max_allowed_displacement and delta > 0.0:
+		push_warning("[CUT 6D.1 DIAGNOSTIC] Enemy %s sudden displacement: %.2f units in 1 frame (state: %d, pattern: %s, delta: %.4f)" % [
+			name, frame_displacement, state, pattern_id, delta
+		])
+	
+	last_position = position
+
+func _update_debug_label() -> void:
+	if not debug_label_3d:
+		return
+	debug_label_3d.visible = debug_overlay_visible
+	if debug_overlay_visible:
+		var state_str = ["SPAWN", "COMBAT", "HUNT", "DIVE", "REPOS", "RETREAT", "EXIT"][clampi(state, 0, 6)]
+		var arch_str = ["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][clampi(archetype, 0, 4)]
+		var progress_str = "prog: %.2f" % pass_progress if state == EntityState.IN_COMBAT else ("hunt: %.1f" % hunt_timer if state == EntityState.HUNTING else "v: %.0f" % committed_velocity.length())
+		debug_label_3d.text = "%s | %s [%s]\n%s → %s | %s" % [arch_str, state_str, progress_str, spawn_sector_name, engagement_sector_name, pattern_id]
 
 func _process_shooting(delta: float) -> void:
 	shoot_timer -= delta
@@ -187,14 +586,12 @@ func _process_shooting(delta: float) -> void:
 func _fire_at_player() -> void:
 	if not hostile_bullet_scene:
 		return
-	
 	var player = get_tree().get_first_node_in_group("player")
 	if not player:
 		return
 	
 	var target_pos = player.global_position
-	# Slight aim lead / offset variation for natural pressure
-	var aim_offset = Vector3(randf_range(-1.5, 1.5), randf_range(-1.0, 1.0), 0)
+	var aim_offset = Vector3(randf_range(-1.2, 1.2), randf_range(-0.8, 0.8), 0)
 	var final_target = target_pos + aim_offset
 	
 	var bullet = hostile_bullet_scene.instantiate() as HostileBullet
@@ -207,12 +604,10 @@ func take_hit(damage: int = 1, from_power: int = 1) -> void:
 	if mesh_instance:
 		mesh_instance.material_override = hit_mat
 	
-	# Notify player ship of confirmed hit on hostile target to build POWER
 	var player = get_tree().get_first_node_in_group("player")
 	if player and player.has_method("on_target_hit_confirmed"):
 		player.on_target_hit_confirmed(damage)
 	
-	# Visual scale punch escalates with incoming weapon POWER
 	var punch_scale = 1.35
 	match from_power:
 		1: punch_scale = 1.35
@@ -224,17 +619,11 @@ func take_hit(damage: int = 1, from_power: int = 1) -> void:
 	tween.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	
 	if health <= 0:
-		_respawn()
+		_destroy()
 
-func _respawn() -> void:
-	health = max_health
-	shoot_timer = randf_range(fire_interval_min, fire_interval_max)
-	
-	if move_pattern == MovePattern.ATTACK_RUN:
-		_reset_attack_run()
-	elif move_pattern == MovePattern.DEPTH_APPROACH:
-		position.z = approach_start_z
-	else:
-		base_pos.x = randf_range(-10.0, 10.0)
-		base_pos.y = randf_range(-5.0, 5.0)
-		position = base_pos
+func _destroy() -> void:
+	# Explicit PLAYER KILL
+	enemy_destroyed.emit(self)
+	queue_free()
+
+
