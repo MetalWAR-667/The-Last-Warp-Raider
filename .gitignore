@@ -1,6 +1,7 @@
 # Godot
 .godot/
 *.tmp
+*.exe
 
 # OS / IDE
 .DS_Store

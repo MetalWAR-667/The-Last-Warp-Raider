@@ -1,0 +1,298 @@
+extends Node3D
+class_name PlayerShip
+
+@export var move_speed: float = 24.0
+@export var bounds_x: float = 18.0
+@export var bounds_y: float = 9.0
+@export var max_roll: float = deg_to_rad(28.0)
+@export var max_pitch: float = deg_to_rad(15.0)
+@export var roll_speed: float = 10.0
+
+@export var fire_rate: float = 0.12 # Fast arcade rate
+var fire_cooldown: float = 0.0
+
+# Health / Hit feedback
+@export var max_shield: int = 5
+var current_shield: int = 5
+var hit_flash_timer: float = 0.0
+var invulnerability_timer: float = 0.0
+
+# Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B)
+@export var barrel_roll_cooldown_max: float = 2.5
+@export var barrel_roll_duration: float = 0.45
+@export var barrel_roll_invuln_duration: float = 0.38
+var barrel_roll_cooldown: float = 0.0
+var is_barrel_rolling: bool = false
+var barrel_roll_timer: float = 0.0
+var roll_direction: float = 1.0 # +1 right, -1 left
+
+# POWER Loop System (Tiers I, II, III)
+@export var power_level: int = 1
+@export var power_charge: float = 0.0
+@export var charge_to_tier_2: float = 6.0  # 6 hits to reach POWER II
+@export var charge_to_tier_3: float = 10.0 # 10 additional hits to reach POWER III
+
+@onready var mesh_instance: MeshInstance3D = $MeshInstance3D
+@onready var left_cannon: Marker3D = $LeftCannon
+@onready var right_cannon: Marker3D = $RightCannon
+@onready var hitbox_area: Area3D = $HitBoxArea
+
+var laser_scene = preload("res://src/player_laser.tscn")
+var current_roll: float = 0.0
+var current_pitch: float = 0.0
+var alternate_cannon: bool = false
+
+var normal_mat: StandardMaterial3D
+var hit_mat: StandardMaterial3D
+
+# Current aim point in 3D world space (at aim depth plane)
+var aim_world_pos: Vector3 = Vector3(0, 0, -40.0)
+
+# Signals for UI feedback
+signal shield_changed(current: int, max_val: int)
+signal power_changed(level: int, current_charge: float, max_charge: float)
+signal player_damaged()
+signal power_upgraded(new_level: int)
+signal barrel_roll_state_changed(is_rolling: bool, cooldown_left: float, cooldown_max: float)
+
+func _ready() -> void:
+	add_to_group("player")
+	current_shield = max_shield
+	power_level = 1
+	power_charge = 0.0
+	
+	normal_mat = StandardMaterial3D.new()
+	normal_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_update_ship_appearance()
+	
+	hit_mat = StandardMaterial3D.new()
+	hit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hit_mat.albedo_color = Color(1.0, 0.1, 0.1, 1.0) # Saturated red damage flash
+	
+	if mesh_instance:
+		mesh_instance.material_override = normal_mat
+	
+	_emit_power_state()
+	_emit_roll_state()
+
+func set_aim_target(target_3d: Vector3) -> void:
+	aim_world_pos = target_3d
+
+func _process(delta: float) -> void:
+	_handle_barrel_roll_input(delta)
+	_handle_movement(delta)
+	_handle_firing(delta)
+	_handle_hit_feedback(delta)
+
+func _handle_barrel_roll_input(delta: float) -> void:
+	if barrel_roll_cooldown > 0.0:
+		barrel_roll_cooldown -= delta
+		if barrel_roll_cooldown < 0.0:
+			barrel_roll_cooldown = 0.0
+		_emit_roll_state()
+	
+	if is_barrel_rolling:
+		barrel_roll_timer += delta
+		var progress = barrel_roll_timer / barrel_roll_duration
+		if progress >= 1.0:
+			is_barrel_rolling = false
+			_update_ship_appearance() # Restore normal appearance
+			_emit_roll_state()
+	else:
+		# Trigger Barrel Roll on Shift, Space (if not firing), Q, or E
+		if Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E):
+			if barrel_roll_cooldown <= 0.0:
+				trigger_barrel_roll()
+
+func trigger_barrel_roll() -> void:
+	is_barrel_rolling = true
+	barrel_roll_timer = 0.0
+	barrel_roll_cooldown = barrel_roll_cooldown_max
+	invulnerability_timer = barrel_roll_invuln_duration
+	
+	# Determine roll spin direction from horizontal movement or default to right
+	var move_x = 0.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q):
+		move_x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_E):
+		move_x += 1.0
+	roll_direction = -1.0 if move_x < 0 else 1.0
+	
+	# Visual emission boost during roll
+	if normal_mat:
+		normal_mat.albedo_color = Color(2.5, 2.5, 3.0, 1.0) # Bright HDR bloom flash during roll
+	
+	_emit_roll_state()
+
+func _emit_roll_state() -> void:
+	barrel_roll_state_changed.emit(is_barrel_rolling, barrel_roll_cooldown, barrel_roll_cooldown_max)
+
+func _handle_movement(delta: float) -> void:
+	var move_input = Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_input.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_input.x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_input.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_input.y -= 1.0
+	
+	if move_input.length_squared() > 1.0:
+		move_input = move_input.normalized()
+	
+	# Small responsive lateral evasion boost if barrel rolling
+	var effective_speed = move_speed
+	if is_barrel_rolling:
+		effective_speed = move_speed * 1.35
+		# If moving laterally, impulse along roll
+		if move_input.x != 0.0:
+			position.x += move_input.x * effective_speed * delta
+		else:
+			position.x += roll_direction * 6.0 * delta
+	else:
+		position.x += move_input.x * effective_speed * delta
+	
+	position.y += move_input.y * effective_speed * delta
+	
+	position.x = clampf(position.x, -bounds_x, bounds_x)
+	position.y = clampf(position.y, -bounds_y, bounds_y)
+	
+	if is_barrel_rolling:
+		# Full 360 degree spin around Z axis with easing
+		var progress = barrel_roll_timer / barrel_roll_duration
+		var eased_spin = ease(progress, 0.5) * TAU * roll_direction
+		rotation.z = current_roll + eased_spin
+	else:
+		# Responsive banking/pitch for fluid flight feel
+		var target_roll = -move_input.x * max_roll
+		var target_pitch = -move_input.y * max_pitch
+		
+		current_roll = lerpf(current_roll, target_roll, roll_speed * delta)
+		current_pitch = lerpf(current_pitch, target_pitch, roll_speed * delta)
+		
+		rotation.z = current_roll
+		rotation.x = current_pitch
+
+func _handle_firing(delta: float) -> void:
+	if fire_cooldown > 0.0:
+		fire_cooldown -= delta
+	
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_SPACE):
+		if fire_cooldown <= 0.0:
+			fire()
+			fire_cooldown = fire_rate
+
+func fire() -> void:
+	if not laser_scene:
+		return
+	
+	# Alternate dual cannons for satisfying arcade cadence
+	var muzzle = left_cannon if alternate_cannon else right_cannon
+	alternate_cannon = not alternate_cannon
+	
+	var muzzle_pos = muzzle.global_position if muzzle else global_position
+	
+	var laser = laser_scene.instantiate() as PlayerLaser
+	get_parent().add_child(laser)
+	laser.init_trajectory(muzzle_pos, aim_world_pos, power_level)
+
+func on_target_hit_confirmed(damage_dealt: int) -> void:
+	# Effective aggression charges POWER
+	if power_level < 3:
+		power_charge += float(damage_dealt)
+		_check_power_tier_progression()
+	_emit_power_state()
+
+func _check_power_tier_progression() -> void:
+	if power_level == 1 and power_charge >= charge_to_tier_2:
+		power_level = 2
+		power_charge = 0.0
+		_on_power_upgraded()
+	elif power_level == 2 and power_charge >= charge_to_tier_3:
+		power_level = 3
+		power_charge = 0.0
+		_on_power_upgraded()
+
+func _on_power_upgraded() -> void:
+	_update_ship_appearance()
+	power_upgraded.emit(power_level)
+	
+	# Brief celebratory scale pulse on ship
+	var tween = create_tween()
+	scale = Vector3(1.3, 1.3, 1.3)
+	tween.tween_property(self, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _update_ship_appearance() -> void:
+	if not normal_mat:
+		return
+	match power_level:
+		1:
+			normal_mat.albedo_color = Color(0.2, 0.85, 1.0, 1.0) # Electric cyan
+		2:
+			normal_mat.albedo_color = Color(0.1, 1.0, 0.6, 1.0) # Phosphor teal-green
+		3:
+			normal_mat.albedo_color = Color(1.0, 0.95, 0.3, 1.0) # Luminous Gold / Supercharged
+
+func _emit_power_state() -> void:
+	var max_ch = charge_to_tier_2 if power_level == 1 else (charge_to_tier_3 if power_level == 2 else 1.0)
+	power_changed.emit(power_level, power_charge, max_ch)
+
+func _handle_hit_feedback(delta: float) -> void:
+	if hit_flash_timer > 0.0:
+		hit_flash_timer -= delta
+		if hit_flash_timer <= 0.0:
+			if mesh_instance:
+				mesh_instance.material_override = normal_mat
+	
+	if invulnerability_timer > 0.0:
+		invulnerability_timer -= delta
+		# Visible flicker during invulnerability (unless currently performing a clean barrel roll)
+		if mesh_instance and hit_flash_timer <= 0.0 and not is_barrel_rolling:
+			mesh_instance.visible = (int(invulnerability_timer * 20.0) % 2 == 0)
+	else:
+		if mesh_instance:
+			mesh_instance.visible = true
+
+func take_damage(amount: int = 1) -> void:
+	if invulnerability_timer > 0.0 or is_barrel_rolling:
+		return # Invulnerable / evading
+	
+	current_shield -= amount
+	hit_flash_timer = 0.18
+	invulnerability_timer = 0.6
+	
+	# POWER PENALTY: Taking damage resets current charge and drops 1 tier if available
+	if power_level > 1:
+		power_level -= 1
+		power_charge = 0.0
+		_update_ship_appearance()
+	else:
+		power_charge = 0.0
+	
+	_emit_power_state()
+	
+	if mesh_instance:
+		mesh_instance.material_override = hit_mat
+	
+	player_damaged.emit()
+	shield_changed.emit(current_shield, max_shield)
+	
+	if current_shield <= 0:
+		# Instant respawn shield recharge for fluid continuous testing
+		current_shield = max_shield
+		power_level = 1
+		power_charge = 0.0
+		_update_ship_appearance()
+		_emit_power_state()
+		shield_changed.emit(current_shield, max_shield)
+
+func _on_hit_box_area_entered(area: Area3D) -> void:
+	if invulnerability_timer > 0.0 or is_barrel_rolling:
+		return
+	if area is HostileBullet:
+		take_damage(area.damage)
+		area.queue_free()
+	elif area is GreyboxTarget:
+		# Physical collision with aggressive attack run enemy
+		take_damage(1)

@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3 uid="uid://c8l1y4e3g2x1a"]
+
+[ext_resource type="Script" path="res://src/player_laser.gd" id="1_laser"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_laser"]
+size = Vector3(0.3, 0.3, 1.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_laser"]
+size = Vector3(0.6, 0.6, 2.0)
+
+[node name="PlayerLaser" type="Area3D"]
+collision_layer = 2
+collision_mask = 4
+script = ExtResource("1_laser")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_laser")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_laser")
