@@ -208,6 +208,9 @@ var rammer_commit_ratio: float = 0.52
 var combat_pattern_time: float = 0.0
 var stinger_z_phase: String = "FAR/MID"
 
+# CUT 6L.2: INTERCEPTOR Longitudinal Visual Roll
+var interceptor_roll_direction: float = 1.0
+
 var health: int = 3
 var base_pos: Vector3
 var bob_offset: float = 0.0
@@ -283,6 +286,8 @@ func _setup_visual() -> void:
 			visual_node.auto_rotate = false
 		if archetype == Archetype.WEAVER:
 			visual_node.rotation.y = PI
+		elif archetype == Archetype.INTERCEPTOR:
+			visual_node.rotation = Vector3.ZERO
 		visual_root.add_child(visual_node)
 		current_visual = visual_node
 
@@ -325,6 +330,8 @@ func set_archetype_and_pattern(arch: Archetype, p_id: String, phase: float = 0.0
 	pattern_id = p_id
 	phase_offset = phase
 	move_time = phase
+	pass_progress = 0.0
+	interceptor_roll_direction = 1.0 if randf() < 0.5 else -1.0
 	
 	if custom_cfg:
 		config = custom_cfg
@@ -365,6 +372,9 @@ func init_far_spawn(target_x: float, target_y: float, target_z: float, spawn_z: 
 	phase_origin = position
 	hunt_timer = randf_range(1.0, 2.0)
 	attack_prepare_timer = randf_range(1.2, 2.5) + phase_offset
+	interceptor_roll_direction = 1.0 if randf() < 0.5 else -1.0
+	if current_visual and archetype == Archetype.INTERCEPTOR:
+		current_visual.rotation.z = 0.0
 
 # CUT 6E.2: Path3D Prototype Initializer
 func init_path_follow(p_follow: PathFollow3D, route_name: String, local_offset: Vector3 = Vector3.ZERO, spd: float = 38.0) -> void:
@@ -376,6 +386,11 @@ func init_path_follow(p_follow: PathFollow3D, route_name: String, local_offset: 
 	state = EntityState.FOLLOWING_PATH
 	rammer_commit_ratio = randf_range(0.48, 0.56)
 	
+	if route_name.findn("Mirror") != -1:
+		interceptor_roll_direction = -1.0
+	else:
+		interceptor_roll_direction = 1.0 if randf() < 0.5 else -1.0
+	
 	global_transform = path_follow_node.global_transform
 	if formation_local_offset != Vector3.ZERO:
 		position += formation_local_offset
@@ -383,9 +398,12 @@ func init_path_follow(p_follow: PathFollow3D, route_name: String, local_offset: 
 	last_position = position
 	has_last_position = true
 	pass_progress = 0.0
+	if current_visual and archetype == Archetype.INTERCEPTOR:
+		current_visual.rotation.z = 0.0
 
 func _process(delta: float) -> void:
 	_process_lifecycle_and_movement(delta)
+	_process_visual_presentation(delta)
 	_diagnose_motion_continuity(delta)
 	_update_debug_label()
 	
@@ -405,6 +423,19 @@ func _process(delta: float) -> void:
 			# Fire during the combat engagement section of the path (ratio 0.25 to 0.75)
 			if path_follow_node.progress_ratio >= 0.25 and path_follow_node.progress_ratio <= 0.75:
 				_process_shooting(delta)
+
+func _process_visual_presentation(_delta: float) -> void:
+	if not current_visual:
+		return
+	
+	if archetype == Archetype.INTERCEPTOR:
+		# CUT 6L.2: Smooth visual roll around local forward / longitudinal axis (-Z)
+		# Derived from path progress ratio or pass progress
+		var r = clampf(pass_progress, 0.0, 1.0)
+		var roll_t = clampf((r - 0.08) / 0.84, 0.0, 1.0)
+		var smooth_t = roll_t * roll_t * (3.0 - 2.0 * roll_t) # Smoothstep C1
+		var roll_angle = smooth_t * TAU * interceptor_roll_direction
+		current_visual.rotation.z = roll_angle
 
 func _process_lifecycle_and_movement(delta: float) -> void:
 	move_time += delta
