@@ -366,13 +366,27 @@ Production integration of the approved Shield Energy Envelope:
   - Hull hit: ship material flashes pure-white HDR with invulnerability flicker; `ShieldEnvelope` remains absent.
 - **Gameplay Authority Preserved:**
   - 1-hit Shield absorption, 3-hit Hull integrity, 30.0s natural recharge, RMB emergency POWER transfer, and SAM voice triggers remain 100% authoritative and unmodified.
-- **Headless & Runtime Verification:** All automated headless tests and campaign execution passed cleanly (exit code 0).
+### Enemy Destruction Visual v1 Production Integration
+
+Production integration of the approved Geometric Disassembly Burst:
+- **Visual Model & Sequence Integrated:**
+  - Preserved approved sequence: White HDR Kill Flash ($0.07\text{s}$) $\rightarrow$ Catastrophic Geometric Disassembly ($0.65\text{s}$) $\rightarrow$ Archetype-colored wireframe fragment tumble $\rightarrow$ 28 zero-gravity energy spark needles.
+  - Archetype-specific fragment blueprints: STINGER (outrigger brackets + core halves), RAIDER (4 forward knife blades + spine), RAMMER (spear nose + dart stabilizers + booster core), WEAVER (predatory beak + descending gull wings), INTERCEPTOR (needle delta beak + swept delta plates).
+  - Transform and roll continuity: Disassembly burst spawns at exact apparent world transform and visual roll orientation of craft at lethal moment.
+- **Strict Separation of Kill vs Escape Semantics:**
+  - Confirmed lethal kills spawn destruction burst and clean up target immediately.
+  - Escaped or disengaged enemies produce zero destruction burst, reinforcing the Wave Victory Contract.
+- **Immediate Gameplay Removal:**
+  - Destroyed enemy immediately ceases collision, targeting, firing, and screen-picking upon lethal hit; visual debris continues independently.
+- **White Kill Core Contextual Status:**
+  - Preserved exactly as approved for contextual evaluation under real multi-kill combat (`WHITE_KILL_CORE: ACCEPTED_FOR_PRODUCTION_TEST`).
+- **Headless & Runtime Verification:** Automated production integration tests and campaign runs passed cleanly (exit code 0).
 
 ## ACTIVE
 
 ### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT
 
-- All core gameplay and visual foundations (Enemy fleet v1, Player Ship v1, Shield v1) integrated into production.
+- All core visual and gameplay foundations (Enemy fleet v1, Player Ship v1, Shield v1, Enemy Destruction v1) integrated into production.
 
 ## PENDING
 

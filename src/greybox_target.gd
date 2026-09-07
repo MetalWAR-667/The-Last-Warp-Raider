@@ -860,29 +860,50 @@ func _fire_at_player() -> void:
 
 func take_hit(damage: int = 1, from_power: int = 1) -> void:
 	health -= damage
-	flash_timer = 0.12
-	if current_visual:
-		current_visual.apply_material_override(hit_mat)
 	
 	var player = get_tree().get_first_node_in_group("player")
 	if player and player.has_method("on_target_hit_confirmed"):
 		player.on_target_hit_confirmed(damage)
 	
-	var punch_scale = 1.35
-	match from_power:
-		1: punch_scale = 1.35
-		2: punch_scale = 1.6
-		3: punch_scale = 2.0
-	
-	var tween = create_tween()
-	scale = Vector3.ONE * punch_scale
-	tween.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	
 	if health <= 0:
 		_destroy()
+	else:
+		# Non-lethal hit feedback
+		flash_timer = 0.12
+		if current_visual:
+			current_visual.apply_material_override(hit_mat)
+		
+		var punch_scale = 1.35
+		match from_power:
+			1: punch_scale = 1.35
+			2: punch_scale = 1.6
+			3: punch_scale = 2.0
+		
+		var tween = create_tween()
+		scale = Vector3.ONE * punch_scale
+		tween.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _destroy() -> void:
 	# Explicit PLAYER KILL
+	# 1. Capture exact apparent visual world transform and velocity for continuous disassembly
+	var burst_xform = global_transform
+	if current_visual and is_instance_valid(current_visual):
+		burst_xform = current_visual.global_transform
+	
+	var arch_name = ["stinger", "raider", "rammer", "weaver", "interceptor"][clampi(archetype, 0, 4)]
+	var cur_vel = committed_velocity if state == EntityState.COMMITTED_PASS else Vector3.ZERO
+	
+	# 2. Spawn approved geometric disassembly burst into scene tree
+	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst = burst_script.new()
+	var arena_root = get_parent()
+	if arena_root:
+		arena_root.add_child(burst)
+	else:
+		get_tree().root.add_child(burst)
+	burst.init_burst(arch_name, burst_xform, cur_vel)
+	
+	# 3. Clean gameplay teardown
 	if path_follow_node and is_instance_valid(path_follow_node):
 		path_follow_node.queue_free()
 	enemy_destroyed.emit(self)
