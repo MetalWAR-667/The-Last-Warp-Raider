@@ -107,6 +107,17 @@ func _update_materials() -> void:
 	if wire_mesh_inst:
 		wire_mesh_inst.material_override = wire_mat
 
+func apply_material_override(mat: Material) -> void:
+	if body_mesh_inst:
+		body_mesh_inst.material_override = mat
+	if emission_mesh_inst:
+		emission_mesh_inst.material_override = mat
+	if wire_mesh_inst:
+		wire_mesh_inst.material_override = mat
+
+func restore_normal_materials() -> void:
+	_update_materials()
+
 func _build_geometry() -> void:
 	for child in get_children():
 		if child.is_in_group("rammer_geo"):

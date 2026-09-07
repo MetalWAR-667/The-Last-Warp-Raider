@@ -229,8 +229,18 @@ func can_cause_collision_damage() -> bool:
 		return state == EntityState.COMMITTED_PASS and global_position.z <= 2.0
 	return state == EntityState.COMMITTED_PASS and global_position.z <= 2.0
 
-@onready var mesh_instance: MeshInstance3D = $MeshInstance3D
+@onready var visual_root: Node3D = $VisualRoot
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
+
+const VISUAL_SCRIPTS := {
+	Archetype.STINGER: preload("res://art_tests/stinger_mesh_visual.gd"),
+	Archetype.RAIDER: preload("res://art_tests/raider_mesh_visual.gd"),
+	Archetype.RAMMER: preload("res://art_tests/rammer_mesh_visual.gd"),
+	Archetype.WEAVER: preload("res://art_tests/weaver_mesh_visual.gd"),
+	Archetype.INTERCEPTOR: preload("res://art_tests/interceptor_mesh_visual.gd"),
+}
+
+var current_visual: Node3D = null
 
 var hostile_bullet_scene = preload("res://src/hostile_bullet.tscn")
 
@@ -257,9 +267,24 @@ func _ready() -> void:
 	
 	_setup_materials()
 	_setup_debug_label()
+	_setup_visual()
+
+func _setup_visual() -> void:
+	if not visual_root:
+		return
+	for child in visual_root.get_children():
+		child.queue_free()
 	
-	if mesh_instance:
-		mesh_instance.material_override = normal_mat
+	current_visual = null
+	if VISUAL_SCRIPTS.has(archetype):
+		var script_ref = VISUAL_SCRIPTS[archetype]
+		var visual_node = script_ref.new()
+		if "auto_rotate" in visual_node:
+			visual_node.auto_rotate = false
+		if archetype == Archetype.WEAVER:
+			visual_node.rotation.y = PI
+		visual_root.add_child(visual_node)
+		current_visual = visual_node
 
 func _setup_materials() -> void:
 	normal_mat = StandardMaterial3D.new()
@@ -308,8 +333,7 @@ func set_archetype_and_pattern(arch: Archetype, p_id: String, phase: float = 0.0
 	
 	_apply_config()
 	_setup_materials()
-	if mesh_instance:
-		mesh_instance.material_override = normal_mat
+	_setup_visual()
 
 func _apply_config() -> void:
 	if not config:
@@ -367,8 +391,11 @@ func _process(delta: float) -> void:
 	
 	if flash_timer > 0.0:
 		flash_timer -= delta
-		if flash_timer <= 0.0 and mesh_instance:
-			mesh_instance.material_override = dive_mat if state == EntityState.COMMITTED_PASS else normal_mat
+		if flash_timer <= 0.0 and current_visual:
+			if state == EntityState.COMMITTED_PASS:
+				current_visual.apply_material_override(dive_mat)
+			else:
+				current_visual.restore_normal_materials()
 	
 	# Only fire while in active combat, hunting, committed dive / passes, or during combat section of path
 	if can_shoot:
@@ -434,8 +461,6 @@ func _process_lifecycle_and_movement(delta: float) -> void:
 
 func _process_parametric_flight(delta: float, data: Dictionary) -> void:
 	combat_pattern_time += delta
-	rotate_y(delta * 0.8)
-	rotate_x(delta * 0.4)
 	
 	var p_type: int = data.get("type", PatternType.STRAFE)
 	var amp_x: float = data.get("amplitude_x", 10.0)
@@ -611,8 +636,8 @@ func _process_hunting_behavior(delta: float, data: Dictionary) -> void:
 
 func _commit_rammer_attack(player_target_pos: Vector3, spd: float) -> void:
 	state = EntityState.COMMITTED_PASS
-	if mesh_instance:
-		mesh_instance.material_override = dive_mat
+	if current_visual:
+		current_visual.apply_material_override(dive_mat)
 	
 	# Sync position from PathFollow3D if transitioning out of path
 	if path_follow_node and is_instance_valid(path_follow_node):
@@ -628,8 +653,8 @@ func _commit_rammer_attack(player_target_pos: Vector3, spd: float) -> void:
 
 func _commit_interceptor_attack(player_pos: Vector3, player_vel: Vector3, spd: float) -> void:
 	state = EntityState.COMMITTED_PASS
-	if mesh_instance:
-		mesh_instance.material_override = dive_mat
+	if current_visual:
+		current_visual.apply_material_override(dive_mat)
 	
 	# Predicted crossing destination in 0.65s
 	var intercept_lead_time = 0.65
@@ -805,8 +830,8 @@ func _fire_at_player() -> void:
 func take_hit(damage: int = 1, from_power: int = 1) -> void:
 	health -= damage
 	flash_timer = 0.12
-	if mesh_instance:
-		mesh_instance.material_override = hit_mat
+	if current_visual:
+		current_visual.apply_material_override(hit_mat)
 	
 	var player = get_tree().get_first_node_in_group("player")
 	if player and player.has_method("on_target_hit_confirmed"):

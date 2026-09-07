@@ -360,6 +360,10 @@ func take_damage(_amount: int = 1) -> void:
 	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:
 		return # Invulnerable / evading / lethal threshold reached
 	
+	var prev_shield = is_shield_active
+	var prev_hull = current_hull
+	var prev_power = power_level
+	
 	# CUT 6K Discrete Damage Authority
 	if is_shield_active:
 		# Shield absorbs entire hit (no Hull damage)
@@ -393,6 +397,14 @@ func take_damage(_amount: int = 1) -> void:
 	
 	player_damaged.emit()
 	_emit_survival_state()
+	
+	print("[DAMAGE_AUDIT] Hit taken. Shield: %s -> %s | Hull: %d -> %d | Power: T%d -> T%d | Lethal: %s" % [
+		"ACTIVE" if prev_shield else "DOWN",
+		"ACTIVE" if is_shield_active else "DOWN",
+		prev_hull, current_hull,
+		prev_power, power_level,
+		"TRUE (SHIP IMMOBILIZED / 0 HULL)" if is_lethal_disabled else "FALSE (MOBILE)"
+	])
 
 func _on_hit_box_area_entered(area: Area3D) -> void:
 	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:

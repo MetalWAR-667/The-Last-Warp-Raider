@@ -312,14 +312,35 @@ Implemented the player greybox survival layer, discrete damage routing, natural 
     - `Shield ACTIVE` + RMB → Ignored (no power spent, no SAM voice).
 - **Lethal Threshold:**
   - `Hull == 0` disables player movement/fire inputs (`is_lethal_disabled = true`) and emits `player_lethal_condition` signal (final Game Over flow deferred to Cut 7).
-- **HUD Diagnostics:** Live display of Shield status, recharge timer (`Recharge: X/30s`), and Hull integrity on debug overlay.
-- **Automated Verification:** 9/9 unit test cases passed; 600-frame campaign verification passed cleanly (exit code 0).
+### Enemy Visuals v1 Production Integration (Cut 6L)
+
+Production integration of the approved 1983 vector arcade 3D enemy models:
+- **Visual Models Integrated:**
+  - `STINGER` (Red): Heavy faceted diamond fuselage pod + twin dominant lateral outrigger box frames.
+  - `RAIDER` (Green): Forward-swept faceted wedge fuselage + canted twin swept wings + hot phosphor green vector contours.
+  - `RAMMER` (Orange): Heavy faceted wedge core + aggressive forward-projecting dual ramming mandibles.
+  - `WEAVER` (Purple): Dual-layer nested gyro-rings (outer hexagonal ring + inner equatorial ring) surrounding high-glow octahedral core.
+  - `INTERCEPTOR` (Blue): Ultra-sharp needle fuselage + high-aspect swept delta wings + twin ventral stabilizer fins.
+- **Gameplay Authority Preserved:**
+  - Strict preservation of `CollisionShape3D`, `TargetArea` (Layer 16), flight paths, archetype configurations, damage rules, and campaign wave flow.
+
+### WEAVER Presentation & Player Damage Lock Audit (Cut 6L.1)
+
+Diagnostic and corrective cut addressing visual presentation and player damage authority:
+- **WEAVER Camera-Facing Presentation Fix:**
+  - Removed legacy cube-tumbling pitch/yaw rotations (`rotate_y`, `rotate_x`) from `_process_parametric_flight()`.
+  - Oriented WEAVER visual presentation node with $\pi$ yaw rotation (`rotation.y = PI`), ensuring its predatory beak and inverted-gull wings face the active player camera directly while preserving multi-axis orbital movement and aerodynamic banking.
+- **Player Damage Lock Audit & Diagnostic Instrumentation:**
+  - Audited full damage lifecycle and input gating in `PlayerShip`.
+  - Confirmed `is_lethal_disabled` activates strictly on Hull reaching 0 (after 1 Shield hit + 3 Hull hits = 4 hits total), causing player ship immobilization as intended before full Game Over / restart flow (Cut 7).
+  - Added structured diagnostic logging (`[DAMAGE_AUDIT]`) tracking Shield, Hull, Power tier drops, and Lethal state transitions across all hit events.
+- **Headless Verification:** All unit tests and headless Godot runs passed cleanly (exit code 0).
 
 ## ACTIVE
 
-### CUT 6K — SHIELD, HULL & POWER TRANSFER FOUNDATION (Completed & Verified)
+### CUT 6L.1 — WEAVER PRESENTATION + PLAYER DAMAGE LOCK AUDIT (Completed & Verified)
 
-- Mechanical survival foundation fully verified and operational.
+- WEAVER orientation aligned to camera; PlayerShip damage progression audited and instrumented.
 
 ## PENDING
 
