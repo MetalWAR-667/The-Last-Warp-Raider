@@ -290,11 +290,36 @@ Extracted numerical balance and tuning parameters into editable Godot Resources 
   - Verified live editability: changing `.tres` properties in Inspector directly updates runtime enemy attributes without code modifications.
 - **Headless verification passed cleanly (exit code 0).**
 
+### Shield, Hull & Power Transfer Foundation (Cut 6K)
+
+Implemented the player greybox survival layer, discrete damage routing, natural shield recharge, and emergency POWER transfer:
+- **Survival Capacity & Initial State:**
+  - `Shield Capacity = 1 hit` (`is_shield_active: bool`, `current_shield = 1` or `0`).
+  - `Hull Integrity = 3 hits` (`current_hull = 3, 2, 1, 0`).
+  - Initial State: `Shield = ACTIVE`, `Hull = 3`, `POWER = I`.
+- **Discrete Damage Resolution:**
+  - When `Shield == ACTIVE`: valid damage sets `Shield = DOWN` and starts the 30s recharge timer. Hull remains untouched.
+  - When `Shield == DOWN`: valid damage inflicts exactly 1 point of Hull damage (`current_hull -= 1`) and resets the recharge timer back to 0.0s.
+  - Taking damage drops 1 POWER tier (if above tier I) and clears charge progress.
+- **Natural Shield Recharge:**
+  - 30.0s continuous damage-free survival restores Shield to ACTIVE.
+  - Any Hull hit taken while Shield is DOWN resets the timer to 0.0s (requiring a full clean 30s window).
+- **Emergency Power Transfer (RMB):**
+  - Instant defensive sacrifice trading offensive superiority:
+    - `Shield DOWN` + `POWER III` + RMB → `Shield ACTIVE`, `POWER II`.
+    - `Shield DOWN` + `POWER II` + RMB → `Shield ACTIVE`, `POWER I`.
+    - `Shield DOWN` + `POWER I` + RMB → Denied; triggers SAM voice feedback (`assets/sound/voice/kill_more.wav`) with 2.5s anti-spam cooldown.
+    - `Shield ACTIVE` + RMB → Ignored (no power spent, no SAM voice).
+- **Lethal Threshold:**
+  - `Hull == 0` disables player movement/fire inputs (`is_lethal_disabled = true`) and emits `player_lethal_condition` signal (final Game Over flow deferred to Cut 7).
+- **HUD Diagnostics:** Live display of Shield status, recharge timer (`Recharge: X/30s`), and Hull integrity on debug overlay.
+- **Automated Verification:** 9/9 unit test cases passed; 600-frame campaign verification passed cleanly (exit code 0).
+
 ## ACTIVE
 
-### CUT 6J — ENEMY ARCHETYPE BALANCE RESOURCES (Completed & Verified)
+### CUT 6K — SHIELD, HULL & POWER TRANSFER FOUNDATION (Completed & Verified)
 
-- Data extraction verified; ready for Metal's direct Inspector balance tuning.
+- Mechanical survival foundation fully verified and operational.
 
 ## PENDING
 

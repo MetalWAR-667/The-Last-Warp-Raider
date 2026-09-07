@@ -1175,14 +1175,19 @@ func _process_hud_text() -> void:
 	
 	if debug_label and player:
 		var edge_str = "ACTIVE (%s)" % edge_camp_region if is_edge_camping else ("DWELL %.1fs" % edge_camp_timer if edge_camp_timer > 0.0 else "OFF")
+		var shield_str = "ACTIVE" if player.is_shield_active else "DOWN (Recharge: %.1fs/%.0fs)" % [player.shield_recharge_timer, player.shield_recharge_duration]
+		var hull_str = "HULL: %d/%d" % [player.current_hull, player.max_hull]
+		if player.is_lethal_disabled:
+			hull_str = "HULL: 0/%d [LETHAL DETECTED]" % player.max_hull
+		
 		if is_isolated_test_mode:
-			debug_label.text = "CUT 6J: [%s] | EDGE: %s\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8/I/O]: RAMMER Rear Paths | [9/U]: INTERCEPTOR Paths | [P]: Squad\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
-				picked_target_info_str, edge_str, isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
+			debug_label.text = "CUT 6K: [%s] | EDGE: %s\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8/I/O]: RAMMER Rear Paths | [9/U]: INTERCEPTOR Paths | [P]: Squad\nSHIELD: %s | %s | RMB: Transfer | KILLS: %d | ESCAPES: %d" % [
+				picked_target_info_str, edge_str, isolated_test_name, shield_str, hull_str, total_kills, total_escapes
 			]
 		else:
 			var cleanup_str = " | [CLEANUP ACTIVE: %d]" % _count_all_active_combat_targets() if is_wave_cleanup_phase else ""
-			debug_label.text = "CUT 6J: BALANCE RESOURCES%s\nAIM: [%s] | EDGE: %s | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll (1.0s CD) | Shield: %d / %d | REQ: %d | K: %d | ESC: %d" % [
-				cleanup_str, picked_target_info_str, edge_str, player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
+			debug_label.text = "CUT 6K: SURVIVAL FOUNDATION%s\nAIM: [%s] | EDGE: %s | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | L-Click: Fire | R-Click: Shield Transfer | [Shift/Q/E]: Roll | SHIELD: %s | %s | REQ: %d | K: %d | ESC: %d" % [
+				cleanup_str, picked_target_info_str, edge_str, shield_str, hull_str, required_targets_remaining, total_kills, total_escapes
 			]
 
 

@@ -104,6 +104,33 @@ Attack harder**
 The player should feel that accurate aggression and good defensive
 movement are two halves of the same skill.
 
+## Player Survival & Power Transfer Contract
+
+The player ship features a layered survival system based on discrete hits:
+
+- **Shield Capacity:** 1 hit. Absorbs the first damage instance completely (0 Hull damage).
+- **Hull Integrity:** 3 hits (`3 -> 2 -> 1 -> 0`).
+- **Initial State:** `Shield = ACTIVE`, `Hull = 3`, `POWER = I`.
+
+### Damage Resolution
+- When **Shield is ACTIVE**: A valid hit sets `Shield = DOWN` and starts the recharge timer. Hull remains untouched.
+- When **Shield is DOWN**: A valid hit removes 1 point of Hull (`current_hull -= 1`) and resets the recharge timer to 0.0s.
+- Taking damage also removes current POWER charge progress and drops the player by 1 POWER tier (if above tier I).
+
+### Shield Restoration Modes
+1. **Natural Recharge:**
+   - 30.0s of continuous damage-free survival restores Shield to ACTIVE.
+   - Any Hull hit taken while Shield is DOWN resets this timer back to 0.0s (requiring a clean 30s window).
+2. **Emergency Power Transfer (RMB):**
+   - The player can trade weapon offensive superiority for immediate defensive survivability:
+     - `Shield DOWN` + `POWER III` + RMB → `Shield ACTIVE`, `POWER II`.
+     - `Shield DOWN` + `POWER II` + RMB → `Shield ACTIVE`, `POWER I`.
+     - `Shield DOWN` + `POWER I` + RMB → Transfer denied (cannot sacrifice floor tier); triggers SAM voice feedback (`assets/sound/voice/kill_more.wav`) with a 2.5s spam cooldown.
+     - `Shield ACTIVE` + RMB → Ignored (no power spent, no SAM voice).
+
+### Lethal Threshold
+- Reaching `Hull == 0` disables player inputs/actions and emits `player_lethal_condition` (handling for final Game Over sequence deferred to designated cut).
+
 ## Game Feel Contract
 
 The three POWER levels must be recognizable through play and audiovisual

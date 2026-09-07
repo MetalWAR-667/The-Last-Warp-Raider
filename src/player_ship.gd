@@ -11,12 +11,27 @@ class_name PlayerShip
 @export var fire_rate: float = 0.12 # Fast arcade rate
 var fire_cooldown: float = 0.0
 
-# Health / Hit feedback
-@export var max_shield: int = 5
-var current_shield: int = 5
+# Health / Hit feedback (CUT 6K: 1-hit Shield, 3-hit Hull)
+@export var max_shield: int = 1
+var current_shield: int = 1 # 1 = ACTIVE, 0 = DOWN
+@export var max_hull: int = 3
+var current_hull: int = 3
+var is_shield_active: bool = true
+
+# Natural Shield Recharge (30.0s continuous damage-free survival)
+@export var shield_recharge_duration: float = 30.0
+var shield_recharge_timer: float = 0.0
+
+# SAM Voice Feedback (kill_more.wav with cooldown)
+var sound_kill_more = preload("res://assets/sound/voice/kill_more.wav")
+var sam_audio_player: AudioStreamPlayer = null
+var sam_voice_cooldown: float = 0.0
+const SAM_VOICE_COOLDOWN_MAX: float = 2.5
+
 var hit_flash_timer: float = 0.0
 var invulnerability_timer: float = 0.0
 var current_velocity: Vector3 = Vector3.ZERO
+var is_lethal_disabled: bool = false
 
 
 # Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B / 6G)
@@ -51,17 +66,29 @@ var hit_mat: StandardMaterial3D
 var aim_world_pos: Vector3 = Vector3(0, 0, -40.0)
 
 # Signals for UI feedback
-signal shield_changed(current: int, max_val: int)
+signal shield_changed(is_active: bool, recharge_progress: float, recharge_max: float)
+signal hull_changed(current: int, max_val: int)
 signal power_changed(level: int, current_charge: float, max_charge: float)
 signal player_damaged()
 signal power_upgraded(new_level: int)
 signal barrel_roll_state_changed(is_rolling: bool, cooldown_left: float, cooldown_max: float)
+signal player_lethal_condition()
 
 func _ready() -> void:
 	add_to_group("player")
-	current_shield = max_shield
+	is_shield_active = true
+	current_shield = 1
+	current_hull = max_hull
+	shield_recharge_timer = 0.0
+	is_lethal_disabled = false
 	power_level = 1
 	power_charge = 0.0
+	
+	sam_audio_player = AudioStreamPlayer.new()
+	sam_audio_player.name = "SAMPlayer"
+	sam_audio_player.stream = sound_kill_more
+	sam_audio_player.volume_db = -1.0
+	add_child(sam_audio_player)
 	
 	normal_mat = StandardMaterial3D.new()
 	normal_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -76,15 +103,74 @@ func _ready() -> void:
 	
 	_emit_power_state()
 	_emit_roll_state()
+	_emit_survival_state()
 
 func set_aim_target(target_3d: Vector3) -> void:
 	aim_world_pos = target_3d
 
+func _unhandled_input(event: InputEvent) -> void:
+	if is_lethal_disabled:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			try_power_shield_transfer()
+
 func _process(delta: float) -> void:
+	_handle_sam_voice_cooldown(delta)
+	_handle_shield_recharge(delta)
 	_handle_barrel_roll_input(delta)
 	_handle_movement(delta)
 	_handle_firing(delta)
 	_handle_hit_feedback(delta)
+
+func _handle_sam_voice_cooldown(delta: float) -> void:
+	if sam_voice_cooldown > 0.0:
+		sam_voice_cooldown -= delta
+		if sam_voice_cooldown < 0.0:
+			sam_voice_cooldown = 0.0
+
+func _handle_shield_recharge(delta: float) -> void:
+	if is_shield_active:
+		shield_recharge_timer = 0.0
+		return
+	
+	shield_recharge_timer += delta
+	if shield_recharge_timer >= shield_recharge_duration:
+		# 30 continuous damage-free seconds reached: Restore Shield
+		is_shield_active = true
+		current_shield = 1
+		shield_recharge_timer = 0.0
+		_emit_survival_state()
+
+func try_power_shield_transfer() -> void:
+	# If shield is already active, do nothing (no power loss, no SAM voice)
+	if is_shield_active:
+		return
+	
+	# If Shield is DOWN:
+	if power_level > 1:
+		# POWER III -> POWER II or POWER II -> POWER I
+		power_level -= 1
+		power_charge = 0.0
+		is_shield_active = true
+		current_shield = 1
+		shield_recharge_timer = 0.0 # Cleanly reset natural recharge
+		_update_ship_appearance()
+		_emit_power_state()
+		_emit_survival_state()
+	else:
+		# POWER I: Offensive floor, cannot sacrifice. Play SAM "Kill more!"
+		_play_sam_kill_more()
+
+func _play_sam_kill_more() -> void:
+	if sam_voice_cooldown <= 0.0:
+		sam_voice_cooldown = SAM_VOICE_COOLDOWN_MAX
+		if sam_audio_player:
+			sam_audio_player.play()
+
+func _emit_survival_state() -> void:
+	shield_changed.emit(is_shield_active, shield_recharge_timer, shield_recharge_duration)
+	hull_changed.emit(current_hull, max_hull)
 
 func _handle_barrel_roll_input(delta: float) -> void:
 	if barrel_roll_cooldown > 0.0:
@@ -101,6 +187,8 @@ func _handle_barrel_roll_input(delta: float) -> void:
 			_update_ship_appearance() # Restore normal appearance
 			_emit_roll_state()
 	else:
+		if is_lethal_disabled:
+			return
 		# Trigger Barrel Roll on Shift, Space (if not firing), Q, or E
 		if Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E):
 			if barrel_roll_cooldown <= 0.0:
@@ -130,6 +218,9 @@ func _emit_roll_state() -> void:
 	barrel_roll_state_changed.emit(is_barrel_rolling, barrel_roll_cooldown, barrel_roll_cooldown_max)
 
 func _handle_movement(delta: float) -> void:
+	if is_lethal_disabled:
+		return
+	
 	var move_input = Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		move_input.x -= 1.0
@@ -185,6 +276,9 @@ func _handle_movement(delta: float) -> void:
 func _handle_firing(delta: float) -> void:
 	if fire_cooldown > 0.0:
 		fire_cooldown -= delta
+	
+	if is_lethal_disabled:
+		return
 	
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_SPACE):
 		if fire_cooldown <= 0.0:
@@ -262,11 +356,25 @@ func _handle_hit_feedback(delta: float) -> void:
 		if mesh_instance:
 			mesh_instance.visible = true
 
-func take_damage(amount: int = 1) -> void:
-	if invulnerability_timer > 0.0 or is_barrel_rolling:
-		return # Invulnerable / evading
+func take_damage(_amount: int = 1) -> void:
+	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:
+		return # Invulnerable / evading / lethal threshold reached
 	
-	current_shield -= amount
+	# CUT 6K Discrete Damage Authority
+	if is_shield_active:
+		# Shield absorbs entire hit (no Hull damage)
+		is_shield_active = false
+		current_shield = 0
+		shield_recharge_timer = 0.0 # Start 30s damage-free recharge
+	else:
+		# Shield DOWN: remove exactly 1 Hull point and reset recharge timer
+		current_hull -= 1
+		shield_recharge_timer = 0.0 # Hull damage resets recharge timer to 0 (requires clean 30s)
+		if current_hull <= 0:
+			current_hull = 0
+			is_lethal_disabled = true
+			player_lethal_condition.emit()
+	
 	hit_flash_timer = 0.18
 	invulnerability_timer = 0.6
 	
@@ -284,19 +392,10 @@ func take_damage(amount: int = 1) -> void:
 		mesh_instance.material_override = hit_mat
 	
 	player_damaged.emit()
-	shield_changed.emit(current_shield, max_shield)
-	
-	if current_shield <= 0:
-		# Instant respawn shield recharge for fluid continuous testing
-		current_shield = max_shield
-		power_level = 1
-		power_charge = 0.0
-		_update_ship_appearance()
-		_emit_power_state()
-		shield_changed.emit(current_shield, max_shield)
+	_emit_survival_state()
 
 func _on_hit_box_area_entered(area: Area3D) -> void:
-	if invulnerability_timer > 0.0 or is_barrel_rolling:
+	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:
 		return
 	if area is HostileBullet:
 		take_damage(area.damage)
