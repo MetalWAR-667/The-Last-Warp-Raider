@@ -352,11 +352,27 @@ Production integration of the approved Broken Toroid Assault Craft:
   - Obsolete greybox `MeshInstance3D` cleanly removed.
 - **Headless & Runtime Verification:** All automated integration tests and main campaign execution passed cleanly (exit code 0).
 
+### Shield Visual v1 Production Integration
+
+Production integration of the approved Shield Energy Envelope:
+- **Visual Model & Pipeline Integrated:**
+  - Subtle ellipsoidal energy boundary around player craft ($X=2.15, Y=0.95, Z=2.15$) via `ShieldEnvelope` child of `VisualRoot`.
+  - Unshaded additive Fresnel shader with longitudinal depth-waves and zero refraction.
+  - Active Idle: faint $\sim 5\%$ field, crisp non-intrusive rim glow.
+  - Hit Absorption: high-luminance blue-white HDR impact pulse ($0.22\text{s}$) $\rightarrow$ procedural dissipation collapse ($0.35\text{s}$) $\rightarrow$ DOWN.
+  - Restoration (Natural & RMB Transfer): energized rear-to-front reconstruction sweep ($0.65\text{s}$) $\rightarrow$ ACTIVE_IDLE.
+- **Strict Separation of Hit Feedback:**
+  - Shield hit: absorbed entirely by `ShieldEnvelope` (hull remains undamaged and does not flash).
+  - Hull hit: ship material flashes pure-white HDR with invulnerability flicker; `ShieldEnvelope` remains absent.
+- **Gameplay Authority Preserved:**
+  - 1-hit Shield absorption, 3-hit Hull integrity, 30.0s natural recharge, RMB emergency POWER transfer, and SAM voice triggers remain 100% authoritative and unmodified.
+- **Headless & Runtime Verification:** All automated headless tests and campaign execution passed cleanly (exit code 0).
+
 ## ACTIVE
 
-### PLAYER SHIP VISUAL LANGUAGE V1 (Completed & Integrated)
+### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT
 
-- Broken Toroid Assault Craft promoted to production gameplay.
+- All core gameplay and visual foundations (Enemy fleet v1, Player Ship v1, Shield v1) integrated into production.
 
 ## PENDING
 

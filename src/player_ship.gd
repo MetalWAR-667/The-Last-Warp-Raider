@@ -55,6 +55,7 @@ var roll_direction: float = 1.0 # +1 right, -1 left
 @onready var hitbox_area: Area3D = $HitBoxArea
 
 var current_visual: Node3D = null
+var current_shield_visual: ShieldEnvelope = null
 
 var laser_scene = preload("res://src/player_laser.tscn")
 var current_roll: float = 0.0
@@ -108,12 +109,21 @@ func _setup_visual() -> void:
 			if child is ToroidPlayerMeshVisual:
 				current_visual = child
 				current_visual.auto_rotate = false
+			elif child is ShieldEnvelope:
+				current_shield_visual = child
 	if current_visual == null and visual_root:
 		var visual_script = preload("res://art_tests/toroid_player_mesh_visual.gd")
 		current_visual = visual_script.new()
 		if "auto_rotate" in current_visual:
 			current_visual.auto_rotate = false
 		visual_root.add_child(current_visual)
+	if current_shield_visual == null and visual_root:
+		var shield_script = preload("res://art_tests/shield_envelope.gd")
+		current_shield_visual = shield_script.new()
+		visual_root.add_child(current_shield_visual)
+	
+	if current_shield_visual:
+		current_shield_visual.set_shield_active(is_shield_active)
 
 func set_aim_target(target_3d: Vector3) -> void:
 	aim_world_pos = target_3d
@@ -150,6 +160,8 @@ func _handle_shield_recharge(delta: float) -> void:
 		is_shield_active = true
 		current_shield = 1
 		shield_recharge_timer = 0.0
+		if current_shield_visual:
+			current_shield_visual.trigger_recharge_sequence()
 		_emit_survival_state()
 
 func try_power_shield_transfer() -> void:
@@ -165,6 +177,8 @@ func try_power_shield_transfer() -> void:
 		is_shield_active = true
 		current_shield = 1
 		shield_recharge_timer = 0.0 # Cleanly reset natural recharge
+		if current_shield_visual:
+			current_shield_visual.trigger_recharge_sequence()
 		_update_ship_appearance()
 		_emit_power_state()
 		_emit_survival_state()
@@ -368,16 +382,25 @@ func take_damage(_amount: int = 1) -> void:
 		is_shield_active = false
 		current_shield = 0
 		shield_recharge_timer = 0.0 # Start 30s damage-free recharge
+		if current_shield_visual:
+			current_shield_visual.trigger_impact_sequence()
 	else:
 		# Shield DOWN: remove exactly 1 Hull point and reset recharge timer
 		current_hull -= 1
 		shield_recharge_timer = 0.0 # Hull damage resets recharge timer to 0 (requires clean 30s)
+		if current_shield_visual:
+			current_shield_visual.set_shield_active(false)
+		
+		# Hull takes visual event: HDR hit flash
+		hit_flash_timer = 0.18
+		if current_visual and current_visual.has_method("apply_material_override"):
+			current_visual.apply_material_override(hit_mat)
+		
 		if current_hull <= 0:
 			current_hull = 0
 			is_lethal_disabled = true
 			player_lethal_condition.emit()
 	
-	hit_flash_timer = 0.18
 	invulnerability_timer = 0.6
 	
 	# POWER PENALTY: Taking damage resets current charge and drops 1 tier if available
@@ -388,9 +411,6 @@ func take_damage(_amount: int = 1) -> void:
 		power_charge = 0.0
 	
 	_emit_power_state()
-	
-	if current_visual and current_visual.has_method("apply_material_override"):
-		current_visual.apply_material_override(hit_mat)
 	
 	player_damaged.emit()
 	_emit_survival_state()

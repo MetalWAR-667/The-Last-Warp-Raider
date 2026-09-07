@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3 uid="uid://e4k7v8a2n9m1c"]
+[gd_scene load_steps=5 format=3 uid="uid://e4k7v8a2n9m1c"]
 
 [ext_resource type="Script" path="res://src/player_ship.gd" id="1_ship"]
 [ext_resource type="Script" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_visual"]
+[ext_resource type="Script" path="res://art_tests/shield_envelope.gd" id="3_shield"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(2.4, 0.8, 2.0)
@@ -14,6 +15,9 @@ script = ExtResource("1_ship")
 [node name="ToroidPlayerMeshVisual" type="Node3D" parent="VisualRoot"]
 script = ExtResource("2_visual")
 auto_rotate = false
+
+[node name="ShieldEnvelope" type="Node3D" parent="VisualRoot"]
+script = ExtResource("3_shield")
 
 [node name="LeftCannon" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0, -1.35)
