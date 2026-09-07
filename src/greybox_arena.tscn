@@ -113,6 +113,9 @@ visible = false
 stream = ExtResource("7_voice")
 volume_db = -2.0
 
+[node name="MusicPlayer" type="AudioStreamPlayer" parent="." unique_id=1987654321]
+volume_db = -4.0
+
 [node name="PlayerShip" parent="." unique_id=568233690 instance=ExtResource("2_player")]
 
 [node name="Reticle3DMarker" type="MeshInstance3D" parent="." unique_id=1240553400]

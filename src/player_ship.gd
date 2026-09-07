@@ -56,6 +56,24 @@ var hit_flash_timer: float = 0.0
 var invulnerability_timer: float = 0.0
 var current_velocity: Vector3 = Vector3.ZERO
 var is_lethal_disabled: bool = false
+var is_intro_locked: bool = false
+@export var canonical_position: Vector3 = Vector3(0.0, -2.0, 0.0)
+
+func set_intro_locked(locked: bool) -> void:
+	is_intro_locked = locked
+	if locked:
+		current_velocity = Vector3.ZERO
+		is_barrel_rolling = false
+		barrel_roll_timer = 0.0
+
+func reset_to_canonical_pose() -> void:
+	position = canonical_position
+	rotation = Vector3.ZERO
+	current_roll = 0.0
+	current_pitch = 0.0
+	current_velocity = Vector3.ZERO
+	is_barrel_rolling = false
+	barrel_roll_timer = 0.0
 
 # Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B / 6G)
 @export var barrel_roll_cooldown_max: float = 1.0
@@ -102,6 +120,7 @@ signal player_lethal_condition()
 
 func _ready() -> void:
 	add_to_group("player")
+	position = canonical_position
 	is_shield_active = true
 	current_shield = 1
 	current_hull = max_hull
@@ -161,7 +180,7 @@ func set_aim_target(target_3d: Vector3) -> void:
 	aim_world_pos = target_3d
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_lethal_disabled:
+	if is_lethal_disabled or is_intro_locked:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -259,7 +278,7 @@ func _handle_barrel_roll_input(delta: float) -> void:
 			is_barrel_rolling = false
 			_emit_roll_state()
 	else:
-		if is_lethal_disabled:
+		if is_lethal_disabled or is_intro_locked:
 			return
 		# Trigger Barrel Roll on Shift, Space (if not firing), Q, or E
 		if Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E):
@@ -301,7 +320,7 @@ func _emit_roll_state() -> void:
 	barrel_roll_state_changed.emit(is_barrel_rolling, barrel_roll_cooldown, barrel_roll_cooldown_max)
 
 func _handle_movement(delta: float) -> void:
-	if is_lethal_disabled:
+	if is_lethal_disabled or is_intro_locked:
 		return
 	
 	var move_input = Vector2.ZERO
@@ -360,7 +379,7 @@ func _handle_firing(delta: float) -> void:
 	if fire_cooldown > 0.0:
 		fire_cooldown -= delta
 	
-	if is_lethal_disabled:
+	if is_lethal_disabled or is_intro_locked:
 		return
 	
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_SPACE):
@@ -446,8 +465,8 @@ func _handle_hit_feedback(delta: float) -> void:
 			visual_root.visible = true
 
 func take_damage(_amount: int = 1) -> void:
-	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:
-		return # Invulnerable / evading / lethal threshold reached
+	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled or is_intro_locked:
+		return # Invulnerable / evading / lethal threshold reached / intro locked
 	
 	var prev_shield = is_shield_active
 	var prev_hull = current_hull
@@ -504,7 +523,7 @@ func take_damage(_amount: int = 1) -> void:
 	])
 
 func _on_hit_box_area_entered(area: Area3D) -> void:
-	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:
+	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled or is_intro_locked:
 		return
 	if area is HostileBullet:
 		take_damage(area.damage)

@@ -11,6 +11,30 @@ enum StageID {
 
 @export var aim_depth: float = 40.0
 
+# ==============================================================================
+# RUN INTRO PRESENTATION (13-Second Music-Synced Arcade Opening)
+# ==============================================================================
+@export_group("Run Intro Timing")
+@export var intro_enabled: bool = true
+@export var intro_duration: float = 13.0
+@export var ship_entry_time: float = 3.0
+@export var hero_motion_time: float = 7.0
+@export var settle_start_time: float = 10.0
+@export var control_release_time: float = 13.0
+
+@export_group("Run Intro Choreography")
+@export var intro_ship_start_pos: Vector3 = Vector3(0.0, -14.0, 16.0)
+@export var intro_ship_entry_pos: Vector3 = Vector3(0.0, -5.5, 6.0)
+@export var intro_hero_bank_deg: float = 18.0
+@export var intro_hero_sway_x: float = 3.2
+@export var intro_hero_sway_y: float = 0.8
+@export var intro_cam_start_pos: Vector3 = Vector3(0.0, 1.2, 13.0)
+@export var intro_cam_start_rot_x: float = -2.5
+@export var intro_cam_start_fov: float = 68.0
+
+var is_intro_active: bool = false
+var intro_elapsed_time: float = 0.0
+
 @onready var camera: Camera3D = $Camera3D
 @onready var player: PlayerShip = $PlayerShip
 @onready var reticle_ui: AimReticle = $CanvasLayer/AimReticle
@@ -34,6 +58,9 @@ enum StageID {
 @onready var rammer_path_node: Path3D = $FlightPaths/RammerPath_Dive
 @onready var interceptor_path_node: Path3D = $FlightPaths/InterceptorPath_Cross
 @onready var interceptor_path_mirror_node: Path3D = $FlightPaths/InterceptorPath_Cross_Mirror
+@onready var music_player: AudioStreamPlayer = $MusicPlayer if has_node("MusicPlayer") else null
+
+var music_stage_1 = preload("res://assets/sound/music/Wireframe Overdrive.ogg")
 
 var target_scene = preload("res://src/greybox_target.tscn")
 var sound_approaching = preload("res://assets/sound/voice/enemy_forces_approaching.wav")
@@ -62,6 +89,12 @@ func _ready() -> void:
 	add_to_group("arena")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	
+	if not music_player:
+		music_player = AudioStreamPlayer.new()
+		music_player.name = "MusicPlayer"
+		music_player.volume_db = -4.0
+		add_child(music_player)
+	
 	reticle_3d_mat = StandardMaterial3D.new()
 	reticle_3d_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	reticle_3d_mat.albedo_color = Color(0.4, 2.5, 1.0, 0.9)
@@ -69,16 +102,27 @@ func _ready() -> void:
 		reticle_3d_marker.material_override = reticle_3d_mat
 	
 	if player:
-		player.player_damaged.connect(_on_player_damaged)
-		player.power_changed.connect(_on_power_changed)
-		player.power_upgraded.connect(_on_power_upgraded)
-		player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
+		if not player.player_damaged.is_connected(_on_player_damaged):
+			player.player_damaged.connect(_on_player_damaged)
+		if not player.power_changed.is_connected(_on_power_changed):
+			player.power_changed.connect(_on_power_changed)
+		if not player.power_upgraded.is_connected(_on_power_upgraded):
+			player.power_upgraded.connect(_on_power_upgraded)
+		if not player.barrel_roll_state_changed.is_connected(_on_barrel_roll_state_changed):
+			player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
 	
-	# Start Stage 1 Wave 1
+	# Start Stage 1
 	_start_stage(StageID.STAGE_1_DEEP_SPACE)
 
 func _process(delta: float) -> void:
+	if is_intro_active:
+		_process_run_intro(delta)
+		_process_hud_text()
+		_handle_screen_hit_flash(delta)
+		_handle_banner(delta)
+		return
+	
 	_process_edge_camp_detection(delta)
 	_process_stinger_replenishment(delta)
 	_process_stage_and_wave_flow(delta)
@@ -103,8 +147,11 @@ func _start_stage(new_stage: StageID) -> void:
 				starfield.set_warp_speed(38.0, 2.0)
 			if celestial_body:
 				celestial_body.visible = false
-			_show_banner("STAGE 1 — DEEP SPACE", Color(0.3, 1.8, 2.5), 3.0)
-			_start_wave(0)
+			if intro_enabled:
+				_start_run_intro()
+			else:
+				_show_banner("STAGE 1 — DEEP SPACE", Color(0.3, 1.8, 2.5), 3.0)
+				_start_wave(0)
 			
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			max_waves_in_stage = 4
@@ -127,6 +174,144 @@ func _start_stage(new_stage: StageID) -> void:
 				celestial_body.visible = false
 			_show_banner("STAGE 3 — HYPERSPACE", Color(0.3, 2.5, 3.0), 3.0)
 			_start_wave(0)
+
+# =========================================================================
+# RUN INTRO PRESENTATION (13-Second Music-Synced Arcade Opening)
+# =========================================================================
+
+func _start_run_intro() -> void:
+	is_intro_active = true
+	intro_elapsed_time = 0.0
+	is_wave_intermission = false
+	is_wave_cleanup_phase = false
+	is_waiting_for_presentation_gate = false
+	is_gameplay_wave_completed = false
+	_clear_targets()
+	wave_timeline.clear()
+	pressure_templates.clear()
+	
+	if player:
+		player.set_intro_locked(true)
+		player.position = intro_ship_start_pos
+		player.rotation = Vector3(deg_to_rad(12.0), 0.0, 0.0)
+	
+	if camera:
+		camera.position = intro_cam_start_pos
+		camera.rotation = Vector3(deg_to_rad(intro_cam_start_rot_x), 0.0, 0.0)
+		camera.fov = intro_cam_start_fov
+	
+	# Start Stage 1 Music synchronized with intro at t = 0
+	_play_music(music_stage_1)
+
+func _process_run_intro(delta: float) -> void:
+	if not is_intro_active:
+		return
+	
+	intro_elapsed_time += delta
+	var t = intro_elapsed_time
+	var canon_pos = player.canonical_position if player else Vector3(0.0, -2.0, 0.0)
+	
+	if t < ship_entry_time:
+		# 0.0s -> 3.0s: ESTABLISHING
+		var p = clampf(t / ship_entry_time, 0.0, 1.0)
+		var ease_p = ease(p, -1.8)
+		if player:
+			player.position = intro_ship_start_pos.lerp(intro_ship_entry_pos, ease_p)
+			player.rotation = Vector3(deg_to_rad(12.0 * (1.0 - ease_p * 0.5)), 0.0, 0.0)
+		if camera:
+			camera.position = intro_cam_start_pos.lerp(Vector3(0.0, 0.8, 12.5), ease_p)
+			camera.rotation = Vector3(deg_to_rad(intro_cam_start_rot_x * (1.0 - ease_p)), 0.0, 0.0)
+			camera.fov = lerpf(intro_cam_start_fov, 66.5, ease_p)
+			
+	elif t < hero_motion_time:
+		# 3.0s -> 7.0s: ARRIVAL
+		var arr_dur = maxf(hero_motion_time - ship_entry_time, 0.001)
+		var p = clampf((t - ship_entry_time) / arr_dur, 0.0, 1.0)
+		var ease_p = ease(p, -2.0)
+		if player:
+			player.position = intro_ship_entry_pos.lerp(canon_pos, ease_p)
+			player.rotation = Vector3(deg_to_rad(6.0 * (1.0 - ease_p)), 0.0, 0.0)
+		if camera:
+			camera.position = Vector3(0.0, 0.8, 12.5).lerp(Vector3(0.0, 0.3, 12.0), ease_p)
+			camera.rotation = Vector3.ZERO
+			camera.fov = lerpf(66.5, 65.0, ease_p)
+			
+	elif t < settle_start_time:
+		# 7.0s -> 10.0s: HERO MOTION
+		var hero_dur = maxf(settle_start_time - hero_motion_time, 0.001)
+		var u = clampf((t - hero_motion_time) / hero_dur, 0.0, 1.0)
+		
+		var bank = -sin(u * TAU) * deg_to_rad(intro_hero_bank_deg)
+		var sway_x = -sin(u * TAU) * intro_hero_sway_x
+		var sway_y = sin(u * TAU * 2.0) * intro_hero_sway_y * 0.5
+		var pitch = -cos(u * TAU) * deg_to_rad(5.0)
+		
+		if player:
+			player.position = canon_pos + Vector3(sway_x, sway_y, 0.0)
+			player.rotation = Vector3(pitch, 0.0, bank)
+		if camera:
+			camera.position = Vector3(-sin(u * TAU) * 0.5, 0.15 + cos(u * TAU) * 0.15, 12.0)
+			camera.rotation = Vector3(0.0, 0.0, -sin(u * TAU) * deg_to_rad(2.0))
+			camera.fov = 65.0
+			
+	elif t < control_release_time:
+		# 10.0s -> 13.0s: SETTLE
+		var settle_dur = maxf(control_release_time - settle_start_time, 0.001)
+		var s = clampf((t - settle_start_time) / settle_dur, 0.0, 1.0)
+		var ease_s = ease(s, -2.2)
+		
+		var start_pitch = deg_to_rad(-5.0)
+		if player:
+			player.position = canon_pos
+			player.rotation = Vector3(lerpf(start_pitch, 0.0, ease_s), 0.0, 0.0)
+		if camera:
+			camera.position = Vector3(0.0, 0.3 * (1.0 - ease_s), 12.0)
+			camera.rotation = Vector3.ZERO
+			camera.fov = 65.0
+			
+	else:
+		# 13.0s+: COMPLETION
+		_finish_run_intro()
+
+func _finish_run_intro() -> void:
+	is_intro_active = false
+	intro_elapsed_time = 0.0
+	
+	if player:
+		player.reset_to_canonical_pose()
+		player.set_intro_locked(false)
+	if camera:
+		camera.position = Vector3(0.0, 0.0, 12.0)
+		camera.rotation = Vector3.ZERO
+		camera.fov = 65.0
+	
+	_show_banner("STAGE 1 — DEEP SPACE", Color(0.3, 1.8, 2.5), 3.0)
+	_start_wave(0)
+
+func _cancel_run_intro() -> void:
+	is_intro_active = false
+	intro_elapsed_time = 0.0
+	
+	if player:
+		player.reset_to_canonical_pose()
+		player.set_intro_locked(false)
+	if camera:
+		camera.position = Vector3(0.0, 0.0, 12.0)
+		camera.rotation = Vector3.ZERO
+		camera.fov = 65.0
+
+func _play_music(stream: AudioStream) -> void:
+	if not stream:
+		return
+	if not music_player:
+		music_player = AudioStreamPlayer.new()
+		music_player.name = "MusicPlayer"
+		music_player.volume_db = -4.0
+		add_child(music_player)
+	music_player.stop()
+	music_player.stream = stream
+	if is_inside_tree() and music_player.is_inside_tree():
+		music_player.play()
 
 enum SpawnSector {
 	FAR_CENTER,
@@ -249,6 +434,8 @@ var isolated_path_test_count: int = 1
 var is_path_test_mode: bool = false
 
 func _start_isolated_test_archetype(arch: GreyboxTarget.Archetype, p_id: String, s_sec: SpawnSector = SpawnSector.FAR_LEFT, e_sec: EngagementSector = EngagementSector.MID_LEFT) -> void:
+	if is_intro_active:
+		_cancel_run_intro()
 	is_isolated_test_mode = true
 	is_path_test_mode = false
 	is_waiting_for_presentation_gate = false
@@ -265,6 +452,8 @@ func _start_isolated_test_archetype(arch: GreyboxTarget.Archetype, p_id: String,
 	_show_banner("TEST: %s" % isolated_test_name, Color(0.2, 2.5, 1.2), 2.0)
 
 func _start_isolated_path_test(arch: GreyboxTarget.Archetype, route_node_name: String, spd: float = 38.0, count: int = 1) -> void:
+	if is_intro_active:
+		_cancel_run_intro()
 	is_isolated_test_mode = true
 	is_path_test_mode = true
 	is_waiting_for_presentation_gate = false
@@ -1226,7 +1415,9 @@ func _process_hud_text() -> void:
 				stage_label.modulate = Color(3.0, 2.0, 0.4)
 	
 	if wave_label:
-		if is_wave_intermission:
+		if is_intro_active:
+			wave_label.text = "STAGE 1 — APPROACHING SECTOR [RUN START: %.1fs]" % maxf(intro_duration - intro_elapsed_time, 0.0)
+		elif is_wave_intermission:
 			wave_label.text = "WAVE %d / %d  [STANDBY]" % [current_wave_idx + 1, max_waves_in_stage]
 		elif is_wave_cleanup_phase:
 			var remaining_combatants = _count_all_active_combat_targets()
