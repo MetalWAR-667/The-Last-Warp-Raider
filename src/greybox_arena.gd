@@ -78,6 +78,8 @@ func _ready() -> void:
 	_start_stage(StageID.STAGE_1_DEEP_SPACE)
 
 func _process(delta: float) -> void:
+	_process_edge_camp_detection(delta)
+	_process_stinger_replenishment(delta)
 	_process_stage_and_wave_flow(delta)
 	_process_aiming_and_reticle(delta)
 	_process_hud_text()
@@ -163,6 +165,16 @@ var required_spawn_sector: SpawnSector = SpawnSector.FAR_CENTER
 var required_engagement_sector: EngagementSector = EngagementSector.MID_CENTER
 var is_wave_cleanup_phase: bool = false
 
+# CUT 6I: Bounded STINGER Baseline Pressure Tracking
+var desired_stinger_baseline: int = 2
+var stinger_replenish_timer: float = 0.0
+var is_stinger_replenish_pending: bool = false
+
+# CUT 6I: Edge-Camp Detection Tracking
+var edge_camp_timer: float = 0.0
+var is_edge_camping: bool = false
+var edge_camp_region: String = "NONE"
+
 # Authored Timeline Events Array
 var wave_timeline: Array = []
 var wave_timeline_idx: int = 0
@@ -200,8 +212,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Path3D RAIDER (Mirrored Variant Route)
 			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", 38.0, 1)
 		elif event.keycode == KEY_8:
-			# Direct Comparison: Path3D RAMMER (Hybrid Ingress -> Dynamic Commit)
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", 44.0, 1)
+			# Direct Comparison: Path3D RAMMER (Rear-Top Ingress -> Dynamic Commit)
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", 46.0, 1)
+		elif event.keycode == KEY_I:
+			# Path3D RAMMER (Rear-Left Ingress -> Dynamic Commit)
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Left", 46.0, 1)
+		elif event.keycode == KEY_O:
+			# Path3D RAMMER (Rear-Right Ingress -> Dynamic Commit)
+			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Right", 46.0, 1)
 		elif event.keycode == KEY_9:
 			# Direct Comparison: Path3D INTERCEPTOR (Reference Crossing)
 			_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", 48.0, 1)
@@ -295,6 +313,22 @@ func _start_wave(wave_index: int) -> void:
 	wave_timeline_idx = 0
 	pressure_templates.clear()
 	pressure_spawn_cooldown = 2.0
+	
+	# CUT 6I Resets
+	is_stinger_replenish_pending = false
+	stinger_replenish_timer = 0.0
+	edge_camp_timer = 0.0
+	is_edge_camping = false
+	edge_camp_region = "NONE"
+	
+	# Stage-specific STINGER baseline
+	match current_stage:
+		StageID.STAGE_1_DEEP_SPACE:
+			desired_stinger_baseline = 1 if wave_index == 0 else 2
+		StageID.STAGE_2_PLANETARY_APPROACH:
+			desired_stinger_baseline = 2
+		StageID.STAGE_3_HYPERSPACE:
+			desired_stinger_baseline = 2
 	
 	# Clear previous wave targets
 	_clear_targets()
@@ -404,16 +438,46 @@ func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSe
 	match arch:
 		GreyboxTarget.Archetype.RAIDER:
 			var route = "RaiderPath_Arc"
-			if p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_RIGHT, SpawnSector.FAR_UPPER_RIGHT, SpawnSector.FAR_LOWER_RIGHT]:
+			if is_edge_camping:
+				# Prefer crossing toward camped side to create pressure
+				if edge_camp_region == "LEFT":
+					route = "RaiderPath_Arc_Mirror"
+				elif edge_camp_region == "RIGHT":
+					route = "RaiderPath_Arc"
+			elif p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_RIGHT, SpawnSector.FAR_UPPER_RIGHT, SpawnSector.FAR_LOWER_RIGHT]:
 				route = "RaiderPath_Arc_Mirror"
 			_spawn_path_squad(arch, route, 38.0, count, is_required)
 			return
 		GreyboxTarget.Archetype.RAMMER:
-			_spawn_path_squad(arch, "RammerPath_Dive", 44.0, count, is_required)
+			var route = "RammerPath_Dive"
+			if p_id in ["RammerPath_Left", "RammerPath_Right", "RammerPath_Dive"]:
+				route = p_id
+			elif is_edge_camping:
+				# Anti-edge denial: rear sweeps toward camped side
+				if edge_camp_region == "LEFT":
+					route = "RammerPath_Left"
+				elif edge_camp_region == "RIGHT":
+					route = "RammerPath_Right"
+				else:
+					route = "RammerPath_Dive"
+			elif s_sector in [SpawnSector.FAR_LEFT, SpawnSector.FAR_UPPER_LEFT, SpawnSector.FAR_LOWER_LEFT]:
+				route = "RammerPath_Left"
+			elif s_sector in [SpawnSector.FAR_RIGHT, SpawnSector.FAR_UPPER_RIGHT, SpawnSector.FAR_LOWER_RIGHT]:
+				route = "RammerPath_Right"
+			else:
+				var rammer_routes = ["RammerPath_Dive", "RammerPath_Left", "RammerPath_Right"]
+				route = rammer_routes.pick_random()
+			_spawn_path_squad(arch, route, 46.0, count, is_required)
 			return
 		GreyboxTarget.Archetype.INTERCEPTOR:
 			var route = "InterceptorPath_Cross"
-			if p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_LEFT, SpawnSector.FAR_UPPER_LEFT, SpawnSector.FAR_LOWER_LEFT]:
+			if is_edge_camping:
+				# CUT 6I: Tactical Edge Denial Route Selection (Non-homing, purely authored path selection)
+				if edge_camp_region == "LEFT":
+					route = "InterceptorPath_Cross_Mirror" # Cuts into and across left screen boundaries
+				elif edge_camp_region == "RIGHT":
+					route = "InterceptorPath_Cross" # Cuts into and across right screen boundaries
+			elif p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_LEFT, SpawnSector.FAR_UPPER_LEFT, SpawnSector.FAR_LOWER_LEFT]:
 				route = "InterceptorPath_Cross_Mirror"
 			_spawn_path_squad(arch, route, 48.0, count, is_required)
 			return
@@ -702,6 +766,114 @@ func _count_all_active_combat_targets() -> int:
 			count += 1
 	return count
 
+# =========================================================================
+# CUT 6I: STINGER REPLENISHMENT & EDGE CAMP COUNTERPLAY
+# =========================================================================
+
+func _has_meaningful_non_stinger_combat() -> bool:
+	if required_targets_remaining > 0 and required_archetype != GreyboxTarget.Archetype.STINGER:
+		return true
+	for child in targets_root.get_children():
+		if child is GreyboxTarget and not child.is_queued_for_deletion():
+			if child.archetype != GreyboxTarget.Archetype.STINGER:
+				return true
+	return false
+
+func _count_active_stingers() -> int:
+	var count = 0
+	for child in targets_root.get_children():
+		if child is GreyboxTarget and not child.is_queued_for_deletion():
+			if child.archetype == GreyboxTarget.Archetype.STINGER:
+				count += 1
+	return count
+
+func _process_stinger_replenishment(delta: float) -> void:
+	if is_wave_intermission or is_path_test_mode:
+		is_stinger_replenish_pending = false
+		stinger_replenish_timer = 0.0
+		return
+	
+	# Critical Termination Rule: Stop scheduling and cancel pending replenishment when no non-STINGER combat remains
+	if not _has_meaningful_non_stinger_combat():
+		is_stinger_replenish_pending = false
+		stinger_replenish_timer = 0.0
+		return
+	
+	var active_stingers = _count_active_stingers()
+	if active_stingers < desired_stinger_baseline:
+		if not is_stinger_replenish_pending:
+			is_stinger_replenish_pending = true
+			stinger_replenish_timer = randf_range(0.6, 1.8) # Bounded random interval
+		else:
+			stinger_replenish_timer -= delta
+			if stinger_replenish_timer <= 0.0:
+				is_stinger_replenish_pending = false
+				if _count_active_stingers() < desired_stinger_baseline and _has_meaningful_non_stinger_combat():
+					_spawn_replenishment_stinger()
+	else:
+		is_stinger_replenish_pending = false
+		stinger_replenish_timer = 0.0
+
+func _spawn_replenishment_stinger() -> void:
+	var safe_spawn_sectors = [
+		SpawnSector.FAR_LEFT,
+		SpawnSector.FAR_RIGHT,
+		SpawnSector.FAR_TOP,
+		SpawnSector.FAR_UPPER_LEFT,
+		SpawnSector.FAR_UPPER_RIGHT
+	]
+	var safe_engage_sectors = [
+		EngagementSector.MID_LEFT,
+		EngagementSector.MID_RIGHT,
+		EngagementSector.MID_TOP,
+		EngagementSector.MID_CENTER
+	]
+	
+	var s_sec = safe_spawn_sectors.pick_random()
+	var e_sec = safe_engage_sectors.pick_random()
+	var pattern = "stinger_strafe" if randf() < 0.5 else "stinger_diagonal"
+	var base_far_pt = _resolve_spawn_sector_pos(s_sec)
+	var base_combat_pt = _clamp_safe_combat_depth_point(_resolve_engagement_sector_pos(e_sec, GreyboxTarget.Archetype.STINGER))
+	var s_name = _get_spawn_sector_name(s_sec)
+	var e_name = _get_engagement_sector_name(e_sec)
+	var natural_curve_dir = 1.0 if base_far_pt.x < 0 else -1.0
+	
+	var jitter = Vector3(randf_range(-1.5, 1.5), randf_range(-0.8, 0.8), 0.0)
+	var final_spawn = _clamp_safe_spawn_point(base_far_pt + jitter)
+	var final_combat = _clamp_safe_combat_depth_point(base_combat_pt + jitter)
+	
+	_spawn_enemy(final_combat, GreyboxTarget.Archetype.STINGER, pattern, randf() * TAU, false, -120.0, final_spawn, s_name, e_name, natural_curve_dir)
+
+func _process_edge_camp_detection(delta: float) -> void:
+	if not player:
+		return
+	
+	var px = player.global_position.x
+	var py = player.global_position.y
+	
+	# Outer 18% of movement envelope (bounds_x = 13.5, bounds_y = 7.2)
+	var in_left = px <= -11.0
+	var in_right = px >= 11.0
+	var in_top = py >= 5.9
+	var in_bottom = py <= -5.9
+	
+	if in_left or in_right or in_top or in_bottom:
+		edge_camp_timer += delta
+		if edge_camp_timer >= 1.2: # 1.2s dwell threshold
+			is_edge_camping = true
+			if in_left:
+				edge_camp_region = "LEFT"
+			elif in_right:
+				edge_camp_region = "RIGHT"
+			elif in_top:
+				edge_camp_region = "TOP"
+			elif in_bottom:
+				edge_camp_region = "BOTTOM"
+	elif absf(px) < 10.0 and absf(py) < 5.2: # Reset hysteresis band (inner 75%)
+		edge_camp_timer = 0.0
+		is_edge_camping = false
+		edge_camp_region = "NONE"
+
 func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 	total_kills += 1
 	
@@ -721,6 +893,11 @@ func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 				var e_name = _get_engagement_sector_name(e_sec)
 				_spawn_enemy(combat_pt, required_archetype, required_pattern_id, randf() * TAU, true, -120.0, spawn_pt, s_name, e_name)
 	
+	# CUT 6I: Cancel pending STINGER replenishment immediately if no non-STINGER combat remains
+	if not _has_meaningful_non_stinger_combat():
+		is_stinger_replenish_pending = false
+		stinger_replenish_timer = 0.0
+	
 	# If in cleanup phase, check if all active combat targets are cleared
 	if is_wave_cleanup_phase:
 		if _count_all_active_combat_targets() - 1 <= 0:
@@ -729,6 +906,11 @@ func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
 	total_escapes += 1
 	# Escaped pressure enemies NEVER contribute to kills or Wave progress
+	# CUT 6I: Cancel pending STINGER replenishment immediately if no non-STINGER combat remains
+	if not _has_meaningful_non_stinger_combat():
+		is_stinger_replenish_pending = false
+		stinger_replenish_timer = 0.0
+	
 	# If in cleanup phase, an escaping transient target brings us closer to wave clear
 	if is_wave_cleanup_phase:
 		if _count_all_active_combat_targets() - 1 <= 0:
@@ -987,14 +1169,15 @@ func _process_hud_text() -> void:
 		wave_progress_bar.value = (required_targets_total - required_targets_remaining)
 	
 	if debug_label and player:
+		var edge_str = "ACTIVE (%s)" % edge_camp_region if is_edge_camping else ("DWELL %.1fs" % edge_camp_timer if edge_camp_timer > 0.0 else "OFF")
 		if is_isolated_test_mode:
-			debug_label.text = "CUT 6G: [%s]\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8]: RAMMER Hybrid | [9/U]: INTERCEPTOR Paths | [P]: Squad\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
-				picked_target_info_str, isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
+			debug_label.text = "CUT 6I.1: [%s] | EDGE: %s\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8/I/O]: RAMMER Rear Paths | [9/U]: INTERCEPTOR Paths | [P]: Squad\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
+				picked_target_info_str, edge_str, isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
 			]
 		else:
 			var cleanup_str = " | [CLEANUP ACTIVE: %d]" % _count_all_active_combat_targets() if is_wave_cleanup_phase else ""
-			debug_label.text = "CUT 6G: TRANSIENT PATHS + WAVE CLEANUP%s\nAIMING: [%s] | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll (1.0s CD) | Shield: %d / %d | REQ: %d | K: %d | ESC: %d" % [
-				cleanup_str, picked_target_info_str, player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
+			debug_label.text = "CUT 6I.1: RAMMER & STINGER REFINEMENT%s\nAIM: [%s] | EDGE: %s | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll (1.0s CD) | Shield: %d / %d | REQ: %d | K: %d | ESC: %d" % [
+				cleanup_str, picked_target_info_str, edge_str, player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
 			]
 
 

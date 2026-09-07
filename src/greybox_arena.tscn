@@ -53,7 +53,21 @@ point_count = 5
 
 [sub_resource type="Curve3D" id="Curve3D_rammer_dive"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 10, -25.166008, 0, 2, 15, 0, -2, -15, 0, 6, -21.091787, 0, 1, 8, 0, -1, -8, 0, 2, -15.755962, 0, 0, 4, 0, 0, -4, 0, -1, -10, 0, 0, 0, 0, 0, 0, 0, -4, 16),
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 10, 14.495827, 0, 2, 15, 0, -2, -15, -3.3988647, 6, 4.285262, 0, 1, 8, 0, -1, -8, 0.70193005, 2, -3.5445147, 0, 0, 4, 0, 0, -4, -9.388611, 4.025294, -2.8580775, 0, 0, 0, 0, 0, 0, 0, -4, 16),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_rammer_left"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -14, 4, 14.495827, -3, 1, 15, 3, -1, -15, -8, 3, 4.285262, -2, 0.5, 8, 2, -0.5, -8, -1, 0, -3.5445147, -2, 0, 4, 2, 0, -4, 7, 3.5, -2.8580775, 0, 0, 0, 0, 0, 0, 12, -4, 16),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_rammer_right"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 14, 4, 14.495827, 3, 1, 15, -3, -1, -15, 8, 3, 4.285262, 2, 0.5, 8, -2, -0.5, -8, 1, 0, -3.5445147, 2, 0, 4, -2, 0, -4, -7, 3.5, -2.8580775, 0, 0, 0, 0, 0, 0, -12, -4, 16),
 "tilts": PackedFloat32Array(0, 0, 0, 0, 0)
 }
 point_count = 5
@@ -124,7 +138,16 @@ curve = SubResource("Curve3D_raider_cross_arc")
 curve = SubResource("Curve3D_raider_cross_arc_mirror")
 
 [node name="RammerPath_Dive" type="Path3D" parent="FlightPaths" unique_id=423037738]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.372324)
 curve = SubResource("Curve3D_rammer_dive")
+
+[node name="RammerPath_Left" type="Path3D" parent="FlightPaths" unique_id=423037739]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.372324)
+curve = SubResource("Curve3D_rammer_left")
+
+[node name="RammerPath_Right" type="Path3D" parent="FlightPaths" unique_id=423037740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.372324)
+curve = SubResource("Curve3D_rammer_right")
 
 [node name="InterceptorPath_Cross" type="Path3D" parent="FlightPaths" unique_id=683338558]
 curve = SubResource("Curve3D_interceptor_cross")

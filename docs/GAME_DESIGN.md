@@ -299,7 +299,7 @@ To ensure that combat encounters are fully earned and enemies are never magicall
 ### Evasive Barrel Roll Cooldown Tuning
 - **Cooldown:** Tuned to $1.0\,\text{s}$ (down from $2.5\,\text{s}$) to provide rapid, responsive emergency defensive maneuverability under dense multi-angle bullet and collision pressure.
 
-### Mechanical Combat Pressure & Durability Baseline (Cut 6H)
+### Mechanical Combat Pressure & Durability Baseline (Cut 6H & 6I)
 > *Note:* Current numbers establish the **greybox mechanical-pressure baseline** and will undergo a readability and intensity revalidation pass after rich audiovisual content (trails, glow, explosions) is integrated.
 - **Stage Concurrency Envelopes:**
   - *Stage 1 (Deep Space):* 3–4 active concurrent threats (persistent anchors + transient sweeps).
@@ -314,6 +314,16 @@ To ensure that combat encounters are fully earned and enemies are never magicall
 - **POWER Progression Pacing:**
   - *POWER I $\rightarrow$ POWER II:* 11 confirmed hits (slowed from 6).
   - *POWER II $\rightarrow$ POWER III:* 19 additional confirmed hits (slowed from 10). Total 30 hits from zero without taking damage.
+
+### STINGER Baseline Continuity & Edge Denial Counterplay (Cut 6I)
+- **Continuous STINGER Baseline Presence:**
+  - STINGER acts as the fundamental suppressive anchor of combat. As long as meaningful non-STINGER combat remains (active WEAVERs, active transient craft, or unfulfilled non-STINGER kill quotas), STINGER presence is maintained at a steady baseline count (Stage 1: 1–2; Stage 2: 2; Stage 3: 2).
+  - **Bounded Replenishment:** If active STINGERs fall below baseline while non-STINGER combat remains active, a single replacement spawns from a randomized safe far sector after a brief bounded delay ($0.6\,\text{s} - 1.8\,\text{s}$). Replenishment STINGERs do not inflate required kill quotas.
+  - **Strict Termination:** The moment no non-STINGER combat remains, pending STINGER replenishment is cancelled immediately. The encounter concludes naturally when remaining combatants are cleared.
+- **Edge-Camp Detection & Tactical Route Counterplay:**
+  - **Edge Camping Detector:** Detects sustained player dwelling in the outer $18\%$ screen envelope ($|X| \ge 11.0, |Y| \ge 5.9$) with a $1.2\,\text{s}$ dwell threshold. Returning to center ($|X| < 10.0, |Y| < 5.2$) resets the detection immediately.
+  - **Tactical INTERCEPTOR Route Selection:** When the player dwells at an edge, subsequent INTERCEPTOR arrivals choose authored flight routes that cut directly across that edge (`InterceptorPath_Cross_Mirror` for LEFT, `InterceptorPath_Cross` for RIGHT), forcing defensive movement without utilizing artificial projectile homing or tracking.
+  - **RAMMER Commit:** RAMMERs naturally sample the player's position at the moment of dive commitment, maintaining physical evasion pressure.
 
 The Fortress Run is a **recombination and escalation of existing
 mechanics**, not a second game.

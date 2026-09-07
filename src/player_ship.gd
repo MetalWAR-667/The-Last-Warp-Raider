@@ -302,5 +302,9 @@ func _on_hit_box_area_entered(area: Area3D) -> void:
 		take_damage(area.damage)
 		area.queue_free()
 	elif area is GreyboxTarget:
-		# Physical collision with aggressive attack run enemy
-		take_damage(1)
+		# Physical collision with aggressive attack run enemy (guarded for fairness during rear ingress)
+		if area.has_method("can_cause_collision_damage"):
+			if area.can_cause_collision_damage():
+				take_damage(1)
+		else:
+			take_damage(1)

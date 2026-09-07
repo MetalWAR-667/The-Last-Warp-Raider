@@ -216,10 +216,10 @@ Integrated authored Path3D trajectories into campaign flow, resolved wave cleanu
 - **Barrel Roll Cooldown Tuning:** Cooldown set to $1.0\,\text{s}$.
 - **Manual player validation: PASS (Core mechanics validated; combat identified as substantially too easy / requiring increased concurrency, bullet pressure, and slowed POWER progression).**
 
-### Combat Pressure & POWER Tuning (Cut 6H)
+#### Combat Pressure & POWER Tuning (Cut 6H)
 
 Comprehensive rebalancing of mechanical pressure and progression pacing:
-- **Enemy Concurrency Envelopes:**
+- **Stage Concurrency Envelopes:**
   - *Stage 1:* Typical active pressure 3–4 concurrent enemies (tightened timeline arrivals, 2 persistent STINGER anchors).
   - *Stage 2:* Typical active pressure 4–5 concurrent enemies (2–3 persistent anchors + overlapping transient waves).
   - *Stage 3:* Typical active pressure 5–6 concurrent enemies (3 persistent anchors + interleaved INTERCEPTOR/RAMMER/RAIDER waves).
@@ -236,12 +236,46 @@ Comprehensive rebalancing of mechanical pressure and progression pacing:
   - STINGER: 3 HP | WEAVER: 4 HP.
 - **POWER Progression Pacing:**
   - Tuned `charge_to_tier_2 = 11.0` hits (slowed from 6.0) and `charge_to_tier_3 = 19.0` additional hits (slowed from 10.0), requiring 30 total continuous hits from zero.
-- **Audiovisual Revalidation Rule Recorded:** Mechanical pressure baseline must undergo a formal readability pass when representative audiovisual effects (trails, glow, explosions) are integrated.
+- **Manual player validation: PASS (Combat pressure confirmed good and challenging across full 12-wave campaign; reflexes and roll required).**
+
+### STINGER Pressure Continuity + Edge-Camp Counterplay (Cut 6I)
+
+Implemented STINGER baseline replenishment and anti-camp tactical route denial:
+- **STINGER Continuous Baseline Presence:**
+  - STINGER presence maintained as long as meaningful non-STINGER combat remains (active WEAVERs, active transient craft, unfulfilled non-STINGER kill quota).
+  - Stage-specific baseline: Stage 1 = 1–2 STINGERs; Stage 2 = 2 STINGERs; Stage 3 = 2 STINGERs.
+  - Bounded random replenishment delay ($0.6\,\text{s} - 1.8\,\text{s}$) with randomized safe far spawn sectors and combat anchor positions.
+  - Replenishment STINGERs do not count toward or inflate required kill quotas (`is_required_target = false`).
+  - Strict termination: as soon as non-STINGER combat ends, pending replenishment is immediately cancelled.
+- **Edge-Camp Detector & Tactical Route Denial:**
+  - Screen boundary dwell detector monitoring outer $18\%$ envelope ($|X| \ge 11.0, |Y| \ge 5.9$) with $1.2\,\text{s}$ dwell threshold and center hysteresis reset ($|X| < 10.0, |Y| < 5.2$).
+  - When edge camping is active, subsequent INTERCEPTOR arrivals select authored paths cutting across that edge (`InterceptorPath_Cross_Mirror` for LEFT, `InterceptorPath_Cross` for RIGHT) without artificial homing or flight tracking.
+  - RAMMER naturally preserves its single-point dive commit onto player sampled coordinates.
+- **HUD Diagnostics:** Live edge dwell and camp status indicators on debug HUD overlay.
+- **Headless verification passed cleanly (exit code 0).**
+
+### RAMMER & STINGER Flight Refinement (Cut 6I.1)
+
+Refined RAMMER rear ingress & continuous commit, resolved STINGER transition snap, and added STINGER depth pursuit:
+- **RAMMER Rear Ingress Family:**
+  - Preserved Metal's authored `RammerPath_Dive` as the rear-top authority curve.
+  - Added `RammerPath_Left` (rear-left ingress) and `RammerPath_Right` (rear-right ingress) with identical curve and handle style.
+  - RAMMER sweeps from behind/around the camera into visible forward space, acting as an intuitive visual telegraph.
+  - Guarded collision damage during rear ingress (`can_cause_collision_damage()`) so off-camera craft never cause unfair damage to the player before becoming visible in front of the camera plane.
+- **RAMMER Continuous Commit (No Pause):**
+  - Removed artificial slowdown pause; speed stays fluid along path ($46.0\text{ units/s}$) accelerating directly into a $58.0\text{ units/s}$ dive.
+  - Single-sample contract strictly preserved: samples player coordinates once at commit ratio ($r \approx 0.48 - 0.56$), locks velocity vector, with zero homing post-commit and full overshoot/egress.
+- **STINGER Teleport Diagnosis & Continuity Fix:**
+  - Diagnosed root cause: `move_time` accumulated during ingress/repositioning caused an instant single-frame offset jump of up to $11.5\text{ units}$ upon entering `IN_COMBAT`.
+  - Fixed via dedicated `combat_pattern_time` initialized to $0.0$ at arrival, guaranteeing exact $C^0$ positional continuity at transitions.
+- **STINGER Depth Pursuit Oscillation:**
+  - Periodic harmonic depth oscillation added: `FAR/MID (-36..-38) -> APPROACH -> CLOSER PRESSURE (-24..-26) -> RETREAT -> FAR/MID` ($7.0\text{s}$ cycle).
+  - Maintains $\ge 24\text{ units}$ safe separation from player at all times, preserving persistent suppressive anchor role without ramming or dive collisions.
 - **Headless verification passed cleanly (exit code 0).**
 
 ## ACTIVE
 
-### CUT 6H — Combat Pressure & POWER Tuning (Under Manual Player Review)
+### CUT 6I.1 — RAMMER & STINGER Flight Refinement (Under Manual Player Review)
 
 - Ready for Metal's manual playtest evaluation across all 3 Stages.
 
