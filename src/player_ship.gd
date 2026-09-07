@@ -22,17 +22,40 @@ var is_shield_active: bool = true
 @export var shield_recharge_duration: float = 30.0
 var shield_recharge_timer: float = 0.0
 
-# SAM Voice Feedback (kill_more.wav with cooldown)
+# SAM Voice Feedback & Action Barks
 var sound_kill_more = preload("res://assets/sound/voice/kill_more.wav")
+var sound_shieldup = preload("res://assets/sound/voice/shieldup.wav")
+var sound_more_power = preload("res://assets/sound/voice/more_power.wav")
+var sound_machine_gun = preload("res://assets/sound/voice/i_have_a_machine_gun.wav")
+
+var roll_sam_barks = [
+	preload("res://assets/sound/voice/sexy.wav"),
+	preload("res://assets/sound/voice/yahoo.wav"),
+	preload("res://assets/sound/voice/nice.wav"),
+	preload("res://assets/sound/voice/oh_yeah.wav"),
+	preload("res://assets/sound/voice/watch_me_roll.wav")
+]
+var last_roll_bark_idx: int = -1
+
+# Synthetic Combat SFX Assets
+var sound_laser_p1 = preload("res://assets/sound/fx/laser_power_1.wav")
+var sound_laser_p2 = preload("res://assets/sound/fx/laser_power_2.wav")
+var sound_laser_p3 = preload("res://assets/sound/fx/laser_power_3.wav")
+var sound_shield_impact = preload("res://assets/sound/fx/shield_impact.wav")
+var sound_hull_impact = preload("res://assets/sound/fx/hull_impact.wav")
+var sound_shield_recharge = preload("res://assets/sound/fx/shield_recharge.wav")
+var sound_power_up = preload("res://assets/sound/fx/power_tier_up.wav")
+var sound_power_down = preload("res://assets/sound/fx/power_tier_down.wav")
+var sound_barrel_roll = preload("res://assets/sound/fx/barrel_roll.wav")
+
 var sam_audio_player: AudioStreamPlayer = null
-var sam_voice_cooldown: float = 0.0
-const SAM_VOICE_COOLDOWN_MAX: float = 2.5
+var sfx_audio_player: AudioStreamPlayer = null
+var weapon_audio_player: AudioStreamPlayer = null
 
 var hit_flash_timer: float = 0.0
 var invulnerability_timer: float = 0.0
 var current_velocity: Vector3 = Vector3.ZERO
 var is_lethal_disabled: bool = false
-
 
 # Barrel Roll / Emergency Evasion (Active Candidate for Cut 5B / 6G)
 @export var barrel_roll_cooldown_max: float = 1.0
@@ -89,9 +112,18 @@ func _ready() -> void:
 	
 	sam_audio_player = AudioStreamPlayer.new()
 	sam_audio_player.name = "SAMPlayer"
-	sam_audio_player.stream = sound_kill_more
-	sam_audio_player.volume_db = -1.0
+	sam_audio_player.volume_db = 0.0
 	add_child(sam_audio_player)
+	
+	sfx_audio_player = AudioStreamPlayer.new()
+	sfx_audio_player.name = "PlayerSFXPlayer"
+	sfx_audio_player.volume_db = -1.0
+	add_child(sfx_audio_player)
+	
+	weapon_audio_player = AudioStreamPlayer.new()
+	weapon_audio_player.name = "WeaponAudioPlayer"
+	weapon_audio_player.volume_db = -2.0
+	add_child(weapon_audio_player)
 	
 	hit_mat = StandardMaterial3D.new()
 	hit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -136,18 +168,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_power_shield_transfer()
 
 func _process(delta: float) -> void:
-	_handle_sam_voice_cooldown(delta)
 	_handle_shield_recharge(delta)
 	_handle_barrel_roll_input(delta)
 	_handle_movement(delta)
 	_handle_firing(delta)
 	_handle_hit_feedback(delta)
-
-func _handle_sam_voice_cooldown(delta: float) -> void:
-	if sam_voice_cooldown > 0.0:
-		sam_voice_cooldown -= delta
-		if sam_voice_cooldown < 0.0:
-			sam_voice_cooldown = 0.0
 
 func _handle_shield_recharge(delta: float) -> void:
 	if is_shield_active:
@@ -160,12 +185,13 @@ func _handle_shield_recharge(delta: float) -> void:
 		is_shield_active = true
 		current_shield = 1
 		shield_recharge_timer = 0.0
+		_play_sfx(sound_shield_recharge)
 		if current_shield_visual:
 			current_shield_visual.trigger_recharge_sequence()
 		_emit_survival_state()
 
 func try_power_shield_transfer() -> void:
-	# If shield is already active, do nothing (no power loss, no SAM voice)
+	# If shield is already active, do nothing (silent no-op)
 	if is_shield_active:
 		return
 	
@@ -177,6 +203,10 @@ func try_power_shield_transfer() -> void:
 		is_shield_active = true
 		current_shield = 1
 		shield_recharge_timer = 0.0 # Cleanly reset natural recharge
+		
+		_play_sfx(sound_shield_recharge)
+		_play_sam_bark(sound_shieldup, true) # Deterministic action confirmation
+		
 		if current_shield_visual:
 			current_shield_visual.trigger_recharge_sequence()
 		_update_ship_appearance()
@@ -187,10 +217,29 @@ func try_power_shield_transfer() -> void:
 		_play_sam_kill_more()
 
 func _play_sam_kill_more() -> void:
-	if sam_voice_cooldown <= 0.0:
-		sam_voice_cooldown = SAM_VOICE_COOLDOWN_MAX
-		if sam_audio_player:
-			sam_audio_player.play()
+	# Minimal overlap protection: only play if not already currently playing
+	_play_sam_bark(sound_kill_more, false)
+
+func _play_sam_bark(stream: AudioStream, force_override: bool = false) -> void:
+	if not sam_audio_player or not stream or not is_inside_tree():
+		return
+	if force_override or not sam_audio_player.playing:
+		sam_audio_player.stop()
+		sam_audio_player.stream = stream
+		sam_audio_player.play()
+
+func _play_sfx(stream: AudioStream, vol_offset: float = 0.0, pitch_var: float = 0.0) -> void:
+	if not stream or not is_inside_tree():
+		return
+	var player_inst = AudioStreamPlayer.new()
+	player_inst.stream = stream
+	var base_vol = sfx_audio_player.volume_db if sfx_audio_player else -1.0
+	player_inst.volume_db = base_vol + vol_offset
+	if pitch_var > 0.0:
+		player_inst.pitch_scale = randf_range(1.0 - pitch_var, 1.0 + pitch_var)
+	add_child(player_inst)
+	player_inst.finished.connect(player_inst.queue_free)
+	player_inst.play()
 
 func _emit_survival_state() -> void:
 	shield_changed.emit(is_shield_active, shield_recharge_timer, shield_recharge_duration)
@@ -223,6 +272,12 @@ func trigger_barrel_roll() -> void:
 	barrel_roll_cooldown = barrel_roll_cooldown_max
 	invulnerability_timer = barrel_roll_invuln_duration
 	
+	# Play Barrel Roll movement SFX
+	_play_sfx(sound_barrel_roll)
+	
+	# Play random non-repeating SAM action bark
+	_play_random_roll_bark()
+	
 	# Determine roll spin direction from horizontal movement or default to right
 	var move_x = 0.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q):
@@ -232,6 +287,15 @@ func trigger_barrel_roll() -> void:
 	roll_direction = -1.0 if move_x < 0 else 1.0
 	
 	_emit_roll_state()
+
+func _play_random_roll_bark() -> void:
+	if roll_sam_barks.is_empty():
+		return
+	var idx = randi() % roll_sam_barks.size()
+	if idx == last_roll_bark_idx and roll_sam_barks.size() > 1:
+		idx = (idx + 1) % roll_sam_barks.size()
+	last_roll_bark_idx = idx
+	_play_sam_bark(roll_sam_barks[idx], true)
 
 func _emit_roll_state() -> void:
 	barrel_roll_state_changed.emit(is_barrel_rolling, barrel_roll_cooldown, barrel_roll_cooldown_max)
@@ -317,6 +381,13 @@ func fire() -> void:
 	var laser = laser_scene.instantiate() as PlayerLaser
 	get_parent().add_child(laser)
 	laser.init_trajectory(muzzle_pos, aim_world_pos, power_level)
+	
+	var laser_sfx = sound_laser_p1
+	if power_level == 2:
+		laser_sfx = sound_laser_p2
+	elif power_level >= 3:
+		laser_sfx = sound_laser_p3
+	_play_sfx(laser_sfx, 0.0, 0.04)
 
 func on_target_hit_confirmed(damage_dealt: int) -> void:
 	# Effective aggression charges POWER
@@ -337,6 +408,12 @@ func _check_power_tier_progression() -> void:
 
 func _on_power_upgraded() -> void:
 	_update_ship_appearance()
+	_play_sfx(sound_power_up)
+	if power_level == 2:
+		_play_sam_bark(sound_more_power, true)
+	elif power_level == 3:
+		_play_sam_bark(sound_machine_gun, true)
+	
 	power_upgraded.emit(power_level)
 	
 	# Brief celebratory scale pulse on ship
@@ -382,12 +459,14 @@ func take_damage(_amount: int = 1) -> void:
 		is_shield_active = false
 		current_shield = 0
 		shield_recharge_timer = 0.0 # Start 30s damage-free recharge
+		_play_sfx(sound_shield_impact)
 		if current_shield_visual:
 			current_shield_visual.trigger_impact_sequence()
 	else:
 		# Shield DOWN: remove exactly 1 Hull point and reset recharge timer
 		current_hull -= 1
 		shield_recharge_timer = 0.0 # Hull damage resets recharge timer to 0 (requires clean 30s)
+		_play_sfx(sound_hull_impact)
 		if current_shield_visual:
 			current_shield_visual.set_shield_active(false)
 		
@@ -407,6 +486,7 @@ func take_damage(_amount: int = 1) -> void:
 	if power_level > 1:
 		power_level -= 1
 		power_charge = 0.0
+		_play_sfx(sound_power_down)
 	else:
 		power_charge = 0.0
 	

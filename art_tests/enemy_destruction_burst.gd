@@ -1,4 +1,4 @@
-﻿@tool
+@tool
 extends Node3D
 class_name EnemyDestructionBurst
 
@@ -42,6 +42,7 @@ var elapsed_time: float = 0.0
 
 var archetype_name: String = "stinger"
 var archetype_color: Color = Color(1.0, 0.2, 0.2, 1.0)
+var sound_destruction = preload("res://assets/sound/fx/enemy_destruction.wav")
 
 func init_burst(p_archetype: String, p_transform: Transform3D, p_linear_velocity: Vector3 = Vector3.ZERO) -> void:
 	archetype_name = p_archetype.to_lower()
@@ -55,13 +56,20 @@ func init_burst(p_archetype: String, p_transform: Transform3D, p_linear_velocity
 	_build_kill_flash()
 	_build_archetype_fragments(p_linear_velocity)
 	_build_energy_sparks()
-	
-	# Future Audio Hook: Destruction Start
 	_on_destruction_start()
 
 func _on_destruction_start() -> void:
-	# Clean single-point hook for future destruction sound effect
-	pass
+	# Clean single-point hook for destruction sound effect
+	if not sound_destruction or not is_inside_tree():
+		return
+	var audio = AudioStreamPlayer.new()
+	audio.name = "DestructionAudio"
+	audio.stream = sound_destruction
+	audio.volume_db = -1.5
+	audio.pitch_scale = randf_range(0.94, 1.06) # Subtle natural pitch variation
+	add_child(audio)
+	audio.finished.connect(audio.queue_free)
+	audio.play()
 
 func _build_kill_flash() -> void:
 	flash_mesh = MeshInstance3D.new()

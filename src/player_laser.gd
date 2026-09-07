@@ -71,7 +71,17 @@ func _process(delta: float) -> void:
 	if lifetime >= max_lifetime:
 		queue_free()
 
+var sound_hit = preload("res://assets/sound/fx/hit_confirmed.wav")
+
 func _on_area_entered(other_area: Area3D) -> void:
 	if other_area is GreyboxTarget:
+		# Play confirmed hit SFX
+		var hit_player = AudioStreamPlayer.new()
+		hit_player.stream = sound_hit
+		hit_player.volume_db = -4.0
+		hit_player.finished.connect(hit_player.queue_free)
+		get_parent().add_child(hit_player)
+		hit_player.play()
+		
 		other_area.take_hit(damage, power_level)
 		queue_free()

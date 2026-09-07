@@ -380,13 +380,31 @@ Production integration of the approved Geometric Disassembly Burst:
   - Destroyed enemy immediately ceases collision, targeting, firing, and screen-picking upon lethal hit; visual debris continues independently.
 - **White Kill Core Contextual Status:**
   - Preserved exactly as approved for contextual evaluation under real multi-kill combat (`WHITE_KILL_CORE: ACCEPTED_FOR_PRODUCTION_TEST`).
-- **Headless & Runtime Verification:** Automated production integration tests and campaign runs passed cleanly (exit code 0).
+### Basic Audio Pass I — Synthetic Combat SFX + SAM Action Feedback
+
+Implemented first coherent production audio feedback layer with offline synthesized combat SFX and action-triggered SAM voice barks:
+- **Offline Synthetic Combat SFX (11 PCM WAV Assets in `assets/sound/fx/`):**
+  - Player Lasers: Differentiated timbres for POWER I (`laser_power_1.wav`, crisp synthetic pulse), POWER II (`laser_power_2.wav`, heavier twin-pulse), and POWER III (`laser_power_3.wav`, sharp rapid arcade burst).
+  - Target Hit Confirmation: Short 35ms digital click/tick on valid projectile impact (`hit_confirmed.wav`).
+  - Enemy Destruction: Energized mechanical rupture/fracture (`enemy_destruction.wav`) hooked directly into `_on_destruction_start` of disassembly bursts.
+  - Shield vs Hull Damage: Glassy digital dispersion for Shield collapse (`shield_impact.wav`) vs dull mechanical strike for Hull damage (`hull_impact.wav`). Strictly zero vocal groan/ouch on player damage.
+  - Shield Recharge: Rising synthesized energy sweep (`shield_recharge.wav`) on natural 30s recharge completion and RMB power transfer.
+  - POWER Tier Transitions: Ascending harmonic chime on tier-up (`power_tier_up.wav`) and descending de-energize tone on hit penalty (`power_tier_down.wav`).
+  - Barrel Roll: Dynamic whoosh/phase-roll SFX (`barrel_roll.wav`).
+- **SAM Action Feedback & Bark Engine:**
+  - Shield Transfer Success: `shieldup.wav` triggered alongside recharge SFX.
+  - Shield Transfer Refusal: `kill_more.wav` triggered with minimal overlap protection (anti-stacking without arbitrary lockouts).
+  - Power Tier Advancement: `more_power.wav` on reaching Tier II; `i_have_a_machine_gun.wav` on reaching Tier III.
+  - Barrel Roll Action Barks: Deterministic non-repeating shuffle from approved 5-line pool (`sexy.wav`, `yahoo.wav`, `nice.wav`, `oh_yeah.wav`, `watch_me_roll.wav`).
+- **Gameplay Authority Preserved:**
+  - Zero changes to weapon logic, power progression math, survival thresholds, or combat balance.
+- **Verification:** Headless integration test suite and campaign runtime passed cleanly (exit code 0).
 
 ## ACTIVE
 
 ### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT
 
-- All core visual and gameplay foundations (Enemy fleet v1, Player Ship v1, Shield v1, Enemy Destruction v1) integrated into production.
+- All core visual, audio, and gameplay foundations (Enemy fleet v1, Player Ship v1, Shield v1, Enemy Destruction v1, Basic Audio Pass I) integrated into production.
 
 ## PENDING
 
