@@ -896,11 +896,17 @@ func _destroy() -> void:
 	# 2. Spawn approved geometric disassembly burst into scene tree
 	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
 	var burst = burst_script.new()
-	var arena_root = get_parent()
-	if arena_root:
-		arena_root.add_child(burst)
+	var arena = get_tree().get_first_node_in_group("arena")
+	if arena:
+		arena.add_child(burst)
+		if arena.has_method("register_destruction_burst"):
+			arena.register_destruction_burst(burst)
 	else:
-		get_tree().root.add_child(burst)
+		var arena_root = get_parent()
+		if arena_root:
+			arena_root.add_child(burst)
+		else:
+			get_tree().root.add_child(burst)
 	burst.init_burst(arch_name, burst_xform, cur_vel)
 	
 	# 3. Clean gameplay teardown

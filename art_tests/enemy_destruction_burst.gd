@@ -2,6 +2,8 @@
 extends Node3D
 class_name EnemyDestructionBurst
 
+signal burst_completed(burst_instance: EnemyDestructionBurst)
+
 # ==============================================================================
 # ENEMY DESTRUCTION VISUAL LAB 01 — GEOMETRIC DISASSEMBLY BURST
 # Sequence:
@@ -577,4 +579,5 @@ func _process(delta: float) -> void:
 	
 	# 3. Deterministic Auto-Cleanup
 	if elapsed_time >= total_duration:
+		burst_completed.emit(self)
 		queue_free()

@@ -59,6 +59,7 @@ var original_fov: float = 65.0
 var target_fov: float = 65.0
 
 func _ready() -> void:
+	add_to_group("arena")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	
 	reticle_3d_mat = StandardMaterial3D.new()
@@ -188,6 +189,13 @@ var pressure_spawn_interval: float = 3.5
 var total_kills: int = 0
 var total_escapes: int = 0
 
+# Wave End Presentation Gate (Destruction Completion)
+var active_destruction_bursts: Array[Node] = []
+var is_gameplay_wave_completed: bool = false
+var is_waiting_for_presentation_gate: bool = false
+var presentation_gate_safety_timer: float = 0.0
+const PRESENTATION_GATE_SAFETY_TIMEOUT: float = 1.2
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F3:
@@ -243,6 +251,10 @@ var is_path_test_mode: bool = false
 func _start_isolated_test_archetype(arch: GreyboxTarget.Archetype, p_id: String, s_sec: SpawnSector = SpawnSector.FAR_LEFT, e_sec: EngagementSector = EngagementSector.MID_LEFT) -> void:
 	is_isolated_test_mode = true
 	is_path_test_mode = false
+	is_waiting_for_presentation_gate = false
+	is_gameplay_wave_completed = false
+	presentation_gate_safety_timer = 0.0
+	active_destruction_bursts.clear()
 	isolated_test_name = "PARAMETRIC: %s [%s]" % [["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][arch], p_id]
 	_clear_targets()
 	wave_timeline.clear()
@@ -255,6 +267,10 @@ func _start_isolated_test_archetype(arch: GreyboxTarget.Archetype, p_id: String,
 func _start_isolated_path_test(arch: GreyboxTarget.Archetype, route_node_name: String, spd: float = 38.0, count: int = 1) -> void:
 	is_isolated_test_mode = true
 	is_path_test_mode = true
+	is_waiting_for_presentation_gate = false
+	is_gameplay_wave_completed = false
+	presentation_gate_safety_timer = 0.0
+	active_destruction_bursts.clear()
 	isolated_path_test_route = route_node_name
 	isolated_path_test_arch = arch
 	isolated_path_test_spd = spd
@@ -313,6 +329,10 @@ func _start_wave(wave_index: int) -> void:
 	current_wave_idx = wave_index
 	is_wave_intermission = false
 	is_wave_cleanup_phase = false
+	is_waiting_for_presentation_gate = false
+	is_gameplay_wave_completed = false
+	presentation_gate_safety_timer = 0.0
+	active_destruction_bursts.clear()
 	wave_timer = 0.0
 	wave_timeline.clear()
 	wave_timeline_idx = 0
@@ -348,8 +368,9 @@ func _start_wave(wave_index: int) -> void:
 			_spawn_stage_3_wave(wave_index)
 
 func _clear_targets() -> void:
-	for child in targets_root.get_children():
-		child.queue_free()
+	if targets_root:
+		for child in targets_root.get_children():
+			child.queue_free()
 
 # =========================================================================
 # SAFE SPAWN SECTOR, ENGAGEMENT SECTOR & FORMATION RESOLUTION
@@ -906,7 +927,7 @@ func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 	# If in cleanup phase, check if all active combat targets are cleared
 	if is_wave_cleanup_phase:
 		if _count_all_active_combat_targets() - 1 <= 0:
-			_on_wave_completed()
+			_check_and_trigger_wave_completion()
 
 func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
 	total_escapes += 1
@@ -919,7 +940,7 @@ func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
 	# If in cleanup phase, an escaping transient target brings us closer to wave clear
 	if is_wave_cleanup_phase:
 		if _count_all_active_combat_targets() - 1 <= 0:
-			_on_wave_completed()
+			_check_and_trigger_wave_completion()
 
 func _on_wave_requirements_completed() -> void:
 	# All required targets killed by player! Enter Wave Cleanup Phase
@@ -929,9 +950,49 @@ func _on_wave_requirements_completed() -> void:
 	
 	# If no combat targets are left on field, complete wave immediately; otherwise wait for player cleanup / escapes
 	if _count_all_active_combat_targets() - 1 <= 0:
-		_on_wave_completed()
+		_check_and_trigger_wave_completion()
 	else:
 		_show_banner("OBJECTIVE CLEAR >>> CLEANUP REMAINING FORCES", Color(0.4, 2.5, 1.0), 2.0)
+
+func register_destruction_burst(burst: Node) -> void:
+	if burst and not active_destruction_bursts.has(burst):
+		active_destruction_bursts.append(burst)
+		if burst.has_signal("burst_completed"):
+			burst.connect("burst_completed", _on_destruction_burst_completed)
+		burst.tree_exited.connect(_cleanup_invalid_destruction_bursts)
+
+func _on_destruction_burst_completed(burst: Node) -> void:
+	active_destruction_bursts.erase(burst)
+	_cleanup_invalid_destruction_bursts()
+	if is_waiting_for_presentation_gate:
+		if active_destruction_bursts.is_empty():
+			_proceed_to_wave_completion()
+
+func _cleanup_invalid_destruction_bursts() -> void:
+	var valid_bursts: Array[Node] = []
+	for b in active_destruction_bursts:
+		if is_instance_valid(b) and not b.is_queued_for_deletion():
+			valid_bursts.append(b)
+	active_destruction_bursts = valid_bursts
+	if is_waiting_for_presentation_gate and active_destruction_bursts.is_empty():
+		_proceed_to_wave_completion()
+
+func _check_and_trigger_wave_completion() -> void:
+	if is_wave_intermission or is_waiting_for_presentation_gate:
+		return
+	is_gameplay_wave_completed = true
+	_cleanup_invalid_destruction_bursts()
+	if active_destruction_bursts.is_empty():
+		_proceed_to_wave_completion()
+	else:
+		is_waiting_for_presentation_gate = true
+		presentation_gate_safety_timer = PRESENTATION_GATE_SAFETY_TIMEOUT
+
+func _proceed_to_wave_completion() -> void:
+	is_waiting_for_presentation_gate = false
+	is_gameplay_wave_completed = false
+	presentation_gate_safety_timer = 0.0
+	_on_wave_completed()
 
 func _count_active_pressure_targets() -> int:
 	var count = 0
@@ -941,7 +1002,7 @@ func _count_active_pressure_targets() -> int:
 	return count
 
 func _process_authored_timeline_and_pressure(delta: float) -> void:
-	if is_wave_intermission:
+	if is_wave_intermission or is_waiting_for_presentation_gate:
 		return
 	
 	# CUT 6E.2: Continuous loop for Path3D test mode
@@ -980,6 +1041,13 @@ func _process_authored_timeline_and_pressure(delta: float) -> void:
 func _process_stage_and_wave_flow(delta: float) -> void:
 	if camera:
 		camera.fov = lerpf(camera.fov, target_fov, 3.5 * delta)
+	
+	if is_waiting_for_presentation_gate:
+		presentation_gate_safety_timer -= delta
+		_cleanup_invalid_destruction_bursts()
+		if presentation_gate_safety_timer <= 0.0 or active_destruction_bursts.is_empty():
+			_proceed_to_wave_completion()
+		return
 	
 	match current_stage:
 		StageID.STAGE_1_DEEP_SPACE, StageID.STAGE_2_PLANETARY_APPROACH, StageID.STAGE_3_HYPERSPACE:

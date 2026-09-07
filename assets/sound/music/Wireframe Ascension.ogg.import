@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dots44ck8b1lr"
+path="res://.godot/imported/Wireframe Ascension.ogg-3a73b4da2363d2548f56bad5ba30e736.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/sound/music/Wireframe Ascension.ogg"
+dest_files=["res://.godot/imported/Wireframe Ascension.ogg-3a73b4da2363d2548f56bad5ba30e736.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
