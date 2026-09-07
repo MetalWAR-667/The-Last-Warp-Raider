@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyArchetypeConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/enemies/enemy_archetype_config.gd" id="1_config"]
+
+[resource]
+script = ExtResource("1_config")
+archetype_name = "WEAVER"
+max_hp = 4
+can_shoot = true
+fire_interval_min = 0.85
+fire_interval_max = 1.5
+bullet_speed = 38.0
+path_speed = 38.0
+commit_speed = 54.0
+transit_speed_z = 28.0
+movement_frequency = 1.75
+reposition_interval = 8.0
+reposition_speed_lateral = 15.0
+reposition_speed_depth = 24.0
+pursuit_depth_range = 0.0
+pursuit_cycle_duration = 7.0

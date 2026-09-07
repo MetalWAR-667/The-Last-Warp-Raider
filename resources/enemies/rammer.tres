@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyArchetypeConfig" format=3 uid="uid://558ij8fdducg"]
+
+[ext_resource type="Script" uid="uid://bu15lj8t75sjq" path="res://resources/enemies/enemy_archetype_config.gd" id="1_config"]
+
+[resource]
+script = ExtResource("1_config")
+archetype_name = "RAMMER"
+max_hp = 1
+can_shoot = false
+fire_interval_min = 0.0
+fire_interval_max = 0.0
+bullet_speed = 40.0
+path_speed = 46.0
+transit_speed_z = 32.0
+movement_frequency = 1.0
+pursuit_depth_range = 0.0

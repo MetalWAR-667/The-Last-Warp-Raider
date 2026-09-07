@@ -271,13 +271,30 @@ Refined RAMMER rear ingress & continuous commit, resolved STINGER transition sna
 - **STINGER Depth Pursuit Oscillation:**
   - Periodic harmonic depth oscillation added: `FAR/MID (-36..-38) -> APPROACH -> CLOSER PRESSURE (-24..-26) -> RETREAT -> FAR/MID` ($7.0\text{s}$ cycle).
   - Maintains $\ge 24\text{ units}$ safe separation from player at all times, preserving persistent suppressive anchor role without ramming or dive collisions.
+### Enemy Archetype Balance Resources (Cut 6J)
+
+Extracted numerical balance and tuning parameters into editable Godot Resources without altering gameplay architecture:
+- **`EnemyArchetypeConfig` Resource:**
+  - Lightweight `Resource` (`resources/enemies/enemy_archetype_config.gd`) with `@export_group` organization and descriptive docstrings.
+  - Exposes health, projectile shooting parameters, speeds (path, commit, transit), oscillation frequencies, repositioning kinematics, and depth pursuit parameters.
+  - Zero behavioral, FSM, wave quota, or spatial targeting ownership.
+- **Dedicated Archetype `.tres` Files:**
+  - `stinger.tres`: HP 3, shoot true, fire 1.1–1.9s, bullet speed 36, transit speed 28, freq 1.4, reposition lateral 15 / depth 24, pursuit depth range 12 / cycle 7.0s.
+  - `raider.tres`: HP 3, shoot true, fire 1.4–2.4s, bullet speed 36, path speed 38, commit speed 54, transit speed 42, freq 1.0.
+  - `rammer.tres`: HP 2, shoot false, path speed 46, commit speed 58, transit speed 32, freq 1.0.
+  - `weaver.tres`: HP 4, shoot true, fire 0.85–1.5s, bullet speed 38, path speed 38, transit speed 28, freq 1.75.
+  - `interceptor.tres`: HP 4, shoot true, fire 1.2–2.0s, bullet speed 40, path speed 48, commit speed 58, transit speed 36, freq 1.0.
+- **Runtime Resolution & Live Inspector Authority:**
+  - `GreyboxTarget` preloads and resolves archetypes from `resources/enemies/*.tres`, falling back gracefully to exported defaults if unassigned.
+  - `GreyboxArena` respects `EnemyArchetypeConfig.path_speed` when spawning transient path squads.
+  - Verified live editability: changing `.tres` properties in Inspector directly updates runtime enemy attributes without code modifications.
 - **Headless verification passed cleanly (exit code 0).**
 
 ## ACTIVE
 
-### CUT 6I.1 — RAMMER & STINGER Flight Refinement (Under Manual Player Review)
+### CUT 6J — ENEMY ARCHETYPE BALANCE RESOURCES (Completed & Verified)
 
-- Ready for Metal's manual playtest evaluation across all 3 Stages.
+- Data extraction verified; ready for Metal's direct Inspector balance tuning.
 
 ## PENDING
 

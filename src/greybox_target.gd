@@ -158,7 +158,16 @@ const FLIGHT_PATTERNS := {
 	}
 }
 
+const ARCHETYPE_CONFIGS := {
+	Archetype.STINGER: preload("res://resources/enemies/stinger.tres"),
+	Archetype.RAIDER: preload("res://resources/enemies/raider.tres"),
+	Archetype.RAMMER: preload("res://resources/enemies/rammer.tres"),
+	Archetype.WEAVER: preload("res://resources/enemies/weaver.tres"),
+	Archetype.INTERCEPTOR: preload("res://resources/enemies/interceptor.tres"),
+}
+
 @export var archetype: Archetype = Archetype.STINGER
+@export var config: EnemyArchetypeConfig
 @export var pattern_id: String = "stinger_strafe"
 @export var max_health: int = 3
 @export var can_shoot: bool = true
@@ -236,7 +245,10 @@ signal enemy_destroyed(enemy_instance: GreyboxTarget)
 signal enemy_escaped(enemy_instance: GreyboxTarget)
 
 func _ready() -> void:
-	health = max_health
+	if not config and ARCHETYPE_CONFIGS.has(archetype):
+		config = ARCHETYPE_CONFIGS[archetype]
+	_apply_config()
+	
 	bob_offset = randf() * TAU
 	shoot_timer = randf_range(fire_interval_min * 0.4, fire_interval_max)
 	move_time = phase_offset
@@ -283,49 +295,34 @@ func _setup_debug_label() -> void:
 	debug_label_3d.modulate = Color(1.0, 1.0, 0.2)
 	add_child(debug_label_3d)
 
-func set_archetype_and_pattern(arch: Archetype, p_id: String, phase: float = 0.0) -> void:
+func set_archetype_and_pattern(arch: Archetype, p_id: String, phase: float = 0.0, custom_cfg: EnemyArchetypeConfig = null) -> void:
 	archetype = arch
 	pattern_id = p_id
 	phase_offset = phase
 	move_time = phase
 	
-	# CUT 6H Archetype Stat & Firing Tuning
-	match archetype:
-		Archetype.STINGER:
-			max_health = 3
-			can_shoot = true
-			fire_interval_min = 1.1
-			fire_interval_max = 1.9
-			bullet_speed = 36.0
-		Archetype.RAIDER:
-			max_health = 3
-			can_shoot = true
-			fire_interval_min = 1.4
-			fire_interval_max = 2.4
-			bullet_speed = 36.0
-		Archetype.RAMMER:
-			max_health = 2
-			can_shoot = false
-			bullet_speed = 40.0
-		Archetype.WEAVER:
-			max_health = 4
-			can_shoot = true
-			fire_interval_min = 0.85
-			fire_interval_max = 1.5
-			bullet_speed = 38.0
-		Archetype.INTERCEPTOR:
-			max_health = 4
-			can_shoot = true
-			fire_interval_min = 1.2
-			fire_interval_max = 2.0
-			bullet_speed = 40.0
-			
-	health = max_health
-	shoot_timer = randf_range(fire_interval_min * 0.4, fire_interval_max)
+	if custom_cfg:
+		config = custom_cfg
+	else:
+		config = ARCHETYPE_CONFIGS.get(archetype, ARCHETYPE_CONFIGS[Archetype.STINGER])
 	
+	_apply_config()
 	_setup_materials()
 	if mesh_instance:
 		mesh_instance.material_override = normal_mat
+
+func _apply_config() -> void:
+	if not config:
+		return
+	max_health = config.max_hp
+	health = max_health
+	can_shoot = config.can_shoot
+	fire_interval_min = config.fire_interval_min
+	fire_interval_max = config.fire_interval_max
+	bullet_speed = config.bullet_speed
+	path_speed = config.path_speed
+	max_combat_lifespan = config.reposition_interval
+	shoot_timer = randf_range(fire_interval_min * 0.4, fire_interval_max)
 
 func init_far_spawn(target_x: float, target_y: float, target_z: float, spawn_z: float = -120.0, initial_pos: Vector3 = Vector3.ZERO, s_sector_name: String = "FAR_C", e_sector_name: String = "MID_C") -> void:
 	target_combat_pos = Vector3(target_x, target_y, target_z)
@@ -385,7 +382,7 @@ func _process(delta: float) -> void:
 func _process_lifecycle_and_movement(delta: float) -> void:
 	move_time += delta
 	var pattern_data = FLIGHT_PATTERNS.get(pattern_id, FLIGHT_PATTERNS["stinger_strafe"])
-	var transit_spd: float = pattern_data.get("speed_z", 28.0)
+	var transit_spd: float = config.transit_speed_z if config else pattern_data.get("speed_z", 28.0)
 	
 	match state:
 		EntityState.FOLLOWING_PATH:
@@ -443,7 +440,7 @@ func _process_parametric_flight(delta: float, data: Dictionary) -> void:
 	var p_type: int = data.get("type", PatternType.STRAFE)
 	var amp_x: float = data.get("amplitude_x", 10.0)
 	var amp_y: float = data.get("amplitude_y", 3.0)
-	var freq: float = data.get("frequency", 1.0)
+	var freq: float = config.movement_frequency if config else data.get("frequency", 1.0)
 	var p_dur: float = data.get("duration", 5.5)
 	
 	match p_type:
@@ -454,14 +451,15 @@ func _process_parametric_flight(delta: float, data: Dictionary) -> void:
 			position.x = base_pos.x + offset_x
 			position.y = base_pos.y + offset_y
 			
-			# CUT 6I.1: STINGER Depth Pursuit Oscillation
+			# CUT 6I.1 / 6J: STINGER Depth Pursuit Oscillation from config
 			# FAR/MID (-36..-38) -> APPROACH -> CLOSER PRESSURE (-24..-26) -> RETREAT -> FAR/MID
-			var z_omega = TAU / 7.0 # 7.0s cycle
-			var depth_range = 12.0
+			var cycle_dur: float = config.pursuit_cycle_duration if config else 7.0
+			var z_omega = TAU / maxf(cycle_dur, 0.1)
+			var depth_range: float = config.pursuit_depth_range if config else 12.0
 			var z_offset = (1.0 - cos(combat_pattern_time * z_omega)) * 0.5 * depth_range
 			position.z = base_pos.z + z_offset
 			
-			var z_ratio = z_offset / depth_range
+			var z_ratio = z_offset / maxf(depth_range, 0.001)
 			var dz_dt = sin(combat_pattern_time * z_omega)
 			if z_ratio > 0.75:
 				stinger_z_phase = "PRESSURE"
@@ -485,13 +483,14 @@ func _process_parametric_flight(delta: float, data: Dictionary) -> void:
 			position.x = base_pos.x + offset_x
 			position.y = base_pos.y + offset_y
 			
-			# CUT 6I.1: STINGER Depth Pursuit Oscillation
-			var z_omega = TAU / 7.0 # 7.0s cycle
-			var depth_range = 12.0
+			# CUT 6I.1 / 6J: STINGER Depth Pursuit Oscillation from config
+			var cycle_dur: float = config.pursuit_cycle_duration if config else 7.0
+			var z_omega = TAU / maxf(cycle_dur, 0.1)
+			var depth_range: float = config.pursuit_depth_range if config else 12.0
 			var z_offset = (1.0 - cos(combat_pattern_time * z_omega)) * 0.5 * depth_range
 			position.z = base_pos.z + z_offset
 			
-			var z_ratio = z_offset / depth_range
+			var z_ratio = z_offset / maxf(depth_range, 0.001)
 			var dz_dt = sin(combat_pattern_time * z_omega)
 			if z_ratio > 0.75:
 				stinger_z_phase = "PRESSURE"
@@ -588,7 +587,7 @@ func _process_hunting_behavior(delta: float, data: Dictionary) -> void:
 	
 	var player = get_tree().get_first_node_in_group("player") as PlayerShip
 	var target_pos = player.global_position if player else Vector3.ZERO
-	var commit_spd: float = data.get("commit_speed", 54.0)
+	var commit_spd: float = config.commit_speed if config else data.get("commit_speed", 54.0)
 	
 	if archetype == Archetype.RAMMER:
 		# RAMMER: Hunt phase - smooth limited tracking correction while gliding forward
@@ -665,10 +664,12 @@ func _trigger_persistent_reposition() -> void:
 	)
 
 func _process_persistent_reposition(delta: float) -> void:
-	# Continuous flight to new anchor without snapping (tuned for active combat in CUT 6H)
-	position.x = move_toward(position.x, target_combat_pos.x, 15.0 * delta)
-	position.y = move_toward(position.y, target_combat_pos.y, 15.0 * delta)
-	position.z = move_toward(position.z, target_combat_pos.z, 24.0 * delta)
+	# Continuous flight to new anchor without snapping (tuned from config)
+	var rep_lat: float = config.reposition_speed_lateral if config else 15.0
+	var rep_dep: float = config.reposition_speed_depth if config else 24.0
+	position.x = move_toward(position.x, target_combat_pos.x, rep_lat * delta)
+	position.y = move_toward(position.y, target_combat_pos.y, rep_lat * delta)
+	position.z = move_toward(position.z, target_combat_pos.z, rep_dep * delta)
 	
 	if position.distance_to(target_combat_pos) < 0.8:
 		base_pos = target_combat_pos
@@ -709,36 +710,38 @@ func _process_path_follow_movement(delta: float) -> void:
 	
 	# Speed profile evaluation along path progress ratio (0.0 to 1.0)
 	var r = path_follow_node.progress_ratio
-	var current_step_speed = path_speed
+	var base_spd: float = config.path_speed if config else path_speed
+	var current_step_speed = base_spd
 	
 	match archetype:
 		Archetype.RAIDER:
 			# Fast ingress -> slightly slower engagement section -> fast egress
 			if r < 0.25:
-				current_step_speed = path_speed * 1.25
+				current_step_speed = base_spd * 1.25
 			elif r < 0.75:
-				current_step_speed = path_speed * 0.85
+				current_step_speed = base_spd * 0.85
 			else:
-				current_step_speed = path_speed * 1.35
+				current_step_speed = base_spd * 1.35
 		Archetype.RAMMER:
 			# Fast rear ingress -> continuous positioning curve -> single-sample commit (no pause)
 			if r < 0.35:
-				current_step_speed = path_speed * 1.15
+				current_step_speed = base_spd * 1.15
 			elif r < rammer_commit_ratio:
-				current_step_speed = path_speed * 1.0
+				current_step_speed = base_spd * 1.0
 			else:
 				# Transition smoothly to dynamic player-sampled committed dive
 				var player = get_tree().get_first_node_in_group("player") as PlayerShip
 				var target_pos = player.global_position if player else Vector3.ZERO
 				var commit_jitter = Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.3), 0.0)
-				_commit_rammer_attack(target_pos + commit_jitter, 58.0)
+				var c_spd: float = config.commit_speed if config else 58.0
+				_commit_rammer_attack(target_pos + commit_jitter, c_spd)
 				return
 		Archetype.INTERCEPTOR:
 			# Steady entry -> fast crossing
 			if r < 0.3:
-				current_step_speed = path_speed * 0.95
+				current_step_speed = base_spd * 0.95
 			else:
-				current_step_speed = path_speed * 1.35
+				current_step_speed = base_spd * 1.35
 	
 	# Advance PathFollow3D progress in world units
 	path_follow_node.progress += current_step_speed * delta
@@ -764,16 +767,19 @@ func _update_debug_label() -> void:
 		var state_str = ["SPAWN", "COMBAT", "HUNT", "DIVE", "REPOS", "RETREAT", "EXIT", "PATH"][clampi(state, 0, 7)]
 		var arch_str = ["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][clampi(archetype, 0, 4)]
 		if archetype == Archetype.STINGER:
-			debug_label_3d.text = "STINGER [%s] | Z: %s (Z: %.1f)\n%s → %s | %s" % [state_str, stinger_z_phase, position.z, spawn_sector_name, engagement_sector_name, pattern_id]
+			debug_label_3d.text = "STINGER [%s] | HP:%d | Z: %s (Z: %.1f)\n%s → %s | %s" % [state_str, health, stinger_z_phase, position.z, spawn_sector_name, engagement_sector_name, pattern_id]
 		elif archetype == Archetype.RAMMER:
 			var rammer_phase = "REAR_INGRESS" if (state == EntityState.FOLLOWING_PATH and pass_progress < 0.35) else ("POSITIONING" if (state == EntityState.FOLLOWING_PATH and pass_progress >= 0.35) else ("COMMIT" if state == EntityState.COMMITTED_PASS else state_str))
-			debug_label_3d.text = "RAMMER: %s [prog: %.2f]\nROUTE: %s | spd: %.0f" % [rammer_phase, pass_progress, path_route_name, path_speed]
+			var cur_spd = config.path_speed if config else path_speed
+			var c_spd = config.commit_speed if config else 58.0
+			debug_label_3d.text = "RAMMER: %s [prog: %.2f] | HP:%d\nROUTE: %s | spd: %.0f | commit: %.0f" % [rammer_phase, pass_progress, health, path_route_name, cur_spd, c_spd]
 		elif state == EntityState.FOLLOWING_PATH:
 			var progress_str = "prog: %.2f" % pass_progress
-			debug_label_3d.text = "%s | %s [%s]\nPATH: %s | spd: %.0f" % [arch_str, state_str, progress_str, path_route_name, path_speed]
+			var cur_spd = config.path_speed if config else path_speed
+			debug_label_3d.text = "%s | %s [%s] | HP:%d\nPATH: %s | spd: %.0f" % [arch_str, state_str, progress_str, health, path_route_name, cur_spd]
 		else:
 			var progress_str = "prog: %.2f" % pass_progress if state == EntityState.IN_COMBAT else ("hunt: %.1f" % hunt_timer if state == EntityState.HUNTING else "v: %.0f" % committed_velocity.length())
-			debug_label_3d.text = "%s | %s [%s]\n%s → %s | %s" % [arch_str, state_str, progress_str, spawn_sector_name, engagement_sector_name, pattern_id]
+			debug_label_3d.text = "%s | %s [%s] | HP:%d\n%s → %s | %s" % [arch_str, state_str, progress_str, health, spawn_sector_name, engagement_sector_name, pattern_id]
 
 func _process_shooting(delta: float) -> void:
 	shoot_timer -= delta

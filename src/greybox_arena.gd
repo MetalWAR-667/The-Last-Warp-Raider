@@ -273,8 +273,13 @@ func _spawn_path_squad(arch: GreyboxTarget.Archetype, route_node_name: String, s
 	if flight_paths_root:
 		path_node = flight_paths_root.get_node_or_null(route_node_name) as Path3D
 	if not path_node:
-		push_error("[CUT 6G] Flight path node not found: %s" % route_node_name)
+		push_error("[CUT 6J] Flight path node not found: %s" % route_node_name)
 		return
+	
+	var resolved_spd = spd
+	if resolved_spd <= 0.0:
+		var cfg = GreyboxTarget.ARCHETYPE_CONFIGS.get(arch)
+		resolved_spd = cfg.path_speed if cfg else 38.0
 	
 	for i in range(count):
 		# Create PathFollow3D under the Path3D
@@ -302,7 +307,7 @@ func _spawn_path_squad(arch: GreyboxTarget.Archetype, route_node_name: String, s
 			var side = -1.0 if (i % 2 == 1) else 1.0
 			lateral_offset = Vector3(side * 1.8, (float(i) * 0.4), 0.0)
 		
-		t.init_path_follow(p_follow, route_node_name, lateral_offset, spd)
+		t.init_path_follow(p_follow, route_node_name, lateral_offset, resolved_spd)
 
 func _start_wave(wave_index: int) -> void:
 	current_wave_idx = wave_index
@@ -446,7 +451,7 @@ func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSe
 					route = "RaiderPath_Arc"
 			elif p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_RIGHT, SpawnSector.FAR_UPPER_RIGHT, SpawnSector.FAR_LOWER_RIGHT]:
 				route = "RaiderPath_Arc_Mirror"
-			_spawn_path_squad(arch, route, 38.0, count, is_required)
+			_spawn_path_squad(arch, route, -1.0, count, is_required)
 			return
 		GreyboxTarget.Archetype.RAMMER:
 			var route = "RammerPath_Dive"
@@ -467,7 +472,7 @@ func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSe
 			else:
 				var rammer_routes = ["RammerPath_Dive", "RammerPath_Left", "RammerPath_Right"]
 				route = rammer_routes.pick_random()
-			_spawn_path_squad(arch, route, 46.0, count, is_required)
+			_spawn_path_squad(arch, route, -1.0, count, is_required)
 			return
 		GreyboxTarget.Archetype.INTERCEPTOR:
 			var route = "InterceptorPath_Cross"
@@ -479,7 +484,7 @@ func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSe
 					route = "InterceptorPath_Cross" # Cuts into and across right screen boundaries
 			elif p_id.to_lower().find("mirror") != -1 or s_sector in [SpawnSector.FAR_LEFT, SpawnSector.FAR_UPPER_LEFT, SpawnSector.FAR_LOWER_LEFT]:
 				route = "InterceptorPath_Cross_Mirror"
-			_spawn_path_squad(arch, route, 48.0, count, is_required)
+			_spawn_path_squad(arch, route, -1.0, count, is_required)
 			return
 		_:
 			# STINGER & WEAVER (Persistent targets using continuous parametric corridor approach)
@@ -1171,12 +1176,12 @@ func _process_hud_text() -> void:
 	if debug_label and player:
 		var edge_str = "ACTIVE (%s)" % edge_camp_region if is_edge_camping else ("DWELL %.1fs" % edge_camp_timer if edge_camp_timer > 0.0 else "OFF")
 		if is_isolated_test_mode:
-			debug_label.text = "CUT 6I.1: [%s] | EDGE: %s\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8/I/O]: RAMMER Rear Paths | [9/U]: INTERCEPTOR Paths | [P]: Squad\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
+			debug_label.text = "CUT 6J: [%s] | EDGE: %s\nTEST: %s | [0]: Campaign | [F3]: Overlay\n[7/Y]: RAIDER Paths | [8/I/O]: RAMMER Rear Paths | [9/U]: INTERCEPTOR Paths | [P]: Squad\nShield: %d / %d | KILLS: %d | ESCAPES: %d" % [
 				picked_target_info_str, edge_str, isolated_test_name, player.current_shield, player.max_shield, total_kills, total_escapes
 			]
 		else:
 			var cleanup_str = " | [CLEANUP ACTIVE: %d]" % _count_all_active_combat_targets() if is_wave_cleanup_phase else ""
-			debug_label.text = "CUT 6I.1: RAMMER & STINGER REFINEMENT%s\nAIM: [%s] | EDGE: %s | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll (1.0s CD) | Shield: %d / %d | REQ: %d | K: %d | ESC: %d" % [
+			debug_label.text = "CUT 6J: BALANCE RESOURCES%s\nAIM: [%s] | EDGE: %s | [F3]: Overlay | [0]: Restart Stage\nWASD: Move | Mouse: Aim/Fire | [Shift/Q/E]: Roll (1.0s CD) | Shield: %d / %d | REQ: %d | K: %d | ESC: %d" % [
 				cleanup_str, picked_target_info_str, edge_str, player.current_shield, player.max_shield, required_targets_remaining, total_kills, total_escapes
 			]
 

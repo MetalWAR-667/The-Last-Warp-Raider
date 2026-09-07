@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyArchetypeConfig" format=3 uid="uid://b7o0w3wycmkba"]
+
+[ext_resource type="Script" uid="uid://bu15lj8t75sjq" path="res://resources/enemies/enemy_archetype_config.gd" id="1_config"]
+
+[resource]
+script = ExtResource("1_config")
+archetype_name = "RAIDER"
+fire_interval_min = 1.4
+fire_interval_max = 2.4
+commit_speed = 54.0
+transit_speed_z = 42.0
+movement_frequency = 1.0
+pursuit_depth_range = 0.0
