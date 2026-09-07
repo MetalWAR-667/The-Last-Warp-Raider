@@ -1,0 +1,59 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://art_tests/shield_visual_test.gd" id="1_controller"]
+[ext_resource type="Script" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_ship"]
+[ext_resource type="Script" path="res://art_tests/shield_envelope.gd" id="3_shield"]
+
+[sub_resource type="Environment" id="Environment_shield_lab"]
+background_mode = 1
+background_color = Color(0.015, 0.02, 0.04, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.2, 0.25, 0.35, 1)
+glow_enabled = true
+glow_intensity = 0.85
+glow_strength = 1.05
+glow_bloom = 0.25
+glow_blend_mode = 0
+glow_hdr_threshold = 1.2
+glow_hdr_scale = 1.5
+
+[node name="ShieldVisualTest" type="Node3D"]
+script = ExtResource("1_controller")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_shield_lab")
+
+[node name="DirectionalLight3D_Main" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 5, 6, 8)
+light_color = Color(0.9, 0.95, 1, 1)
+light_energy = 0.95
+
+[node name="DirectionalLight3D_Rim" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.707107, 0.353553, -0.612372, 0, 0.866025, 0.5, 0.707107, 0.353553, -0.612372, -5, -4, -6)
+light_color = Color(0.3, 0.5, 0.9, 1)
+light_energy = 0.5
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.961262, 0.275637, 0, -0.275637, 0.961262, 0, 2.2, 5.5)
+current = true
+fov = 55.0
+
+[node name="PlayerAssembly" type="Node3D" parent="."]
+
+[node name="ToroidPlayerPrototype" type="Node3D" parent="PlayerAssembly"]
+script = ExtResource("2_ship")
+auto_rotate = false
+
+[node name="ShieldEnvelope" type="Node3D" parent="PlayerAssembly"]
+script = ExtResource("3_shield")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="CanvasLayer"]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 800.0
+offset_bottom = 240.0
+theme_override_colors/font_color = Color(0.85, 0.92, 1, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "[ SHIELD VISUAL LAB 01 — ENERGY ENVELOPE PROTOTYPE ]"
