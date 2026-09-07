@@ -336,11 +336,27 @@ Diagnostic and corrective cut addressing visual presentation and player damage a
   - Added structured diagnostic logging (`[DAMAGE_AUDIT]`) tracking Shield, Hull, Power tier drops, and Lethal state transitions across all hit events.
 - **Headless Verification:** All unit tests and headless Godot runs passed cleanly (exit code 0).
 
+### Player Ship Visual Language v1 Production Integration
+
+Production integration of the approved Broken Toroid Assault Craft:
+- **Visual Model Integrated:**
+  - Slender, aggressive central assault fuselage + two broken-toroid lateral structural arcs separated by open negative space.
+  - Symmetrical quad heavy engine thruster cluster with unshaded HDR emissive cyan/electric-blue core disks (`Color(0.2, 1.8, 3.2)` at energy $4.0\times$).
+  - Four dedicated `GPUParticles3D` world-space particle exhaust trails trailing backward along $+Z$ with additive white-cyan $\rightarrow$ deep electric blue fade.
+  - Twin physical inboard cannons flanking the central fuselage at $X = \pm 0.55$, forward-aligned with LeftCannon and RightCannon projectile origins.
+  - Restrained retro red/white livery ($\approx 16\%$ red racing chevrons, $\approx 6\%$ crisp white trim, $\approx 78\%$ dark graphite hull).
+- **Gameplay Authority Preserved:**
+  - Movement envelope ($X = \pm 13.5, Y = \pm 7.2$), Barrel Roll evasion window ($0.38\text{s}$), cooldown ($1.0\text{s}$), and 360° spin authority.
+  - Alternating dual-cannon physical projectile firing cadence ($0.12\text{s}$), velocities, and damage values.
+  - 1-hit Shield + 3-hit Hull survival rules, 30.0s natural recharge, and RMB POWER $\rightarrow$ Shield emergency transfer.
+  - Obsolete greybox `MeshInstance3D` cleanly removed.
+- **Headless & Runtime Verification:** All automated integration tests and main campaign execution passed cleanly (exit code 0).
+
 ## ACTIVE
 
-### CUT 6L.1 — WEAVER PRESENTATION + PLAYER DAMAGE LOCK AUDIT (Completed & Verified)
+### PLAYER SHIP VISUAL LANGUAGE V1 (Completed & Integrated)
 
-- WEAVER orientation aligned to camera; PlayerShip damage progression audited and instrumented.
+- Broken Toroid Assault Craft promoted to production gameplay.
 
 ## PENDING
 

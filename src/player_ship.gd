@@ -49,10 +49,12 @@ var roll_direction: float = 1.0 # +1 right, -1 left
 @export var charge_to_tier_2: float = 11.0  # 11 confirmed hits to reach POWER II (slowed from 6.0)
 @export var charge_to_tier_3: float = 19.0 # 19 additional confirmed hits to reach POWER III (slowed from 10.0)
 
-@onready var mesh_instance: MeshInstance3D = $MeshInstance3D
+@onready var visual_root: Node3D = $VisualRoot
 @onready var left_cannon: Marker3D = $LeftCannon
 @onready var right_cannon: Marker3D = $RightCannon
 @onready var hitbox_area: Area3D = $HitBoxArea
+
+var current_visual: Node3D = null
 
 var laser_scene = preload("res://src/player_laser.tscn")
 var current_roll: float = 0.0
@@ -90,20 +92,28 @@ func _ready() -> void:
 	sam_audio_player.volume_db = -1.0
 	add_child(sam_audio_player)
 	
-	normal_mat = StandardMaterial3D.new()
-	normal_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_update_ship_appearance()
-	
 	hit_mat = StandardMaterial3D.new()
 	hit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hit_mat.albedo_color = Color(1.0, 0.1, 0.1, 1.0) # Saturated red damage flash
+	hit_mat.albedo_color = Color(2.5, 2.5, 2.5, 1.0) # Pure white HDR damage flash
 	
-	if mesh_instance:
-		mesh_instance.material_override = normal_mat
+	_setup_visual()
 	
 	_emit_power_state()
 	_emit_roll_state()
 	_emit_survival_state()
+
+func _setup_visual() -> void:
+	if visual_root:
+		for child in visual_root.get_children():
+			if child is ToroidPlayerMeshVisual:
+				current_visual = child
+				current_visual.auto_rotate = false
+	if current_visual == null and visual_root:
+		var visual_script = preload("res://art_tests/toroid_player_mesh_visual.gd")
+		current_visual = visual_script.new()
+		if "auto_rotate" in current_visual:
+			current_visual.auto_rotate = false
+		visual_root.add_child(current_visual)
 
 func set_aim_target(target_3d: Vector3) -> void:
 	aim_world_pos = target_3d
@@ -184,7 +194,6 @@ func _handle_barrel_roll_input(delta: float) -> void:
 		var progress = barrel_roll_timer / barrel_roll_duration
 		if progress >= 1.0:
 			is_barrel_rolling = false
-			_update_ship_appearance() # Restore normal appearance
 			_emit_roll_state()
 	else:
 		if is_lethal_disabled:
@@ -207,10 +216,6 @@ func trigger_barrel_roll() -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_E):
 		move_x += 1.0
 	roll_direction = -1.0 if move_x < 0 else 1.0
-	
-	# Visual emission boost during roll
-	if normal_mat:
-		normal_mat.albedo_color = Color(2.5, 2.5, 3.0, 1.0) # Bright HDR bloom flash during roll
 	
 	_emit_roll_state()
 
@@ -326,15 +331,8 @@ func _on_power_upgraded() -> void:
 	tween.tween_property(self, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _update_ship_appearance() -> void:
-	if not normal_mat:
-		return
-	match power_level:
-		1:
-			normal_mat.albedo_color = Color(0.2, 0.85, 1.0, 1.0) # Electric cyan
-		2:
-			normal_mat.albedo_color = Color(0.1, 1.0, 0.6, 1.0) # Phosphor teal-green
-		3:
-			normal_mat.albedo_color = Color(1.0, 0.95, 0.3, 1.0) # Luminous Gold / Supercharged
+	# POWER visual tier alterations on player ship model are deferred to future visual pass
+	pass
 
 func _emit_power_state() -> void:
 	var max_ch = charge_to_tier_2 if power_level == 1 else (charge_to_tier_3 if power_level == 2 else 1.0)
@@ -344,17 +342,17 @@ func _handle_hit_feedback(delta: float) -> void:
 	if hit_flash_timer > 0.0:
 		hit_flash_timer -= delta
 		if hit_flash_timer <= 0.0:
-			if mesh_instance:
-				mesh_instance.material_override = normal_mat
+			if current_visual and current_visual.has_method("restore_normal_materials"):
+				current_visual.restore_normal_materials()
 	
 	if invulnerability_timer > 0.0:
 		invulnerability_timer -= delta
 		# Visible flicker during invulnerability (unless currently performing a clean barrel roll)
-		if mesh_instance and hit_flash_timer <= 0.0 and not is_barrel_rolling:
-			mesh_instance.visible = (int(invulnerability_timer * 20.0) % 2 == 0)
+		if visual_root and hit_flash_timer <= 0.0 and not is_barrel_rolling:
+			visual_root.visible = (int(invulnerability_timer * 20.0) % 2 == 0)
 	else:
-		if mesh_instance:
-			mesh_instance.visible = true
+		if visual_root:
+			visual_root.visible = true
 
 func take_damage(_amount: int = 1) -> void:
 	if invulnerability_timer > 0.0 or is_barrel_rolling or is_lethal_disabled:
@@ -386,14 +384,13 @@ func take_damage(_amount: int = 1) -> void:
 	if power_level > 1:
 		power_level -= 1
 		power_charge = 0.0
-		_update_ship_appearance()
 	else:
 		power_charge = 0.0
 	
 	_emit_power_state()
 	
-	if mesh_instance:
-		mesh_instance.material_override = hit_mat
+	if current_visual and current_visual.has_method("apply_material_override"):
+		current_visual.apply_material_override(hit_mat)
 	
 	player_damaged.emit()
 	_emit_survival_state()

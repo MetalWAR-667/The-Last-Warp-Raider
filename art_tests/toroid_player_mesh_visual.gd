@@ -185,6 +185,15 @@ func _update_materials() -> void:
 	if cannon_mesh_inst: cannon_mesh_inst.material_override = cannon_mat
 	if engine_mesh_inst: engine_mesh_inst.material_override = engine_mat
 
+func apply_material_override(mat: Material) -> void:
+	if body_mesh_inst: body_mesh_inst.material_override = mat
+	if red_mesh_inst: red_mesh_inst.material_override = mat
+	if white_mesh_inst: white_mesh_inst.material_override = mat
+	if cannon_mesh_inst: cannon_mesh_inst.material_override = mat
+
+func restore_normal_materials() -> void:
+	_update_materials()
+
 func _build_geometry() -> void:
 	for child in get_children():
 		if child.is_in_group("toroid_player_geo"):
