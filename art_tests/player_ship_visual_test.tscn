@@ -1,0 +1,64 @@
+[gd_scene format=3 uid="uid://bvecfvb4ja1fi"]
+
+[ext_resource type="Script" uid="uid://dgw6thxbfw702" path="res://art_tests/player_ship_visual_test.gd" id="1_controller"]
+[ext_resource type="Script" uid="uid://d1d0r8jc2tsm0" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_player_visual"]
+
+[sub_resource type="Environment" id="Environment_lab"]
+background_mode = 1
+background_color = Color(0.015, 0.02, 0.04, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.2, 0.25, 0.35, 1)
+glow_enabled = true
+glow_intensity = 0.85
+glow_strength = 1.05
+glow_bloom = 0.25
+glow_blend_mode = 0
+glow_hdr_threshold = 1.2
+glow_hdr_scale = 1.5
+
+[node name="PlayerShipVisualTest" type="Node3D" unique_id=745835892]
+script = ExtResource("1_controller")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1359987708]
+environment = SubResource("Environment_lab")
+
+[node name="DirectionalLight3D_Main" type="DirectionalLight3D" parent="." unique_id=221629075]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 5, 6, 8)
+light_color = Color(0.9, 0.95, 1, 1)
+light_energy = 0.95
+
+[node name="DirectionalLight3D_Rim" type="DirectionalLight3D" parent="." unique_id=515721908]
+transform = Transform3D(-0.707107, 0.353553, -0.612372, 0, 0.866025, 0.5, 0.707107, 0.353553, -0.612372, -5, -4, -6)
+light_color = Color(0.3, 0.5, 0.9, 1)
+light_energy = 0.5
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=307556009]
+transform = Transform3D(1, 0, 0, 0, 0.961262, 0.275637, 0, -0.275637, 0.961262, 0, 2.2, 5.5)
+current = true
+fov = 55.0
+
+[node name="ToroidPlayerPrototype" type="Node3D" parent="." unique_id=359661591]
+transform = Transform3D(0.06438811, 0.48352355, -0.8743976, 0.06213565, 0.87229615, 0.48712507, 0.9972838, -0.08571946, 0.02606831, 0, 0, 0)
+script = ExtResource("2_player_visual")
+body_color = Color(0.078431375, 0.49803922, 0.8, 1)
+body_metallic = 1.0
+body_roughness = 0.5
+livery_red_color = Color(0.9019608, 0.12156863, 0.14117648, 1)
+livery_roughness = 1.0
+livery_metallic = 1.0
+cannon_color = Color(0.82927567, 1.4642361, 2.1489973, 1)
+cannon_metallic = 0.8
+engine_emission_color = Color(2.5103467, 0.9495415, 1.2157252, 1)
+engine_emission_energy = 3.2
+exhaust_color_start = Color(3.3411765, 0.5927874, 0, 1)
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=2035481852]
+
+[node name="InfoLabel" type="Label" parent="CanvasLayer" unique_id=687537444]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 750.0
+offset_bottom = 220.0
+theme_override_colors/font_color = Color(0.85, 0.92, 1, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "[ PLAYER SHIP VISUAL LAB 01 — TOROID ASSAULT CRAFT ]"
