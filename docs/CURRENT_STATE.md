@@ -417,6 +417,40 @@ Promoted the manually approved Stage 1 starfield configuration from the Visual L
   - Continuous music phase and starfield motion from $t = 0.0$ through the 13s Run Intro into Wave 1 without snapping or phase jumps.
   - Preserved backward compatibility for Stage 2/3 transitions and Hero Moments via dual shader/MultiMesh controller in `Starfield`.
 
+### Stage 2 Visual Production Integration (Nebula + Volcanic Planet Impostor Sky)
+
+Promoted the manually approved Stage 2 visual system from the Visual Lab into production gameplay using the proven WorldEnvironment Sky background architecture:
+- **True Background Architecture (`src/stage2_sky.gdshader` & `src/stage2_visuals.gd`):**
+  - Integrated directly into `WorldEnvironment.environment.sky` (Background Mode = `BG_SKY`), establishing true background authority behind all 3D gameplay.
+  - Guarantees deterministic rendering order: `Stage 2 Sky (Far Nebula -> Planet -> Near Nebula) < MultiMesh physical stars < Player Ship / Enemies / Lasers / Shields / Bursts < HUD / Canvas UI`.
+  - Zero depth competition, zero clipping against gameplay elements.
+  - Multi-pass composition unified in shader: Far Nebula (`z >= planet_depth_split`) -> Volcanic Planet Impostor (analytical halo + lava pulse + atmosphere rim) -> Near Nebula (`z < planet_depth_split` with `foreground_occlusion`).
+- **Authoritative Metal Candidate Frozen Profile:**
+  - Nebula: Speed = 1.15, Density = 1.10, Depth Range = 46.0, Slices = 13, Scale = 1.60, Scale Variation = 0.80, Drift = 0.60, Rotation = 0.60, Opacity = 0.30, Contrast = 1.15, Emission = 2.50, Detail Scale = 2.20, Detail Strength = 0.75, Deformation = 0.75, Peripheral = 1.45, Master = 1.10.
+  - Colors: Base Dark = `#070217`, Energy A = `#731FBF`, Energy B = `#105BA2`, Filament = `#080866`, Initial Energy Bias = +0.25.
+  - Planet Optics & Life: Planet Glow = 1.40, Halo Intensity = 1.20, Halo Radius = 1.28, Halo Softness = 0.40, Edge Fade = 0.02, Atmospheric Breath Amount = 0.12 (Speed = 0.25), Lava Base = 1.40, Lava Pulse Amount = 0.25 (Speed = 0.55), Lava Selectivity = 1.60.
+- **Wave-Based Evolution & Continuous Planet Approach:**
+  - W1–W4 smooth 1.5s cosine interpolation for nebula parameters: W1 (`Bias = +0.25`, `Calm R = 0.48`, `Calm S = 0.49`), W2 (`Bias = -0.15`, `Calm R = 0.61`, `Calm S = 0.59`), W3 (`Bias = -0.55`, `Calm R = 0.74`, `Calm S = 0.69`), W4 (`Bias = -1.00`, `Calm R = 0.86`, `Calm S = 0.79`).
+  - Continuous planet approach mapping: W1 FAR (`Progress = 0.00`, `Scale = 0.45`, `X = 140.0`, `Y = -50.0`, `Depth = 0.75`, `FgOcclusion = 0.90`) $\rightarrow$ W2 MID (`Progress = 0.33`) $\rightarrow$ W3 CLOSE (`Progress = 0.66`) $\rightarrow$ W4 HUGE/EDGE (`Progress = 1.00`, `Scale = 3.20`, `X = 440.0`, `Y = -140.0`, `Depth = 0.15`, `FgOcclusion = 0.45`).
+- **Full Campaign Integration & Regression Protection:**
+  - Stage 1 Sky starfield, music sync, and wave speeds remain 100% regression-free.
+  - Clean activation on entering Stage 2; clean deactivation and reset on entering Stage 3 or restarting Stage 1.
+  - Automated simulation & headless verification suites passed cleanly (exit code 0).
+
+### Hero Moment 1 — Stage 1 $\rightarrow$ Stage 2 Authored Transition
+
+Implemented continuous 3.5s authored cinematic handoff connecting Stage 1 (Deep Space) and Stage 2 (Planetary Approach):
+- **Obsolete Planet Removal:**
+  - Disabled legacy 3D celestial sphere from Stage 1 clear and transition; Stage 2 Sky shader impostor retains sole volcanic planet authority.
+- **3-Phase Dynamic Choreography (3.5s total):**
+  - **Phase 1: Surge & Acceleration (0.0s – 1.2s):** Ship surges forward into scene depth ($Z \approx -1.2$) with subtle pitch and banking sway; camera pushes in ($Z = 12.0 \rightarrow 11.5$); starfield speed ramps smoothly ($1.48 \rightarrow 3.2$), streak length increases ($1.30 \rightarrow 3.0$), target FOV kicks ($65^\circ \rightarrow 74^\circ$).
+  - **Phase 2: Hyperspace Streaks & Emergence (1.2s – 2.4s):** Starfield hands off seamlessly to Stage 2 Sky shader; evaluates 48 angular radial hyperspace streaks and electric cyan/white core compression flare peaking mid-transition ($u = 0.5$) while Stage 2 nebula emerges smoothly ($0.0 \rightarrow 1.0$); ship glides with counter-bank.
+  - **Phase 3: Settle & Title Banner (2.4s – 3.5s):** Ship settles cleanly back to canonical gameplay pose ($Z = 0.0$); camera returns to standard framing ($Z = 12.0$, $\text{FOV} = 68.0^\circ$); "STAGE 2 — PLANETARY APPROACH" banner displays; Stage 2 W1 planet starts at FAR state; control unlocks cleanly as Stage 2 Wave 1 begins.
+- **Gameplay Authority & Safety:**
+  - Player input locked (`set_intro_locked(true)`) during sequence; zero modification to weapon, collision, or power values.
+  - Fully interruptible/resettable on `[0]` restart.
+  - Headless verification passed cleanly (exit code 0).
+
 ## ACTIVE
 
 ### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT

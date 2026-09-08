@@ -32,6 +32,15 @@ enum StageID {
 @export var intro_cam_start_rot_x: float = -2.5
 @export var intro_cam_start_fov: float = 68.0
 
+@export_group("Hero Moment 1 Timing")
+@export var hero_moment_1_duration: float = 3.5
+@export var hm1_surge_time: float = 1.2
+@export var hm1_streak_time: float = 2.4
+@export var hm1_settle_time: float = 3.5
+
+var is_hero_moment_1_active: bool = false
+var hero_moment_1_elapsed: float = 0.0
+
 var is_intro_active: bool = false
 var intro_elapsed_time: float = 0.0
 
@@ -50,6 +59,7 @@ var intro_elapsed_time: float = 0.0
 @onready var screen_hit_flash: ColorRect = $CanvasLayer/ScreenHitFlash
 @onready var starfield: Starfield = $Starfield
 @onready var celestial_body: CelestialBody = $CelestialBody
+@onready var stage2_visuals: Stage2Visuals = $Stage2Visuals if has_node("Stage2Visuals") else null
 @onready var audio_player: AudioStreamPlayer = $HeroAudioPlayer
 @onready var targets_root: Node3D = $Targets
 @onready var flight_paths_root: Node3D = $FlightPaths
@@ -146,6 +156,9 @@ func _start_stage(new_stage: StageID) -> void:
 		StageID.STAGE_1_DEEP_SPACE:
 			max_waves_in_stage = 4
 			target_fov = 65.0
+			_cancel_hero_moment_1()
+			if stage2_visuals:
+				stage2_visuals.set_stage_active(false)
 			if starfield:
 				starfield.set_stage_1_active(true)
 				starfield.set_wave_speed_for_wave(0, true)
@@ -161,19 +174,24 @@ func _start_stage(new_stage: StageID) -> void:
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			max_waves_in_stage = 4
 			target_fov = 68.0
+			_cancel_hero_moment_1()
 			if starfield:
 				starfield.set_stage_1_active(false)
 				starfield.set_warp_speed(45.0, 2.0)
+			if stage2_visuals:
+				stage2_visuals.set_stage_active(true)
+				stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
+				stage2_visuals.set_wave(0, true)
 			if celestial_body:
-				celestial_body.visible = true
-				celestial_body.position = Vector3(18.0, 4.0, -110.0)
-				celestial_body.scale = Vector3(16.0, 16.0, 16.0)
+				celestial_body.visible = false # Handled by stage2_visuals impostor
 			_show_banner("STAGE 2 — PLANETARY APPROACH", Color(0.9, 1.5, 0.4), 3.0)
 			_start_wave(0)
 			
 		StageID.STAGE_3_HYPERSPACE:
 			max_waves_in_stage = 4
 			target_fov = 76.0
+			if stage2_visuals:
+				stage2_visuals.set_stage_active(false)
 			if starfield:
 				starfield.set_stage_1_active(false)
 				starfield.set_warp_speed(140.0, 3.0)
@@ -560,6 +578,8 @@ func _start_wave(wave_index: int) -> void:
 	# Update Stage 1 starfield wave speed with 1.5s smooth transition
 	if current_stage == StageID.STAGE_1_DEEP_SPACE and starfield:
 		starfield.set_wave_speed_for_wave(wave_index, false)
+	elif current_stage == StageID.STAGE_2_PLANETARY_APPROACH and stage2_visuals:
+		stage2_visuals.set_wave(wave_index, false)
 	
 	# Spawn authored Wave composition based on Stage + Wave
 	match current_stage:
@@ -1262,13 +1282,8 @@ func _process_stage_and_wave_flow(delta: float) -> void:
 				_process_authored_timeline_and_pressure(delta)
 					
 		StageID.HERO_MOMENT_1_DESTINATION_REVEAL:
-			hero_moment_timer -= delta
-			# Slowly move planet closer
-			if celestial_body:
-				celestial_body.position.z = lerpf(celestial_body.position.z, -85.0, delta * 0.8)
-			if hero_moment_timer <= 0.0:
-				_start_stage(StageID.STAGE_2_PLANETARY_APPROACH)
-				
+			_process_hero_moment_1(delta)
+					
 		StageID.HERO_MOMENT_2_WARP_ENTRY:
 			hero_moment_timer -= delta
 			if hero_moment_timer <= 0.0:
@@ -1277,6 +1292,132 @@ func _process_stage_and_wave_flow(delta: float) -> void:
 		StageID.STAGE_3_ARRIVAL_REVEAL:
 			# Arrival at fortress entrance
 			pass
+
+func _process_hero_moment_1(delta: float) -> void:
+	if not is_hero_moment_1_active:
+		return
+	
+	hero_moment_1_elapsed += delta
+	var t = hero_moment_1_elapsed
+	var total_dur = maxf(hero_moment_1_duration, 0.001)
+	var canon_pos = player.canonical_position if player else Vector3(0.0, -2.0, 0.0)
+	
+	# Phase 1: 0.0s -> 1.2s: SURGE & ACCELERATION
+	if t < hm1_surge_time:
+		var p = clampf(t / hm1_surge_time, 0.0, 1.0)
+		var ease_p = ease(p, -1.8)
+		
+		# Star acceleration & FOV expansion
+		if starfield:
+			starfield.set_warp_speed(lerpf(38.0, 140.0, ease_p), 4.0)
+			if starfield.sky_material:
+				starfield.sky_material.set_shader_parameter("speed", lerpf(1.48, 3.2, ease_p))
+				starfield.sky_material.set_shader_parameter("streak_length", lerpf(1.30, 3.0, ease_p))
+		target_fov = lerpf(65.0, 74.0, ease_p)
+		
+		# Player hero surge: subtle forward thrust & slight lateral bank
+		var surge_z = -1.2 * ease_p
+		var sway_x = sin(ease_p * PI) * 1.5
+		var bank_z = -sin(ease_p * PI) * deg_to_rad(8.0)
+		if player:
+			player.position = canon_pos + Vector3(sway_x, 0.0, surge_z)
+			player.rotation = Vector3(deg_to_rad(-2.0 * ease_p), 0.0, bank_z)
+		if camera:
+			camera.position = Vector3(0.0, 0.0, 12.0).lerp(Vector3(0.0, 0.2, 11.5), ease_p)
+			
+	# Phase 2: 1.2s -> 2.4s: HYPERSPACE STREAK / ENERGY & NEBULA EMERGENCE
+	elif t < hm1_streak_time:
+		var streak_dur = maxf(hm1_streak_time - hm1_surge_time, 0.001)
+		var u = clampf((t - hm1_surge_time) / streak_dur, 0.0, 1.0)
+		
+		# Hand off to Stage 2 Sky at beginning of streak phase (t >= 1.2s)
+		if starfield and starfield.is_stage_1_active:
+			starfield.set_stage_1_active(false)
+			if stage2_visuals:
+				stage2_visuals.set_stage_active(true)
+		
+		# Streaks peak at mid-point (u = 0.5) and decay, while nebula emerges
+		var streak_energy = sin(u * PI)
+		var flare_energy = pow(sin(u * PI), 2.0)
+		var emergence = u # 0.0 -> 1.0
+		
+		if stage2_visuals:
+			stage2_visuals.set_transition_state(emergence, streak_energy, flare_energy)
+		
+		target_fov = lerpf(74.0, 68.0, u)
+		
+		# Ship glides across peak velocity with subtle counter-bank
+		var sway_x = 1.5 * cos(u * PI * 0.5)
+		var bank_z = -deg_to_rad(8.0) * cos(u * PI * 0.5)
+		if player:
+			player.position = canon_pos + Vector3(sway_x, 0.0, -1.2 * (1.0 - u * 0.3))
+			player.rotation = Vector3(deg_to_rad(-2.0 * (1.0 - u)), 0.0, bank_z)
+		if camera:
+			camera.position = Vector3(0.0, 0.2 * (1.0 - u), 11.5)
+			
+	# Phase 3: 2.4s -> 3.5s: SETTLE & TITLE BANNER
+	elif t < hm1_settle_time:
+		var settle_dur = maxf(hm1_settle_time - hm1_streak_time, 0.001)
+		var s = clampf((t - hm1_streak_time) / settle_dur, 0.0, 1.0)
+		var ease_s = ease(s, -2.0)
+		
+		if stage2_visuals:
+			stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
+		
+		target_fov = 68.0
+		
+		# Show Stage 2 title banner at onset of settle phase
+		if s < 0.1 and not banner_label.visible:
+			_show_banner("STAGE 2 — PLANETARY APPROACH", Color(0.9, 1.5, 0.4), 3.0)
+		
+		if player:
+			player.position = (canon_pos + Vector3(0.0, 0.0, -0.84)).lerp(canon_pos, ease_s)
+			player.rotation = Vector3.ZERO
+		if camera:
+			camera.position = Vector3(0.0, 0.0, 11.5).lerp(Vector3(0.0, 0.0, 12.0), ease_s)
+			camera.rotation = Vector3.ZERO
+			
+	else:
+		# 3.5s+: FINISH HERO MOMENT & BEGIN STAGE 2 WAVE 1
+		_finish_hero_moment_1()
+
+func _finish_hero_moment_1() -> void:
+	is_hero_moment_1_active = false
+	hero_moment_1_elapsed = 0.0
+	
+	if player:
+		player.reset_to_canonical_pose()
+		player.set_intro_locked(false)
+	if camera:
+		camera.position = Vector3(0.0, 0.0, 12.0)
+		camera.rotation = Vector3.ZERO
+		camera.fov = 68.0
+	
+	current_stage = StageID.STAGE_2_PLANETARY_APPROACH
+	current_wave_idx = 0
+	max_waves_in_stage = 4
+	
+	if starfield:
+		starfield.set_stage_1_active(false)
+		starfield.set_warp_speed(45.0, 2.0)
+	if stage2_visuals:
+		stage2_visuals.set_stage_active(true)
+		stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
+		stage2_visuals.set_wave(0, true) # Ensure W1 profile & FAR approach
+	
+	_start_wave(0)
+
+func _cancel_hero_moment_1() -> void:
+	is_hero_moment_1_active = false
+	hero_moment_1_elapsed = 0.0
+	if stage2_visuals:
+		stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
+	if player:
+		player.reset_to_canonical_pose()
+		player.set_intro_locked(false)
+	if camera:
+		camera.position = Vector3(0.0, 0.0, 12.0)
+		camera.rotation = Vector3.ZERO
 
 func _on_wave_completed() -> void:
 	if current_wave_idx + 1 < max_waves_in_stage:
@@ -1289,20 +1430,26 @@ func _on_wave_completed() -> void:
 		# Stage Cleared! Enter Hero Moment
 		_on_stage_completed()
 
-
 func _on_stage_completed() -> void:
 	_clear_targets()
 	
 	match current_stage:
 		StageID.STAGE_1_DEEP_SPACE:
 			current_stage = StageID.HERO_MOMENT_1_DESTINATION_REVEAL
-			hero_moment_timer = 4.0
-			_play_voice(sound_sector_clear)
-			_show_banner("STAGE 1 CLEAR >>> DESTINATION REVEAL", Color(0.4, 2.5, 1.0), 3.5)
+			is_hero_moment_1_active = true
+			hero_moment_1_elapsed = 0.0
+			is_wave_intermission = false
+			is_wave_cleanup_phase = false
+			is_waiting_for_presentation_gate = false
+			is_gameplay_wave_completed = false
+			
+			if player:
+				player.set_intro_locked(true)
 			if celestial_body:
-				celestial_body.visible = true
-				celestial_body.position = Vector3(16.0, 4.0, -140.0)
-				celestial_body.scale = Vector3(14.0, 14.0, 14.0)
+				celestial_body.visible = false # Obsolete 3D sphere permanently removed
+			
+			_play_voice(sound_sector_clear)
+			_show_banner("STAGE 1 CLEAR >>> WARP SURGE", Color(0.4, 2.5, 1.0), 1.8)
 				
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			current_stage = StageID.HERO_MOMENT_2_WARP_ENTRY

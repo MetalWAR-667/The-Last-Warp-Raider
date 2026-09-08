@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://cyhgprgk5oe7k" path="res://src/starfield.gd" id="5_starfield"]
 [ext_resource type="PackedScene" uid="uid://c8m3v7yay1k2p" path="res://src/celestial_body.tscn" id="6_planet"]
 [ext_resource type="AudioStream" uid="uid://c3js0tbdr2um7" path="res://assets/sound/voice/enemy_forces_approaching.wav" id="7_voice"]
+[ext_resource type="PackedScene" path="res://src/stage2_visuals.tscn" id="8_stage2_vis"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -106,6 +107,8 @@ script = ExtResource("5_starfield")
 [node name="CelestialBody" parent="." unique_id=457201994 instance=ExtResource("6_planet")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4, -130)
 visible = false
+
+[node name="Stage2Visuals" parent="." unique_id=294817502 instance=ExtResource("8_stage2_vis")]
 
 [node name="HeroAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=1322438488]
 stream = ExtResource("7_voice")

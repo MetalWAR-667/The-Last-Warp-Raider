@@ -1,0 +1,1152 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://art_tests/stage2_nebula_lab.gd" id="1_5kfwq"]
+[ext_resource type="Shader" path="res://art_tests/stage2_nebula.gdshader" id="2_qbspl"]
+[ext_resource type="Shader" path="res://art_tests/stage2_volcanic_planet.gdshader" id="3_plntsh"]
+[ext_resource type="Texture2D" path="res://assets/Textures/volcanic_planet.png" id="4_plnttex"]
+
+[sub_resource type="Environment" id="Environment_wx7am"]
+background_mode = 1
+glow_enabled = true
+glow_intensity = 0.85
+glow_strength = 1.1
+glow_bloom = 0.25
+glow_blend_mode = 0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_far"]
+shader = ExtResource("2_qbspl")
+shader_parameter/u_time = 0.0
+shader_parameter/forward_speed = 1.15
+shader_parameter/cloud_density = 1.1
+shader_parameter/depth_range = 46.0
+shader_parameter/layer_slices = 13
+shader_parameter/slice_depth_min = 0.5
+shader_parameter/slice_depth_max = 1.0
+shader_parameter/foreground_occlusion = 1.0
+shader_parameter/cloud_scale = 1.6
+shader_parameter/scale_variation = 0.8
+shader_parameter/lateral_drift = 0.6
+shader_parameter/rotation_speed = 0.6
+shader_parameter/cloud_opacity = 0.3
+shader_parameter/cloud_contrast = 1.15
+shader_parameter/cloud_emission = 2.5
+shader_parameter/detail_scale = 2.2
+shader_parameter/detail_strength = 0.75
+shader_parameter/deformation = 0.75
+shader_parameter/center_calm_radius = 0.48
+shader_parameter/center_calm_softness = 0.49
+shader_parameter/center_calm_attenuation = 0.15
+shader_parameter/peripheral_intensity = 1.45
+shader_parameter/master_intensity = 1.1
+shader_parameter/base_dark_color = Color(0.027451, 0.007843, 0.090196, 1)
+shader_parameter/energy_color_a = Color(0.45098, 0.121569, 0.74902, 1)
+shader_parameter/energy_color_b = Color(0.062745, 0.356863, 0.635294, 1)
+shader_parameter/filament_color = Color(0.031373, 0.031373, 0.4, 1)
+shader_parameter/energy_color_bias = 0.25
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_planet"]
+shader = ExtResource("3_plntsh")
+shader_parameter/planet_texture = ExtResource("4_plnttex")
+shader_parameter/light_direction = Vector3(-0.75, 0.45, 0.55)
+shader_parameter/atmo_rim_color = Color(0.2, 0.7, 1.4, 1)
+shader_parameter/lava_glow_color = Color(2.5, 0.9, 0.1, 1)
+shader_parameter/halo_color = Color(0.1, 0.35, 0.8, 0.4)
+shader_parameter/rim_power = 2.5
+shader_parameter/rim_intensity = 2.2
+shader_parameter/planet_glow_intensity = 1.4
+shader_parameter/halo_intensity = 1.2
+shader_parameter/halo_radius = 1.28
+shader_parameter/halo_softness = 0.4
+shader_parameter/night_ambient = 0.08
+shader_parameter/planet_opacity = 1.0
+shader_parameter/edge_fade = 0.02
+shader_parameter/u_time = 0.0
+shader_parameter/planet_breath_amount = 0.12
+shader_parameter/planet_breath_speed = 0.25
+shader_parameter/lava_emission_base = 1.4
+shader_parameter/lava_pulse_amount = 0.25
+shader_parameter/lava_pulse_speed = 0.55
+shader_parameter/lava_selectivity = 1.6
+shader_parameter/show_lava_mask = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_near"]
+shader = ExtResource("2_qbspl")
+shader_parameter/u_time = 0.0
+shader_parameter/forward_speed = 1.15
+shader_parameter/cloud_density = 1.1
+shader_parameter/depth_range = 46.0
+shader_parameter/layer_slices = 13
+shader_parameter/slice_depth_min = 0.0
+shader_parameter/slice_depth_max = 0.5
+shader_parameter/foreground_occlusion = 0.75
+shader_parameter/cloud_scale = 1.6
+shader_parameter/scale_variation = 0.8
+shader_parameter/lateral_drift = 0.6
+shader_parameter/rotation_speed = 0.6
+shader_parameter/cloud_opacity = 0.3
+shader_parameter/cloud_contrast = 1.15
+shader_parameter/cloud_emission = 2.5
+shader_parameter/detail_scale = 2.2
+shader_parameter/detail_strength = 0.75
+shader_parameter/deformation = 0.75
+shader_parameter/center_calm_radius = 0.48
+shader_parameter/center_calm_softness = 0.49
+shader_parameter/center_calm_attenuation = 0.15
+shader_parameter/peripheral_intensity = 1.45
+shader_parameter/master_intensity = 1.1
+shader_parameter/base_dark_color = Color(0.027451, 0.007843, 0.090196, 1)
+shader_parameter/energy_color_a = Color(0.45098, 0.121569, 0.74902, 1)
+shader_parameter/energy_color_b = Color(0.062745, 0.356863, 0.635294, 1)
+shader_parameter/filament_color = Color(0.031373, 0.031373, 0.4, 1)
+shader_parameter/energy_color_bias = 0.25
+
+[node name="Stage2NebulaLab" type="Control" unique_id=794203257]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_5kfwq")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1072775901]
+environment = SubResource("Environment_wx7am")
+
+[node name="NebulaFarRect" type="ColorRect" parent="." unique_id=285251383]
+material = SubResource("ShaderMaterial_far")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="PlanetContainer" type="Control" parent="." unique_id=114420391]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlanetRect" type="ColorRect" parent="PlanetContainer" unique_id=184910283]
+material = SubResource("ShaderMaterial_planet")
+custom_minimum_size = Vector2(720, 720)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -360.0
+offset_right = 360.0
+offset_bottom = 360.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(360, 360)
+mouse_filter = 2
+
+[node name="NebulaNearRect" type="ColorRect" parent="." unique_id=581029482]
+material = SubResource("ShaderMaterial_near")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="ReadabilityLayer" type="Control" parent="." unique_id=620207093]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CrosshairH" type="ColorRect" parent="ReadabilityLayer" unique_id=390609090]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -30.0
+offset_top = -1.0
+offset_right = 30.0
+offset_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.2, 0.2, 0.6)
+
+[node name="CrosshairV" type="ColorRect" parent="ReadabilityLayer" unique_id=1688593799]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1.0
+offset_top = -30.0
+offset_right = 1.0
+offset_bottom = 30.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.2, 0.2, 0.6)
+
+[node name="CombatCoreGuide" type="ReferenceRect" parent="ReadabilityLayer" unique_id=324552773]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -180.0
+offset_right = 180.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+border_color = Color(0.2, 0.8, 1, 0.35)
+border_width = 1.5
+editor_only = false
+
+[node name="PlayerShipRef" type="ColorRect" parent="ReadabilityLayer" unique_id=589337889]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -16.0
+offset_top = 100.0
+offset_right = 16.0
+offset_bottom = 132.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.3, 1, 0.4, 0.8)
+
+[node name="UI" type="MarginContainer" parent="." unique_id=629890519]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 440.0
+grow_vertical = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="Panel" type="PanelContainer" parent="UI" unique_id=362819708]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/Panel" unique_id=216130537]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="UI/Panel/VBox" unique_id=1699095699]
+layout_mode = 2
+text = "STAGE 2 NEBULA + PLANET LAB"
+horizontal_alignment = 1
+
+[node name="DebugLabel" type="Label" parent="UI/Panel/VBox" unique_id=2133925895]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "FPS: 60 | Time: 0.0s | State: RUNNING
+Struct: METAL CANDIDATE | Wave: MANUAL"
+horizontal_alignment = 1
+
+[node name="HSeparator1" type="HSeparator" parent="UI/Panel/VBox" unique_id=348812367]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="UI/Panel/VBox" unique_id=1995468678]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Grid" type="GridContainer" parent="UI/Panel/VBox/Scroll" unique_id=1949739161]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 3
+columns = 3
+
+[node name="HdrNebulaColor" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2143724031]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "--- NEBULA COLOR ---"
+
+[node name="HdrNebulaColorSp1" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=493521326]
+layout_mode = 2
+
+[node name="HdrNebulaColorSp2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1964212323]
+layout_mode = 2
+
+[node name="LblDark" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=989321101]
+layout_mode = 2
+text = "Base Matter:"
+
+[node name="PickerDark" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=6401495]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.027451, 0.007843, 0.090196, 1)
+
+[node name="ValDark" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1611713740]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "#070217"
+
+[node name="LblEnergyA" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1560792642]
+layout_mode = 2
+text = "Energy A:"
+
+[node name="PickerEnergyA" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=742545172]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.45098, 0.121569, 0.74902, 1)
+
+[node name="ValEnergyA" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=87769722]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "#731FBF"
+
+[node name="LblEnergyB" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1632543960]
+layout_mode = 2
+text = "Energy B:"
+
+[node name="PickerEnergyB" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1486740511]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.062745, 0.356863, 0.635294, 1)
+
+[node name="ValEnergyB" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1283527033]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "#105BA2"
+
+[node name="LblFilament" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=593922714]
+layout_mode = 2
+text = "Filament Core:"
+
+[node name="PickerFilament" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=745062903]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.031373, 0.031373, 0.4, 1)
+
+[node name="ValFilament" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=773109402]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "#080866"
+
+[node name="LblBias" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1078850277]
+layout_mode = 2
+text = "Energy Bias (A↔B):"
+
+[node name="SliderBias" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=758885949]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -1.0
+max_value = 1.0
+step = 0.05
+value = 0.25
+
+[node name="ValBias" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1605389229]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.25"
+
+[node name="HdrNebulaStruct" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1758861676]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "--- NEBULA STRUCTURE ---"
+
+[node name="HdrNebulaStructSp1" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1802488272]
+layout_mode = 2
+
+[node name="HdrNebulaStructSp2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1878211558]
+layout_mode = 2
+
+[node name="LblSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1702528072]
+layout_mode = 2
+text = "Speed:"
+
+[node name="SliderSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1739907132]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 5.0
+step = 0.05
+value = 1.15
+
+[node name="ValSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2074149941]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.15"
+
+[node name="LblDensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=971864603]
+layout_mode = 2
+text = "Density:"
+
+[node name="SliderDensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=493134654]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.1
+
+[node name="ValDensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1552146571]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.10"
+
+[node name="LblDepth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2027638260]
+layout_mode = 2
+text = "Depth Range:"
+
+[node name="SliderDepth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=923559506]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 10.0
+value = 46.0
+
+[node name="ValDepth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1578164816]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "46.0"
+
+[node name="LblSlices" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1318873641]
+layout_mode = 2
+text = "Layer Slices:"
+
+[node name="SliderSlices" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1432153726]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 4.0
+max_value = 24.0
+value = 13.0
+
+[node name="ValSlices" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1225177994]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "13"
+
+[node name="LblScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2128875725]
+layout_mode = 2
+text = "Scale:"
+
+[node name="SliderScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=959495296]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 4.0
+step = 0.05
+value = 1.6
+
+[node name="ValScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1980169488]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.60"
+
+[node name="LblScaleVar" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=318074134]
+layout_mode = 2
+text = "Scale Var:"
+
+[node name="SliderScaleVar" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1400061401]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.8
+
+[node name="ValScaleVar" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2084406434]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.80"
+
+[node name="LblDrift" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1882061591]
+layout_mode = 2
+text = "Lateral Drift:"
+
+[node name="SliderDrift" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1803535062]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.6
+
+[node name="ValDrift" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=892029762]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.60"
+
+[node name="LblRotation" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1379252536]
+layout_mode = 2
+text = "Rotation Spd:"
+
+[node name="SliderRotation" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=54022588]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.6
+
+[node name="ValRotation" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=663589396]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.60"
+
+[node name="LblOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1758659207]
+layout_mode = 2
+text = "Opacity:"
+
+[node name="SliderOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=296739130]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 1.5
+step = 0.05
+value = 0.3
+
+[node name="ValOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=660655490]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.30"
+
+[node name="LblContrast" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1837767539]
+layout_mode = 2
+text = "Contrast:"
+
+[node name="SliderContrast" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=104186107]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 4.0
+step = 0.05
+value = 1.15
+
+[node name="ValContrast" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1384025377]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.15"
+
+[node name="LblEmission" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1686272067]
+layout_mode = 2
+text = "Emission:"
+
+[node name="SliderEmission" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=493962298]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4.0
+step = 0.05
+value = 2.5
+
+[node name="ValEmission" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=663292174]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "2.50"
+
+[node name="LblDetailScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1528104834]
+layout_mode = 2
+text = "Detail Scale:"
+
+[node name="SliderDetailScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1306829495]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 6.0
+step = 0.1
+value = 2.2
+
+[node name="ValDetailScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=976518961]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "2.20"
+
+[node name="LblDetailStr" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1748321294]
+layout_mode = 2
+text = "Detail Str:"
+
+[node name="SliderDetailStr" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1544939143]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.75
+
+[node name="ValDetailStr" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=524892592]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.75"
+
+[node name="LblDeformation" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1867193364]
+layout_mode = 2
+text = "Deform:"
+
+[node name="SliderDeformation" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=621340936]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.75
+
+[node name="ValDeformation" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=482472316]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.75"
+
+[node name="LblCalmRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=770148664]
+layout_mode = 2
+text = "Calm Rad:"
+
+[node name="SliderCalmRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1941852991]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.01
+value = 0.48
+
+[node name="ValCalmRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=622124574]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.48"
+
+[node name="LblCalmSoftness" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=140675652]
+layout_mode = 2
+text = "Calm Sft:"
+
+[node name="SliderCalmSoftness" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=91637210]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 1.0
+step = 0.01
+value = 0.49
+
+[node name="ValCalmSoftness" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=146513126]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.49"
+
+[node name="LblPeripheral" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1497244160]
+layout_mode = 2
+text = "Periph:"
+
+[node name="SliderPeripheral" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1819224273]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.05
+value = 1.45
+
+[node name="ValPeripheral" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1785120106]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.45"
+
+[node name="LblMaster" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=198614398]
+layout_mode = 2
+text = "Master:"
+
+[node name="SliderMaster" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=660144783]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 1.1
+
+[node name="ValMaster" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1230754998]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.10"
+
+[node name="HdrPlanetComp" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218201]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "--- PLANET COMPOSITION ---"
+
+[node name="HdrPlanetCompSp1" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218202]
+layout_mode = 2
+
+[node name="HdrPlanetCompSp2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218203]
+layout_mode = 2
+
+[node name="LblApproachProgress" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218240]
+layout_mode = 2
+text = "Approach Progress:"
+
+[node name="SliderApproachProgress" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218241]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.01
+value = 0.33
+
+[node name="ValApproachProgress" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218242]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.33"
+
+[node name="LblPlanetX" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218204]
+layout_mode = 2
+text = "Planet X:"
+
+[node name="SliderPlanetX" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218205]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -600.0
+max_value = 600.0
+step = 1.0
+value = 220.0
+
+[node name="ValPlanetX" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218206]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "220.0"
+
+[node name="LblPlanetY" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218207]
+layout_mode = 2
+text = "Planet Y:"
+
+[node name="SliderPlanetY" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218208]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -400.0
+max_value = 400.0
+step = 1.0
+value = -80.0
+
+[node name="ValPlanetY" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218209]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "-80.0"
+
+[node name="LblPlanetScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218210]
+layout_mode = 2
+text = "Apparent Scale:"
+
+[node name="SliderPlanetScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218211]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.1
+max_value = 3.5
+step = 0.05
+value = 1.15
+
+[node name="ValPlanetScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218212]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.15"
+
+[node name="LblPlanetOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218213]
+layout_mode = 2
+text = "Planet Opacity:"
+
+[node name="SliderPlanetOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218214]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="ValPlanetOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218215]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.00"
+
+[node name="LblPlanetGlow" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218216]
+layout_mode = 2
+text = "Glow Intensity:"
+
+[node name="SliderPlanetGlow" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218217]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4.0
+step = 0.05
+value = 1.4
+
+[node name="ValPlanetGlow" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218218]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.40"
+
+[node name="LblHaloIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218219]
+layout_mode = 2
+text = "Halo Intensity:"
+
+[node name="SliderHaloIntensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218220]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4.0
+step = 0.05
+value = 1.2
+
+[node name="ValHaloIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218221]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.20"
+
+[node name="LblHaloRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218222]
+layout_mode = 2
+text = "Halo Radius:"
+
+[node name="SliderHaloRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218223]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 1.8
+step = 0.02
+value = 1.28
+
+[node name="ValHaloRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218224]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.28"
+
+[node name="LblHaloSoftness" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218225]
+layout_mode = 2
+text = "Halo Softness:"
+
+[node name="SliderHaloSoftness" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218226]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.01
+max_value = 1.0
+step = 0.01
+value = 0.4
+
+[node name="ValHaloSoftness" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218227]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.40"
+
+[node name="LblEdgeFade" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218228]
+layout_mode = 2
+text = "Edge Fade:"
+
+[node name="SliderEdgeFade" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218229]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 0.2
+step = 0.005
+value = 0.02
+
+[node name="ValEdgeFade" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218230]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.02"
+
+[node name="HdrPlanetLife" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218250]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "--- GEOLOGICAL LIFE & EMISSION ---"
+
+[node name="HdrPlanetLifeSp1" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218251]
+layout_mode = 2
+
+[node name="HdrPlanetLifeSp2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218252]
+layout_mode = 2
+
+[node name="LblBreathAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218253]
+layout_mode = 2
+text = "Planet Breath Amount:"
+
+[node name="SliderBreathAmount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218254]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 0.30
+step = 0.01
+value = 0.12
+
+[node name="ValBreathAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218255]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.12"
+
+[node name="LblBreathSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218256]
+layout_mode = 2
+text = "Planet Breath Speed:"
+
+[node name="SliderBreathSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218257]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 1.00
+step = 0.05
+value = 0.25
+
+[node name="ValBreathSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218258]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.25"
+
+[node name="LblLavaBase" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218259]
+layout_mode = 2
+text = "Lava Emission Base:"
+
+[node name="SliderLavaBase" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218260]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4.00
+step = 0.05
+value = 1.40
+
+[node name="ValLavaBase" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218261]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.40"
+
+[node name="LblLavaPulseAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218262]
+layout_mode = 2
+text = "Lava Pulse Amount:"
+
+[node name="SliderLavaPulseAmount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218263]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 0.50
+step = 0.01
+value = 0.25
+
+[node name="ValLavaPulseAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218264]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.25"
+
+[node name="LblLavaPulseSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218265]
+layout_mode = 2
+text = "Lava Pulse Speed:"
+
+[node name="SliderLavaPulseSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218266]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 2.00
+step = 0.05
+value = 0.55
+
+[node name="ValLavaPulseSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218267]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.55"
+
+[node name="LblLavaSelectivity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218268]
+layout_mode = 2
+text = "Lava Selectivity:"
+
+[node name="SliderLavaSelectivity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218269]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.50
+max_value = 3.00
+step = 0.10
+value = 1.60
+
+[node name="ValLavaSelectivity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218270]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "1.60"
+
+[node name="HdrDepthComp" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218231]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "--- DEPTH COMPOSITING ---"
+
+[node name="HdrDepthCompSp1" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218232]
+layout_mode = 2
+
+[node name="HdrDepthCompSp2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218233]
+layout_mode = 2
+
+[node name="LblNebulaDepth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218234]
+layout_mode = 2
+text = "Planet Nebula Depth:"
+
+[node name="SliderNebulaDepth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218235]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.01
+value = 0.5
+
+[node name="ValNebulaDepth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218236]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.50"
+
+[node name="LblFgOcclusion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218237]
+layout_mode = 2
+text = "Foreground Occlusion:"
+
+[node name="SliderFgOcclusion" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218238]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.5
+step = 0.05
+value = 0.75
+
+[node name="ValFgOcclusion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1409218239]
+custom_minimum_size = Vector2(65, 0)
+layout_mode = 2
+text = "0.75"
+
+[node name="HSeparatorWave" type="HSeparator" parent="UI/Panel/VBox" unique_id=681953014]
+layout_mode = 2
+
+[node name="LblWaveEvolution" type="Label" parent="UI/Panel/VBox" unique_id=721700393]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "NEBULA WAVE EVOLUTION PREVIEW:"
+
+[node name="HBoxWavePresets" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=1812640618]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnWave1" type="Button" parent="UI/Panel/VBox/HBoxWavePresets" unique_id=1073014911]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "W1"
+
+[node name="BtnWave2" type="Button" parent="UI/Panel/VBox/HBoxWavePresets" unique_id=1650190781]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "W2"
+
+[node name="BtnWave3" type="Button" parent="UI/Panel/VBox/HBoxWavePresets" unique_id=263795818]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "W3"
+
+[node name="BtnWave4" type="Button" parent="UI/Panel/VBox/HBoxWavePresets" unique_id=1206632737]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "W4"
+
+[node name="BtnAutoWave" type="Button" parent="UI/Panel/VBox/HBoxWavePresets" unique_id=1206632738]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUTO: OFF"
+
+[node name="LblPlanetAppr" type="Label" parent="UI/Panel/VBox" unique_id=1522947661]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "PLANET APPROACH HELPERS:"
+
+[node name="HBoxPlanetPresets" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=1480518489]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnPlntFar" type="Button" parent="UI/Panel/VBox/HBoxPlanetPresets" unique_id=1893830668]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "FAR (0.0)"
+
+[node name="BtnPlntMid" type="Button" parent="UI/Panel/VBox/HBoxPlanetPresets" unique_id=689711362]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "MID (0.33)"
+
+[node name="BtnPlntClose" type="Button" parent="UI/Panel/VBox/HBoxPlanetPresets" unique_id=444738053]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "CLOSE (0.66)"
+
+[node name="BtnPlntHuge" type="Button" parent="UI/Panel/VBox/HBoxPlanetPresets" unique_id=1566931120]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "HUGE (1.0)"
+
+[node name="BtnAutoApproach" type="Button" parent="UI/Panel/VBox/HBoxPlanetPresets" unique_id=1128547493]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "APPR: OFF"
+
+[node name="LblOtherPresets" type="Label" parent="UI/Panel/VBox" unique_id=1522947662]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "NEBULA PRESETS & PALETTES:"
+
+[node name="HBoxOtherPresets" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=1480518490]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnPresetCandidate" type="Button" parent="UI/Panel/VBox/HBoxOtherPresets" unique_id=1893830669]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "METAL CANDIDATE"
+
+[node name="BtnPresetDef" type="Button" parent="UI/Panel/VBox/HBoxOtherPresets" unique_id=689711363]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "DEFAULT"
+
+[node name="BtnColVioletCyan" type="Button" parent="UI/Panel/VBox/HBoxOtherPresets" unique_id=444738054]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "VIOLET/CYAN"
+
+[node name="BtnColBlueMagenta" type="Button" parent="UI/Panel/VBox/HBoxOtherPresets" unique_id=1566931121]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "BLUE/MAGENTA"
+
+[node name="HSeparatorProfile" type="HSeparator" parent="UI/Panel/VBox" unique_id=1232566428]
+layout_mode = 2
+
+[node name="ProfileSection" type="VBoxContainer" parent="UI/Panel/VBox" unique_id=622440336]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="LblProfileHdr" type="Label" parent="UI/Panel/VBox/ProfileSection" unique_id=519686120]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "CURRENT PROFILE EXPORT (NEBULA + PLANET):"
+
+[node name="ProfileTextEdit" type="TextEdit" parent="UI/Panel/VBox/ProfileSection" unique_id=1765067899]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+editable = false
+
+[node name="BtnCopyProfile" type="Button" parent="UI/Panel/VBox/ProfileSection" unique_id=18545975]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "COPY PROFILE"
+
+[node name="HSeparatorActions" type="HSeparator" parent="UI/Panel/VBox" unique_id=1731508553]
+layout_mode = 2
+
+[node name="HBoxActions" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=112070816]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnPause" type="Button" parent="UI/Panel/VBox/HBoxActions" unique_id=1188348745]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "PAUSE (Space)"
+
+[node name="BtnLavaMask" type="Button" parent="UI/Panel/VBox/HBoxActions" unique_id=1188348746]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "LAVA MASK: OFF (M)"
+
+[node name="BtnReadability" type="Button" parent="UI/Panel/VBox/HBoxActions" unique_id=1741113054]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "REF: ON (H)"
+
+[node name="BtnReset" type="Button" parent="UI/Panel/VBox/HBoxActions" unique_id=556325244]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "RESET CANDIDATE (R)"
