@@ -451,6 +451,25 @@ Implemented continuous 3.5s authored cinematic handoff connecting Stage 1 (Deep 
   - Fully interruptible/resettable on `[0]` restart.
   - Headless verification passed cleanly (exit code 0).
 
+### Stage 3 Production Direct Lab Replacement (Metal Vortex Screen-Space + Glow Restore)
+
+Superseded the rejected sky-shader conversion and removed player-anchored structures, establishing the direct productionization of the manually approved Metal Shader:
+- **Direct Screen-Space CanvasItem Architecture:**
+  - Uses `Stage3Visuals` (`CanvasLayer` at `layer = -10`) hosting fullscreen `ColorRect` running the exact approved `res://art_tests/stage3_metal_shader.gdshader`.
+  - Preserves exact screen-space coordinate semantics ($[-1, 1]$ centered aspect domain) guaranteeing visual identity with the approved Lab.
+  - Positioned strictly behind all primary 3D gameplay entities (player, enemies, projectiles) and HUD (`CanvasLayer` at `layer = 1`).
+- **Structure Removal (`StructuresCount = 0` & `FlowParticles = 0`):**
+  - Completely removed the 4 physical 3D energy structures, inner `SubViewport`, inner `WorldEnvironment`, and per-frame mesh generation from Stage 3 production. Zero geometry or particles rendered.
+- **Forward+ Glow & Emissive Restoration:**
+  - In Stage 3, `WorldEnvironment.environment.background_mode` is set cleanly to `Environment.BG_CANVAS`, drawing 3D scene elements directly over the `-10` CanvasLayer.
+  - Full Forward+ HDR bloom/glow and enemy wire emissive intensity (`emission_energy_multiplier = 3.5`, `wire_energy_multiplier = 4.5`) are fully preserved and identical to Stage 1 and Stage 2.
+  - Resolved `starfield.gd` deactivation conflict that was previously stomping `background_mode = BG_COLOR`.
+- **Analytical Destination Planet Continuity:**
+  - Stage 3 Wave 1 inherits and converts Stage 2 Wave 4 final authority (`Stage2Visuals.get_w4_final_planet_state()`) into Lab screen-space coordinates (`Scale = 0.360`, `UV = (0.432, -0.123)`), eliminating jumps or recentering pops.
+  - Continuous wave approach progression (W1 $\rightarrow$ W4): W1 ($0.360$, speed $0.55$, swirl $2.20$, ring $0.65$, dist $0.030$) $\rightarrow$ W2 ($0.560$, speed $0.85$, swirl $3.00$, ring $0.60$, dist $0.050$) $\rightarrow$ W3 ($0.860$, speed $1.25$, swirl $4.10$, ring $0.52$, dist $0.080$) $\rightarrow$ W4 ($1.250$, speed $1.75$, swirl $5.40$, ring $0.45$, dist $0.120$) with smooth 1.80s cosine interpolation (`ApproachDuration = 1.80`).
+- **Status:** Integrated, automated test verified with exit code 0 (`test_stage3_production.gd`), ready for Metal's manual playtest.
+
+
 ## ACTIVE
 
 ### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT

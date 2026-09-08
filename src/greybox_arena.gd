@@ -60,6 +60,8 @@ var intro_elapsed_time: float = 0.0
 @onready var starfield: Starfield = $Starfield
 @onready var celestial_body: CelestialBody = $CelestialBody
 @onready var stage2_visuals: Stage2Visuals = $Stage2Visuals if has_node("Stage2Visuals") else null
+@onready var stage3_visuals: Stage3Visuals = $Stage3Visuals if has_node("Stage3Visuals") else null
+@onready var world_environment: WorldEnvironment = $WorldEnvironment if has_node("WorldEnvironment") else null
 @onready var audio_player: AudioStreamPlayer = $HeroAudioPlayer
 @onready var targets_root: Node3D = $Targets
 @onready var flight_paths_root: Node3D = $FlightPaths
@@ -151,6 +153,8 @@ func _process(delta: float) -> void:
 func _start_stage(new_stage: StageID) -> void:
 	current_stage = new_stage
 	current_wave_idx = 0
+	if not world_environment:
+		world_environment = get_node_or_null("WorldEnvironment")
 	
 	match current_stage:
 		StageID.STAGE_1_DEEP_SPACE:
@@ -159,8 +163,11 @@ func _start_stage(new_stage: StageID) -> void:
 			_cancel_hero_moment_1()
 			if stage2_visuals:
 				stage2_visuals.set_stage_active(false)
+			if stage3_visuals:
+				stage3_visuals.set_stage_active(false)
 			if starfield:
 				starfield.set_stage_1_active(true)
+				starfield.set_multimesh_visible(true)
 				starfield.set_wave_speed_for_wave(0, true)
 				starfield.set_warp_speed(38.0, 2.0)
 			if celestial_body:
@@ -177,7 +184,10 @@ func _start_stage(new_stage: StageID) -> void:
 			_cancel_hero_moment_1()
 			if starfield:
 				starfield.set_stage_1_active(false)
+				starfield.set_multimesh_visible(true)
 				starfield.set_warp_speed(45.0, 2.0)
+			if stage3_visuals:
+				stage3_visuals.set_stage_active(false)
 			if stage2_visuals:
 				stage2_visuals.set_stage_active(true)
 				stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
@@ -194,7 +204,8 @@ func _start_stage(new_stage: StageID) -> void:
 				stage2_visuals.set_stage_active(false)
 			if starfield:
 				starfield.set_stage_1_active(false)
-				starfield.set_warp_speed(140.0, 3.0)
+			if stage3_visuals:
+				stage3_visuals.set_stage_active(true)
 			if celestial_body:
 				celestial_body.visible = false
 			_show_banner("STAGE 3 — HYPERSPACE", Color(0.3, 2.5, 3.0), 3.0)
@@ -580,6 +591,8 @@ func _start_wave(wave_index: int) -> void:
 		starfield.set_wave_speed_for_wave(wave_index, false)
 	elif current_stage == StageID.STAGE_2_PLANETARY_APPROACH and stage2_visuals:
 		stage2_visuals.set_wave(wave_index, false)
+	elif current_stage == StageID.STAGE_3_HYPERSPACE and stage3_visuals:
+		stage3_visuals.set_wave(wave_index, false)
 	
 	# Spawn authored Wave composition based on Stage + Wave
 	match current_stage:
@@ -1022,6 +1035,8 @@ func _count_all_active_combat_targets() -> int:
 func _has_meaningful_non_stinger_combat() -> bool:
 	if required_targets_remaining > 0 and required_archetype != GreyboxTarget.Archetype.STINGER:
 		return true
+	if not targets_root:
+		return false
 	for child in targets_root.get_children():
 		if child is GreyboxTarget and not child.is_queued_for_deletion():
 			if child.archetype != GreyboxTarget.Archetype.STINGER:
@@ -1030,11 +1045,14 @@ func _has_meaningful_non_stinger_combat() -> bool:
 
 func _count_active_stingers() -> int:
 	var count = 0
+	if not targets_root:
+		return 0
 	for child in targets_root.get_children():
 		if child is GreyboxTarget and not child.is_queued_for_deletion():
 			if child.archetype == GreyboxTarget.Archetype.STINGER:
 				count += 1
 	return count
+
 
 func _process_stinger_replenishment(delta: float) -> void:
 	if is_wave_intermission or is_path_test_mode:
@@ -1404,6 +1422,8 @@ func _finish_hero_moment_1() -> void:
 		stage2_visuals.set_stage_active(true)
 		stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
 		stage2_visuals.set_wave(0, true) # Ensure W1 profile & FAR approach
+	if stage3_visuals:
+		stage3_visuals.set_stage_active(false)
 	
 	_start_wave(0)
 
@@ -1412,6 +1432,8 @@ func _cancel_hero_moment_1() -> void:
 	hero_moment_1_elapsed = 0.0
 	if stage2_visuals:
 		stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
+	if stage3_visuals:
+		stage3_visuals.set_stage_active(false)
 	if player:
 		player.reset_to_canonical_pose()
 		player.set_intro_locked(false)
@@ -1658,6 +1680,8 @@ func _handle_screen_hit_flash(delta: float) -> void:
 			screen_hit_flash.color = Color(1.0, 0.0, 0.0, hit_flash_alpha)
 
 func _check_target_lock(from_pos: Vector3, to_pos: Vector3) -> bool:
+	if not targets_root:
+		return false
 	var shoot_dir = (to_pos - from_pos).normalized()
 	for node in targets_root.get_children():
 		if node is GreyboxTarget:

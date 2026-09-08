@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://c8m3v7yay1k2p" path="res://src/celestial_body.tscn" id="6_planet"]
 [ext_resource type="AudioStream" uid="uid://c3js0tbdr2um7" path="res://assets/sound/voice/enemy_forces_approaching.wav" id="7_voice"]
 [ext_resource type="PackedScene" path="res://src/stage2_visuals.tscn" id="8_stage2_vis"]
+[ext_resource type="PackedScene" path="res://src/stage3_visuals.tscn" id="9_stage3_vis"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -109,6 +110,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4, -130)
 visible = false
 
 [node name="Stage2Visuals" parent="." unique_id=294817502 instance=ExtResource("8_stage2_vis")]
+
+[node name="Stage3Visuals" parent="." unique_id=294817503 instance=ExtResource("9_stage3_vis")]
 
 [node name="HeroAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=1322438488]
 stream = ExtResource("7_voice")

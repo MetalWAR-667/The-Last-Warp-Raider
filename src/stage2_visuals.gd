@@ -16,6 +16,8 @@ var world_environment_ref: WorldEnvironment
 
 var accumulated_time: float = 0.0
 var is_active: bool = false
+var is_stage_active: bool:
+	get: return is_active
 var forward_speed: float = 1.15
 
 # Wave Transition Interpolation State (1.5s smooth transition)
@@ -228,25 +230,43 @@ func _process(delta: float) -> void:
 		if t >= 1.0:
 			wave_interp_active = false
 
-func set_approach_progress(p: float) -> void:
+func get_planet_state_at_progress(p: float) -> Dictionary:
 	var progress = clampf(p, 0.0, 1.0)
-	
-	# Smooth continuous spatial curves from FAR (0.0) to HUGE/EDGE (1.0)
 	var cur_scale = lerpf(0.45, 3.20, progress * (0.4 + 0.6 * progress))
 	var cur_x = lerpf(140.0, 440.0, progress)
 	var cur_y = lerpf(-50.0, -140.0, progress)
 	var cur_depth = lerpf(0.75, 0.15, progress)
 	var cur_occ = lerpf(0.90, 0.45, progress)
 	
-	# Map pixel space (1152x648 centered) to aspect-corrected centered UV coordinates [-1, 1]
 	var uv_x = (cur_x / 324.0)
 	var uv_y = (cur_y / 324.0)
 	var radius_uv = (cur_scale * 360.0) / 324.0
 	
-	_set_param("planet_center_uv", Vector2(uv_x, uv_y))
-	_set_param("planet_radius_uv", radius_uv)
-	_set_param("planet_depth_split", cur_depth)
-	_set_param("foreground_occlusion", cur_occ)
+	return {
+		"progress": progress,
+		"pixel_x": cur_x,
+		"pixel_y": cur_y,
+		"pixel_scale": cur_scale,
+		"center_uv": Vector2(uv_x, uv_y),
+		"radius_uv": radius_uv,
+		"depth_split": cur_depth,
+		"foreground_occlusion": cur_occ
+	}
+
+func get_effective_planet_state() -> Dictionary:
+	return get_planet_state_at_progress(current_approach_progress)
+
+func get_w4_final_planet_state() -> Dictionary:
+	return get_planet_state_at_progress(1.0)
+
+func set_approach_progress(p: float) -> void:
+	var state = get_planet_state_at_progress(p)
+	current_approach_progress = state["progress"]
+	
+	_set_param("planet_center_uv", state["center_uv"])
+	_set_param("planet_radius_uv", state["radius_uv"])
+	_set_param("planet_depth_split", state["depth_split"])
+	_set_param("foreground_occlusion", state["foreground_occlusion"])
 
 func _set_param(param_name: String, val: Variant) -> void:
 	if sky_material:

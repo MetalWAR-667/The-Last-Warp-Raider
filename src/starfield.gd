@@ -159,16 +159,35 @@ func set_music_player(player: AudioStreamPlayer) -> void:
 
 func set_stage_1_active(active: bool) -> void:
 	is_stage_1_active = active
-	if world_environment_ref and world_environment_ref.environment:
-		var env = world_environment_ref.environment
-		if active:
+	if not world_environment_ref:
+		_find_world_environment()
+		
+	if active:
+		if world_environment_ref and world_environment_ref.environment:
+			var env = world_environment_ref.environment
+			var sky = Sky.new()
+			sky.sky_material = sky_material
+			sky.process_mode = Sky.PROCESS_MODE_REALTIME
 			env.background_mode = Environment.BG_SKY
-		else:
-			env.background_mode = Environment.BG_COLOR
-			env.background_color = Color(0.015, 0.02, 0.05, 1.0)
-	
+			env.sky = sky
+			env.glow_enabled = true
+		if multimesh_instance:
+			multimesh_instance.visible = true
+			set_multimesh_alpha(1.0)
+		accumulated_time = 0.0
+		set_wave_speed_for_wave(0, true)
+
+func set_multimesh_visible(is_vis: bool) -> void:
 	if multimesh_instance:
-		multimesh_instance.visible = true
+		multimesh_instance.visible = is_vis
+		if is_vis:
+			set_multimesh_alpha(1.0)
+
+func set_multimesh_alpha(alpha: float) -> void:
+	if multimesh_instance and multimesh_instance.material_override:
+		var a = clampf(alpha, 0.0, 1.0)
+		multimesh_instance.material_override.albedo_color = Color(a, a, a, 1.0)
+		multimesh_instance.visible = (a > 0.001)
 
 func set_wave_speed_for_wave(wave_idx: int, immediate: bool = false) -> void:
 	if not STAGE_1_WAVE_SPEEDS.has(wave_idx):
