@@ -400,6 +400,23 @@ Implemented first coherent production audio feedback layer with offline synthesi
   - Zero changes to weapon logic, power progression math, survival thresholds, or combat balance.
 - **Verification:** Headless integration test suite and campaign runtime passed cleanly (exit code 0).
 
+### Stage 1 Starfield Profile 1 / DEF Production Integration
+
+Promoted the manually approved Stage 1 starfield configuration from the Visual Lab into production gameplay:
+- **Authoritative Stage 1 Forward Depth Shader (`src/stage1_starfield.gdshader`):**
+  - Fullscreen spatial quad implementation based on Hazel Quantock's CC0 `Interstellar` algorithm.
+  - Frozen Profile 1 / DEF values: Density = 1.00, Streak Length = 1.30, Depth Range = 49.0, Brightness = 2.65, Chromatic Separation = 1.55, Calm Softness = 0.75, Peripheral Intensity = 1.55, Master Intensity = 0.90.
+- **Stage 1 Music Clock Synchronization (160 BPM / 1 BAR):**
+  - Consumes existing production `AudioStreamPlayer` playing `Wireframe Overdrive.ogg`.
+  - Modulates Calm Radius between $0.74 \leftrightarrow 1.00$ over 1.5s (1 bar) via smooth sinusoidal breathing curve.
+- **Authoritative Stage 1 Wave Speed Progression:**
+  - Wave 1 = 1.05 | Wave 2 = 1.18 | Wave 3 = 1.32 | Wave 4 = 1.48.
+  - Smooth 1.5s cosine ease-in/out transitions between wave speeds.
+  - Chromatic Separation remains fixed at 1.55 across all of Stage 1.
+- **Seamless Run Intro & Stage Transition Integration:**
+  - Continuous music phase and starfield motion from $t = 0.0$ through the 13s Run Intro into Wave 1 without snapping or phase jumps.
+  - Preserved backward compatibility for Stage 2/3 transitions and Hero Moments via dual shader/MultiMesh controller in `Starfield`.
+
 ## ACTIVE
 
 ### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT

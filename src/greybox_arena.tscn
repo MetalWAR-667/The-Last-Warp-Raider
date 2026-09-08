@@ -102,8 +102,8 @@ fov = 65.0
 
 [node name="Starfield" type="Node3D" parent="." unique_id=1716180430]
 script = ExtResource("5_starfield")
-star_count = 500
-base_speed = 38.0
+star_count = 120
+base_speed = 14.0
 
 [node name="CelestialBody" parent="." unique_id=457201994 instance=ExtResource("6_planet")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4, -130)

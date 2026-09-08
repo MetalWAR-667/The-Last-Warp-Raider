@@ -95,6 +95,9 @@ func _ready() -> void:
 		music_player.volume_db = -4.0
 		add_child(music_player)
 	
+	if starfield:
+		starfield.set_music_player(music_player)
+	
 	reticle_3d_mat = StandardMaterial3D.new()
 	reticle_3d_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	reticle_3d_mat.albedo_color = Color(0.4, 2.5, 1.0, 0.9)
@@ -144,6 +147,8 @@ func _start_stage(new_stage: StageID) -> void:
 			max_waves_in_stage = 4
 			target_fov = 65.0
 			if starfield:
+				starfield.set_stage_1_active(true)
+				starfield.set_wave_speed_for_wave(0, true)
 				starfield.set_warp_speed(38.0, 2.0)
 			if celestial_body:
 				celestial_body.visible = false
@@ -157,6 +162,7 @@ func _start_stage(new_stage: StageID) -> void:
 			max_waves_in_stage = 4
 			target_fov = 68.0
 			if starfield:
+				starfield.set_stage_1_active(false)
 				starfield.set_warp_speed(45.0, 2.0)
 			if celestial_body:
 				celestial_body.visible = true
@@ -169,6 +175,7 @@ func _start_stage(new_stage: StageID) -> void:
 			max_waves_in_stage = 4
 			target_fov = 76.0
 			if starfield:
+				starfield.set_stage_1_active(false)
 				starfield.set_warp_speed(140.0, 3.0)
 			if celestial_body:
 				celestial_body.visible = false
@@ -308,6 +315,9 @@ func _play_music(stream: AudioStream) -> void:
 		music_player.name = "MusicPlayer"
 		music_player.volume_db = -4.0
 		add_child(music_player)
+	
+	if starfield:
+		starfield.set_music_player(music_player)
 	music_player.stop()
 	music_player.stream = stream
 	if is_inside_tree() and music_player.is_inside_tree():
@@ -546,6 +556,10 @@ func _start_wave(wave_index: int) -> void:
 	
 	# Clear previous wave targets
 	_clear_targets()
+	
+	# Update Stage 1 starfield wave speed with 1.5s smooth transition
+	if current_stage == StageID.STAGE_1_DEEP_SPACE and starfield:
+		starfield.set_wave_speed_for_wave(wave_index, false)
 	
 	# Spawn authored Wave composition based on Stage + Wave
 	match current_stage:
