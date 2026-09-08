@@ -102,8 +102,6 @@ fov = 65.0
 
 [node name="Starfield" type="Node3D" parent="." unique_id=1716180430]
 script = ExtResource("5_starfield")
-star_count = 120
-base_speed = 14.0
 
 [node name="CelestialBody" parent="." unique_id=457201994 instance=ExtResource("6_planet")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4, -130)
@@ -124,10 +122,12 @@ mesh = SubResource("TorusMesh_reticle")
 
 [node name="DepthGridFloor" type="MeshInstance3D" parent="." unique_id=496364416]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -12, -40)
+visible = false
 mesh = SubResource("PlaneMesh_floor")
 
 [node name="DepthGridCeiling" type="MeshInstance3D" parent="." unique_id=1422203539]
 transform = Transform3D(1, 0, 0, 0, -1, 8.74228e-08, 0, -8.74228e-08, -1, 0, 12, -40)
+visible = false
 mesh = SubResource("PlaneMesh_ceiling")
 
 [node name="Targets" type="Node3D" parent="." unique_id=485618067]
