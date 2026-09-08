@@ -1,0 +1,1526 @@
+[gd_scene format=3 uid="uid://l6gemcw2ijwg"]
+
+[ext_resource type="Script" uid="uid://c3wfw22tja3ig" path="res://art_tests/stage3_psychedelic_field_lab.gd" id="1_labgd"]
+[ext_resource type="Shader" uid="uid://cjrdxevvacmxp" path="res://art_tests/stage2_volcanic_planet.gdshader" id="2_plntsh"]
+[ext_resource type="Texture2D" uid="uid://dunrlgqgp2u7f" path="res://assets/Textures/volcanic_planet.png" id="3_plnttex"]
+[ext_resource type="Shader" uid="uid://b7ahpmv7yb1a3" path="res://art_tests/stage3_psychedelic_field.gdshader" id="4_skysh"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("4_skysh")
+shader_parameter/field_enabled = true
+shader_parameter/background_opacity = 0.55
+shader_parameter/pocket_strength = 0.65
+shader_parameter/large_scale = 1.25
+shader_parameter/medium_scale = 2.5
+shader_parameter/field_drift_speed = 0.35
+shader_parameter/deformation_speed = 0.45
+shader_parameter/deformation_amount = 0.75
+shader_parameter/depth_parallax = 0.55
+shader_parameter/curve_influence = 0.45
+shader_parameter/color_saturation = 1.3
+shader_parameter/field_brightness = 1.05
+shader_parameter/sparse_hdr_accent = 0.65
+shader_parameter/color_phase_speed = 0.25
+shader_parameter/layer_separation = 1.0
+shader_parameter/deep_base_color = Color(0.02, 0.01, 0.05, 1)
+shader_parameter/violet_color = Color(0.42, 0.05, 0.78, 1)
+shader_parameter/magenta_color = Color(0.85, 0.08, 0.55, 1)
+shader_parameter/blue_color = Color(0.08, 0.22, 0.88, 1)
+shader_parameter/cyan_accent = Color(0.2, 0.9, 0.95, 1)
+shader_parameter/u_time = 0.0
+shader_parameter/curve_offset = Vector2(0, 0)
+
+[sub_resource type="Sky" id="Sky_psychedelic"]
+sky_material = SubResource("ShaderMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_field"]
+background_mode = 2
+sky = SubResource("Sky_psychedelic")
+glow_enabled = true
+glow_intensity = 0.95
+glow_strength = 1.05
+glow_bloom = 0.22
+glow_blend_mode = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_planet"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_planet"]
+shader = ExtResource("2_plntsh")
+shader_parameter/planet_texture = ExtResource("3_plnttex")
+shader_parameter/light_direction = Vector3(-0.75, 0.45, 0.55)
+shader_parameter/atmo_rim_color = Color(0.2, 0.7, 1.4, 1)
+shader_parameter/lava_glow_color = Color(2.5, 0.9, 0.1, 1)
+shader_parameter/halo_color = Color(0.1, 0.35, 0.8, 0.4)
+shader_parameter/rim_power = 2.5
+shader_parameter/rim_intensity = 2.2
+shader_parameter/planet_glow_intensity = 1.4
+shader_parameter/halo_intensity = 1.2
+shader_parameter/halo_radius = 1.28
+shader_parameter/halo_softness = 0.4
+shader_parameter/night_ambient = 0.08
+shader_parameter/planet_opacity = 1.0
+shader_parameter/edge_fade = 0.02
+shader_parameter/u_time = 0.0
+shader_parameter/planet_breath_amount = 0.12
+shader_parameter/planet_breath_speed = 0.25
+shader_parameter/lava_emission_base = 1.4
+shader_parameter/lava_pulse_amount = 0.25
+shader_parameter/lava_pulse_speed = 0.55
+shader_parameter/lava_selectivity = 1.6
+shader_parameter/show_lava_mask = false
+
+[node name="Stage3PsychedelicFieldLab" type="Node3D" unique_id=1462409043]
+script = ExtResource("1_labgd")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=110852386]
+environment = SubResource("Environment_field")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1218437570]
+fov = 68.0
+
+[node name="StructuresRoot" type="Node3D" parent="." unique_id=292903900]
+
+[node name="DestinationPlanet" type="MeshInstance3D" parent="." unique_id=758145268]
+transform = Transform3D(35, 0, 0, 0, 35, 0, 0, 0, 35, 12, -8, -75)
+mesh = SubResource("QuadMesh_planet")
+surface_material_override/0 = SubResource("ShaderMaterial_planet")
+
+[node name="FlowParticles" type="MultiMeshInstance3D" parent="." unique_id=1041610468]
+
+[node name="ReadabilityLayer" type="Control" parent="." unique_id=303019363]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CrosshairH" type="ColorRect" parent="ReadabilityLayer" unique_id=1538145517]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -30.0
+offset_top = -1.0
+offset_right = 30.0
+offset_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.2, 0.2, 0.6)
+
+[node name="CrosshairV" type="ColorRect" parent="ReadabilityLayer" unique_id=1458933498]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1.0
+offset_top = -30.0
+offset_right = 1.0
+offset_bottom = 30.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.2, 0.2, 0.6)
+
+[node name="ShipBox" type="ReferenceRect" parent="ReadabilityLayer" unique_id=1260468813]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -25.0
+offset_right = 40.0
+offset_bottom = 25.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+border_color = Color(0.2, 1, 0.4, 0.5)
+border_width = 1.5
+editor_only = false
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1051295324]
+
+[node name="Panel" type="Panel" parent="UI" unique_id=845590986]
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 537.0
+offset_bottom = 710.0
+
+[node name="VBox" type="VBoxContainer" parent="UI/Panel" unique_id=1571270434]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="UI/Panel/VBox" unique_id=1376828175]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 14
+text = "STAGE 3 VISUAL LAB V: PSYCHEDELIC FIELD"
+
+[node name="DebugLabel" type="Label" parent="UI/Panel/VBox" unique_id=2077272022]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Diagnostics..."
+
+[node name="HSeparator1" type="HSeparator" parent="UI/Panel/VBox" unique_id=44003563]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="UI/Panel/VBox" unique_id=2046753821]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="UI/Panel/VBox/Scroll" unique_id=1362908837]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="HdrFdSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1831722905]
+layout_mode = 2
+
+[node name="HdrFdSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1971093439]
+layout_mode = 2
+
+[node name="LblFieldEnabled" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1271192222]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Field Enabled"
+
+[node name="CheckFieldEnabled" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1607575664]
+layout_mode = 2
+button_pressed = true
+text = "Enabled"
+
+[node name="ValFieldEnabled" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1134708243]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ON"
+
+[node name="LblBgOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1540105437]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Background Opacity"
+
+[node name="SliderBgOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1387253002]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.02
+value = 0.56
+
+[node name="ValBgOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1610729637]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.55"
+
+[node name="LblPocketStrength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2131513890]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Pocket Strength"
+
+[node name="SliderPocketStrength" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=367214620]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.65
+
+[node name="ValPocketStrength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=761465866]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.65"
+
+[node name="LblLargeScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1633770686]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Large Scale"
+
+[node name="SliderLargeScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=878936163]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 5.0
+step = 0.05
+value = 1.25
+
+[node name="ValLargeScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=136727488]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.25"
+
+[node name="LblMediumScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1614586453]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Medium Scale"
+
+[node name="SliderMediumScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1949127057]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 8.0
+step = 0.1
+value = 2.5
+
+[node name="ValMediumScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1498444349]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.50"
+
+[node name="LblFieldDrift" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=717373177]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Field Drift Speed"
+
+[node name="SliderFieldDrift" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=430256688]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.05
+value = 0.35
+
+[node name="ValFieldDrift" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1055350624]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.35"
+
+[node name="LblDefSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1684772387]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Deform Speed"
+
+[node name="SliderDefSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=451253335]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.05
+value = 0.45
+
+[node name="ValDefSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1871307650]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.45"
+
+[node name="LblDefAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1960432258]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Deform Amount"
+
+[node name="SliderDefAmount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1593866853]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.5
+step = 0.05
+value = 0.75
+
+[node name="ValDefAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1953893191]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.75"
+
+[node name="LblDepthParallax" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2103275553]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Depth Parallax"
+
+[node name="SliderDepthParallax" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1754979135]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.55
+
+[node name="ValDepthParallax" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1862301650]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.55"
+
+[node name="LblCurveInfluence" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1299149684]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curve Influence"
+
+[node name="SliderCurveInfluence" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1005601566]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.45
+
+[node name="ValCurveInfluence" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=647984310]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.45"
+
+[node name="LblColorSat" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=638486682]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Color Saturation"
+
+[node name="SliderColorSat" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=94218436]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.5
+step = 0.05
+value = 1.3
+
+[node name="ValColorSat" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=32113790]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.30"
+
+[node name="LblFieldBrightness" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1489346891]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Field Brightness"
+
+[node name="SliderFieldBrightness" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=569752102]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.5
+step = 0.05
+value = 1.05
+
+[node name="ValFieldBrightness" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=868120378]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.05"
+
+[node name="LblHdrAccent" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=545018947]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Sparse HDR Accent"
+
+[node name="SliderHdrAccent" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=70055177]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.05
+value = 0.65
+
+[node name="ValHdrAccent" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1481493268]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.65"
+
+[node name="LblColorPhaseSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1122022711]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Color Phase Speed"
+
+[node name="SliderColorPhaseSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1898144071]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.25
+
+[node name="ValColorPhaseSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=990590979]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.25"
+
+[node name="LblLayerSeparation" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1010548061]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Layer Separation"
+
+[node name="SliderLayerSeparation" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=829417692]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 1.0
+
+[node name="ValLayerSeparation" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1266640707]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Deep Base Color"
+
+[node name="PickerDeepBase" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1202553930]
+layout_mode = 2
+color = Color(0.02, 0.01, 0.05, 1)
+edit_alpha = false
+
+[node name="ValDeepBase" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=820136243]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "05030d"
+
+[node name="LblViolet" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=866862893]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Violet Color"
+
+[node name="PickerViolet" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=196033424]
+layout_mode = 2
+color = Color(0.42, 0.05, 0.78, 1)
+edit_alpha = false
+
+[node name="ValViolet" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2097696225]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "6b0dc7"
+
+[node name="LblMagenta" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1760697712]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Magenta Color"
+
+[node name="PickerMagenta" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=236351981]
+layout_mode = 2
+color = Color(0.85, 0.08, 0.55, 1)
+edit_alpha = false
+
+[node name="ValMagenta" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1624057586]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "d9158c"
+
+[node name="LblBlue" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1449075171]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Blue Color"
+
+[node name="PickerBlue" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=187347602]
+layout_mode = 2
+color = Color(0.08, 0.22, 0.88, 1)
+edit_alpha = false
+
+[node name="ValBlue" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1542338379]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1438e0"
+
+[node name="LblCyanAccent" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=353788535]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Cyan Accent"
+
+[node name="PickerCyanAccent" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=504529599]
+layout_mode = 2
+color = Color(0.2, 0.9, 0.95, 1)
+edit_alpha = false
+
+[node name="ValCyanAccent" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=457015367]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- SPATIAL FOUNDATION --"
+
+[node name="HdrSpSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1162765862]
+layout_mode = 2
+
+[node name="HdrSpSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=690250208]
+layout_mode = 2
+
+[node name="LblCurvatureAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1838029841]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curvature Amount"
+
+[node name="SliderCurvatureAmount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=89204299]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.05
+value = 1.75
+
+[node name="ValCurvatureAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=493788653]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.75"
+
+[node name="LblHorizCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1343157513]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Horiz Curvature"
+
+[node name="SliderHorizCurvature" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=46232665]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -3.0
+max_value = 3.0
+step = 0.05
+value = 1.7000000000000002
+
+[node name="ValHorizCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=512600720]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.70"
+
+[node name="LblVertCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=58420864]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Vert Curvature"
+
+[node name="SliderVertCurvature" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1837740976]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -3.0
+max_value = 3.0
+step = 0.05
+value = -0.5
+
+[node name="ValVertCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1221294229]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-0.50"
+
+[node name="LblCurveFreq" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1903339913]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curve Frequency"
+
+[node name="SliderCurveFreq" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1204323480]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 4.0
+step = 0.05
+value = 2.4000000000000004
+
+[node name="ValCurveFreq" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1626911948]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.40"
+
+[node name="LblTorsion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1201373080]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Torsion"
+
+[node name="SliderTorsion" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=556837383]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -3.0
+max_value = 3.0
+step = 0.05
+value = -0.20000000000000018
+
+[node name="ValTorsion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=860228651]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-0.20"
+
+[node name="LblAsymmetry" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1586870009]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Asymmetry"
+
+[node name="SliderAsymmetry" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1142075019]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.1
+
+[node name="ValAsymmetry" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=599757513]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.10"
+
+[node name="LblCorridorRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1315186731]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Corridor Radius"
+
+[node name="SliderCorridorRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1838055902]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 2.0
+max_value = 16.0
+step = 0.5
+value = 7.0
+
+[node name="ValCorridorRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1340763545]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "7.00"
+
+[node name="LblStructureCount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2035885969]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Structure Count"
+
+[node name="SliderStructureCount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1354740839]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 3.0
+max_value = 24.0
+value = 10.0
+
+[node name="ValStructureCount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=882460561]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "10"
+
+[node name="LblFlowSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1457879100]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Corridor Speed"
+
+[node name="SliderFlowSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1848575370]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 6.0
+step = 0.1
+value = 2.4000000000000004
+
+[node name="ValFlowSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1602661565]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.40"
+
+[node name="LblDepthLength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=178883963]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Depth Length"
+
+[node name="SliderDepthLength" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1166892779]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 30.0
+max_value = 150.0
+step = 5.0
+value = 85.0
+
+[node name="ValDepthLength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=640329246]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- STRUCTURE LANGUAGE --"
+
+[node name="HdrStSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=517940720]
+layout_mode = 2
+
+[node name="HdrStSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1119967857]
+layout_mode = 2
+
+[node name="LblRibbonWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=526417708]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Ribbon Width"
+
+[node name="SliderRibbonWidth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=180108240]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.4
+max_value = 6.0
+step = 0.1
+value = 2.0
+
+[node name="ValRibbonWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2121064652]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.00"
+
+[node name="LblWidthVar" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1642058747]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Width Variation"
+
+[node name="SliderWidthVar" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=776262516]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.5
+step = 0.05
+value = 0.55
+
+[node name="ValWidthVar" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1745368383]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.55"
+
+[node name="LblTaper" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=597319882]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Taper"
+
+[node name="SliderTaper" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1522990745]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -1.0
+max_value = 1.0
+step = 0.05
+value = -0.5
+
+[node name="ValTaper" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=98602374]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-0.50"
+
+[node name="LblStructFrag" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1237865684]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Fragmentation"
+
+[node name="SliderStructFrag" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1180222677]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.1
+
+[node name="ValStructFrag" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1266177685]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.10"
+
+[node name="LblFacetAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=554853887]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Facet Amount"
+
+[node name="SliderFacetAmount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=984048747]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.25
+
+[node name="ValFacetAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1504500319]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.25"
+
+[node name="LblBodyVisibility" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=772977640]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Body Visibility"
+
+[node name="SliderBodyVisibility" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=634864919]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.4
+
+[node name="ValBodyVisibility" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1803587256]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.40"
+
+[node name="LblEdgeIrreg" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1265027931]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Edge Irregularity"
+
+[node name="SliderEdgeIrregularity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=877860905]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.45
+
+[node name="ValEdgeIrreg" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1967580787]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- ENERGY LANGUAGE --"
+
+[node name="HdrEnSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1641600799]
+layout_mode = 2
+
+[node name="HdrEnSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1982918323]
+layout_mode = 2
+
+[node name="LblCoreWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=732225237]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Core Width"
+
+[node name="SliderCoreWidth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2029785908]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.01
+max_value = 0.3
+step = 0.01
+value = 0.04
+
+[node name="ValCoreWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1607177722]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.04"
+
+[node name="LblCoreIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1669090746]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Core Intensity"
+
+[node name="SliderCoreIntensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1301811768]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 6.0
+step = 0.1
+value = 2.0
+
+[node name="ValCoreIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1228664437]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.0"
+
+[node name="LblHaloWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2092170338]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Halo Width"
+
+[node name="SliderHaloWidth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=358372511]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.02
+max_value = 0.4
+step = 0.01
+value = 0.11
+
+[node name="ValHaloWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2104942405]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.11"
+
+[node name="LblHaloIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=589930146]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Halo Intensity"
+
+[node name="SliderHaloIntensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1677839372]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 6.0
+step = 0.1
+value = 2.5
+
+[node name="ValHaloIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1046721844]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.50"
+
+[node name="LblEdgeActivity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=525710956]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Edge Activity"
+
+[node name="SliderEdgeActivity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=115959333]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.05
+value = 1.25
+
+[node name="ValEdgeActivity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1842943638]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.25"
+
+[node name="LblEnergySegLen" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1552389988]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Segment Length"
+
+[node name="SliderEnergySegLen" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2120879855]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.25
+
+[node name="ValEnergySegLen" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1968781239]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.25"
+
+[node name="LblEnergySpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=639184025]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Energy Speed"
+
+[node name="SliderEnergySpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=928060382]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 6.0
+step = 0.1
+value = 2.8000000000000003
+
+[node name="ValEnergySpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=295206704]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.80"
+
+[node name="LblCoreLocalization" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=620953615]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Core Localization"
+
+[node name="SliderCoreLocalization" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1746326551]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.45
+
+[node name="ValCoreLocalization" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1563729324]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.45"
+
+[node name="LblNearBoost" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1616601433]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Near Boost"
+
+[node name="SliderNearBoost" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2085918563]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4.0
+step = 0.1
+value = 2.0
+
+[node name="ValNearBoost" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=620089661]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.00"
+
+[node name="LblFresnelBoost" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1119446678]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Fresnel Boost"
+
+[node name="SliderFresnelBoost" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2080490543]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3.0
+step = 0.1
+value = 1.2
+
+[node name="ValFresnelBoost" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1529337970]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.20"
+
+[node name="LblVeinStrength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=872451654]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Vein Strength"
+
+[node name="SliderVeinStrength" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=166759148]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2.0
+step = 0.05
+value = 0.9
+
+[node name="ValVeinStrength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1712390120]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Core Color"
+
+[node name="PickerCore" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=85797035]
+layout_mode = 2
+color = Color(0.27, 0.98, 1, 1)
+edit_alpha = false
+
+[node name="ValCore" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=589510007]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "46f9ff"
+
+[node name="LblEnergyA" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1091359420]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Energy Color A"
+
+[node name="PickerEnergyA" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1556922989]
+layout_mode = 2
+color = Color(0.08, 0.1, 0.79, 1)
+edit_alpha = false
+
+[node name="ValEnergyA" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1712546551]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1518c9"
+
+[node name="LblEnergyB" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=222515075]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Energy Color B"
+
+[node name="PickerEnergyB" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1433166770]
+layout_mode = 2
+color = Color(0.48, 0.08, 0.93, 1)
+edit_alpha = false
+
+[node name="ValEnergyB" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1180373118]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- FLOW PARTICLES --"
+
+[node name="HdrPtSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=400715801]
+layout_mode = 2
+
+[node name="HdrPtSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=216880401]
+layout_mode = 2
+
+[node name="LblPartEnabled" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1163405040]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particles Enabled"
+
+[node name="CheckParticleEnabled" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid" unique_id=579599387]
+layout_mode = 2
+button_pressed = true
+text = "Flow Active"
+
+[node name="ValParticleEnabled" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=35648964]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ON"
+
+[node name="LblPartCount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=565625688]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particle Count"
+
+[node name="SliderParticleCount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=624009624]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 300.0
+step = 5.0
+value = 110.0
+
+[node name="ValParticleCount" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1799703215]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "110"
+
+[node name="LblPartSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1443710746]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particle Speed"
+
+[node name="SliderParticleSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=107477573]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 8.0
+step = 0.1
+value = 2.6
+
+[node name="ValParticleSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1440035102]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.60"
+
+[node name="LblDepthAccel" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1004148178]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Depth Acceleration"
+
+[node name="SliderDepthAccel" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=423421089]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 3.0
+step = 0.05
+value = 1.35
+
+[node name="ValDepthAccel" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1084413650]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.35"
+
+[node name="LblCurveAdh" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1682200992]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curve Adherence"
+
+[node name="SliderCurveAdherence" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=357468729]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.5
+step = 0.05
+value = 0.95
+
+[node name="ValCurveAdherence" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1898826852]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.95"
+
+[node name="LblFlowSpread" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1398078027]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Flow Spread"
+
+[node name="SliderFlowSpread" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=407721235]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.2
+
+[node name="ValFlowSpread" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=266448302]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.20"
+
+[node name="LblDrift" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1776458507]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Local Drift"
+
+[node name="SliderDrift" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1686724334]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.5
+step = 0.05
+value = 0.35
+
+[node name="ValDrift" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1839674931]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.35"
+
+[node name="LblFarSize" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1770837842]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Far Point Size"
+
+[node name="SliderFarSize" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1774535127]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 1.0
+step = 0.01
+value = 0.22000000000000003
+
+[node name="ValFarSize" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=896013760]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.22"
+
+[node name="LblNearLength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=621972332]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Near Filament Len"
+
+[node name="SliderNearLength" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=436161975]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 8.0
+step = 0.1
+value = 3.2
+
+[node name="ValNearLength" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=830511465]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "3.20"
+
+[node name="LblFilamentWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=918972920]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Filament Width"
+
+[node name="SliderFilamentWidth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=87231448]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.02
+max_value = 0.5
+step = 0.01
+value = 0.1
+
+[node name="ValFilamentWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1734325720]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.10"
+
+[node name="LblPartIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=171363036]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particle Intensity"
+
+[node name="SliderParticleIntensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=239974719]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 6.0
+step = 0.1
+value = 2.2
+
+[node name="ValParticleIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1093063434]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.20"
+
+[node name="LblNearPartBoost" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=879733751]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Near Pass Boost"
+
+[node name="SliderNearParticleBoost" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=940822711]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 5.0
+step = 0.1
+value = 2.4
+
+[node name="ValNearPartBoost" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1985306040]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particle Color A"
+
+[node name="PickerPartA" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1174357812]
+layout_mode = 2
+color = Color(0.08, 0.1, 0.79, 1)
+edit_alpha = false
+
+[node name="ValPartA" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1722443340]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1518c9"
+
+[node name="LblPartB" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=686742692]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particle Color B"
+
+[node name="PickerPartB" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=265713487]
+layout_mode = 2
+color = Color(0.48, 0.08, 0.93, 1)
+edit_alpha = false
+
+[node name="ValPartB" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1700386002]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "7b14ed"
+
+[node name="LblPartAccent" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1905841137]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Particle Accent"
+
+[node name="PickerPartAccent" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1288704329]
+layout_mode = 2
+color = Color(0.27, 0.98, 1, 1)
+edit_alpha = false
+
+[node name="ValPartAccent" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1414961620]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- DESTINATION PLANET --"
+
+[node name="HdrDestSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=867349236]
+layout_mode = 2
+
+[node name="HdrDestSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1171974405]
+layout_mode = 2
+
+[node name="LblDestVis" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=742159490]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Destination Vis"
+
+[node name="CheckDestVisible" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid" unique_id=18009925]
+layout_mode = 2
+button_pressed = true
+text = "Visible"
+
+[node name="ValDestVis" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1047645184]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ON"
+
+[node name="LblDestX" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1332869623]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Planet X"
+
+[node name="SliderDestX" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1792239700]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -40.0
+max_value = 40.0
+step = 0.5
+value = 12.0
+
+[node name="ValDestX" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=328155250]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "12.0"
+
+[node name="LblDestY" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1131353393]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Planet Y"
+
+[node name="SliderDestY" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=200558]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -40.0
+max_value = 40.0
+step = 0.5
+value = -8.0
+
+[node name="ValDestY" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1158438819]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-8.0"
+
+[node name="LblDestZ" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1705427825]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Planet Z"
+
+[node name="SliderDestZ" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=412705249]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -150.0
+max_value = -20.0
+value = -75.0
+
+[node name="ValDestZ" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=686285293]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-75.0"
+
+[node name="LblDestScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=881261047]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Planet Scale"
+
+[node name="SliderDestScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1243139800]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.0
+
+[node name="ValDestScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=532398530]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- DIAGNOSTICS --"
+
+[node name="HdrDgSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1802683661]
+layout_mode = 2
+
+[node name="HdrDgSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=751145493]
+layout_mode = 2
+
+[node name="LblDiagMode" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1372838232]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Diagnostic Mode"
+
+[node name="OptDiagMode" type="OptionButton" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1586106038]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+selected = 0
+item_count = 4
+popup/item_0/text = "FULL COMPOSITE"
+popup/item_0/id = 0
+popup/item_1/text = "BACKGROUND ONLY"
+popup/item_1/id = 1
+popup/item_2/text = "CORRIDOR ONLY"
+popup/item_2/id = 2
+popup/item_3/text = "PARTICLES ONLY"
+popup/item_3/id = 3
+
+[node name="ValDiagMode" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1824295491]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "FULL"
+
+[node name="LblReadOverlay" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=665281041]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Combat Overlay"
+
+[node name="CheckReadability" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1918296101]
+layout_mode = 2
+button_pressed = true
+text = "Combat Core"
+
+[node name="ValReadOverlay" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1889767835]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ON"
+
+[node name="HSeparator2" type="HSeparator" parent="UI/Panel/VBox" unique_id=1639354025]
+layout_mode = 2
+
+[node name="ActionRow1" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=1552456881]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnPause" type="Button" parent="UI/Panel/VBox/ActionRow1" unique_id=1504254924]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Pause"
+
+[node name="BtnReset" type="Button" parent="UI/Panel/VBox/ActionRow1" unique_id=150741574]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Reset Defaults"
+
+[node name="ActionRow2" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=336227873]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnPresetVeil" type="Button" parent="UI/Panel/VBox/ActionRow2" unique_id=1625241934]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "VEIL"
+
+[node name="BtnPresetPsychedelic" type="Button" parent="UI/Panel/VBox/ActionRow2" unique_id=1462251733]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "PSYCHEDELIC"
+
+[node name="BtnPresetMinter" type="Button" parent="UI/Panel/VBox/ActionRow2" unique_id=640363173]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "MINTER"
+
+[node name="BtnCopyProfile" type="Button" parent="UI/Panel/VBox/ActionRow2" unique_id=308506930]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "COPY PROFILE"
+
+[node name="ProfileText" type="TextEdit" parent="UI/Panel/VBox" unique_id=2074089779]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+editable = false
+wrap_mode = 1

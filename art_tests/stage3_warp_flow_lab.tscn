@@ -1,0 +1,987 @@
+﻿[gd_scene format=3]
+
+[ext_resource type="Script" path="res://art_tests/stage3_warp_flow_lab.gd" id="1_labgd"]
+[ext_resource type="Shader" path="res://art_tests/stage3_warp_flow.gdshader" id="2_warpsh"]
+[ext_resource type="Shader" path="res://art_tests/stage2_volcanic_planet.gdshader" id="3_plntsh"]
+[ext_resource type="Texture2D" path="res://assets/Textures/volcanic_planet.png" id="4_plnttex"]
+[ext_resource type="Script" path="res://art_tests/stage3_curve_guide.gd" id="5_guidegd"]
+
+[sub_resource type="Environment" id="Environment_wx7am"]
+background_mode = 1
+glow_enabled = true
+glow_intensity = 0.85
+glow_strength = 1.1
+glow_bloom = 0.25
+glow_blend_mode = 0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_far"]
+shader = ExtResource("2_warpsh")
+shader_parameter/u_time = 0.0
+shader_parameter/flow_speed = 1.6
+shader_parameter/depth_range = 45.0
+shader_parameter/layer_slices = 24
+shader_parameter/slice_depth_min = 0.5
+shader_parameter/slice_depth_max = 1.0
+shader_parameter/curvature_amount = 1.0
+shader_parameter/curvature_speed = 0.8
+shader_parameter/curve_scale = 1.2
+shader_parameter/horizontal_curvature = 0.8
+shader_parameter/vertical_curvature = -0.4
+shader_parameter/torsion = 0.75
+shader_parameter/structure_density = 1.2
+shader_parameter/structure_scale = 2.4
+shader_parameter/ribbon_width = 0.45
+shader_parameter/fragmentation = 0.85
+shader_parameter/faceting = 0.65
+shader_parameter/tunnel_radius = 2.2
+shader_parameter/tunnel_asymmetry = 0.45
+shader_parameter/calm_radius = 0.42
+shader_parameter/calm_softness = 0.45
+shader_parameter/peripheral_intensity = 1.6
+shader_parameter/emission = 2.8
+shader_parameter/master_intensity = 1.15
+shader_parameter/energy_bias = 0.0
+shader_parameter/base_dark_color = Color(0.02, 0.01, 0.06, 1)
+shader_parameter/energy_color_a = Color(0.12, 0.75, 1, 1)
+shader_parameter/energy_color_b = Color(0.55, 0.15, 0.95, 1)
+shader_parameter/hot_core_color = Color(0.95, 0.98, 1.4, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_planet"]
+shader = ExtResource("3_plntsh")
+shader_parameter/planet_texture = ExtResource("4_plnttex")
+shader_parameter/light_direction = Vector3(-0.75, 0.45, 0.55)
+shader_parameter/atmo_rim_color = Color(0.2, 0.7, 1.4, 1)
+shader_parameter/lava_glow_color = Color(2.5, 0.9, 0.1, 1)
+shader_parameter/halo_color = Color(0.1, 0.35, 0.8, 0.4)
+shader_parameter/rim_power = 2.5
+shader_parameter/rim_intensity = 2.2
+shader_parameter/planet_glow_intensity = 1.4
+shader_parameter/halo_intensity = 1.2
+shader_parameter/halo_radius = 1.28
+shader_parameter/halo_softness = 0.4
+shader_parameter/night_ambient = 0.08
+shader_parameter/planet_opacity = 1.0
+shader_parameter/edge_fade = 0.02
+shader_parameter/u_time = 0.0
+shader_parameter/planet_breath_amount = 0.12
+shader_parameter/planet_breath_speed = 0.25
+shader_parameter/lava_emission_base = 1.4
+shader_parameter/lava_pulse_amount = 0.25
+shader_parameter/lava_pulse_speed = 0.55
+shader_parameter/lava_selectivity = 1.6
+shader_parameter/show_lava_mask = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_near"]
+shader = ExtResource("2_warpsh")
+shader_parameter/u_time = 0.0
+shader_parameter/flow_speed = 1.6
+shader_parameter/depth_range = 45.0
+shader_parameter/layer_slices = 24
+shader_parameter/slice_depth_min = 0.0
+shader_parameter/slice_depth_max = 0.5
+shader_parameter/curvature_amount = 1.0
+shader_parameter/curvature_speed = 0.8
+shader_parameter/curve_scale = 1.2
+shader_parameter/horizontal_curvature = 0.8
+shader_parameter/vertical_curvature = -0.4
+shader_parameter/torsion = 0.75
+shader_parameter/structure_density = 1.2
+shader_parameter/structure_scale = 2.4
+shader_parameter/ribbon_width = 0.45
+shader_parameter/fragmentation = 0.85
+shader_parameter/faceting = 0.65
+shader_parameter/tunnel_radius = 2.2
+shader_parameter/tunnel_asymmetry = 0.45
+shader_parameter/calm_radius = 0.42
+shader_parameter/calm_softness = 0.45
+shader_parameter/peripheral_intensity = 1.6
+shader_parameter/emission = 2.8
+shader_parameter/master_intensity = 1.15
+shader_parameter/energy_bias = 0.0
+shader_parameter/base_dark_color = Color(0.02, 0.01, 0.06, 1)
+shader_parameter/energy_color_a = Color(0.12, 0.75, 1, 1)
+shader_parameter/energy_color_b = Color(0.55, 0.15, 0.95, 1)
+shader_parameter/hot_core_color = Color(0.95, 0.98, 1.4, 1)
+
+[node name="Stage3WarpFlowLab" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_labgd")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_wx7am")
+
+[node name="WarpFarRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_far")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="DestinationContainer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlanetRect" type="ColorRect" parent="DestinationContainer"]
+material = SubResource("ShaderMaterial_planet")
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 100.0
+offset_top = -120.0
+offset_right = 500.0
+offset_bottom = 280.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="WarpNearRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_near")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="CurveGuideLayer" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_guidegd")
+
+[node name="ReadabilityLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CrosshairH" type="ColorRect" parent="ReadabilityLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -30.0
+offset_top = -1.0
+offset_right = 30.0
+offset_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.2, 0.2, 0.6)
+
+[node name="CrosshairV" type="ColorRect" parent="ReadabilityLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1.0
+offset_top = -30.0
+offset_right = 1.0
+offset_bottom = 30.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.2, 0.2, 0.6)
+
+[node name="CombatCoreGuide" type="ReferenceRect" parent="ReadabilityLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -180.0
+offset_right = 180.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+border_color = Color(0.2, 0.8, 1, 0.35)
+border_width = 1.5
+editor_only = false
+
+[node name="PlayerShipRef" type="ColorRect" parent="ReadabilityLayer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -16.0
+offset_top = 100.0
+offset_right = 16.0
+offset_bottom = 132.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.3, 1, 0.4, 0.8)
+
+[node name="UI" type="MarginContainer" parent="."]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 440.0
+grow_vertical = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="Panel" type="PanelContainer" parent="UI"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="UI/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 1.8, 2.5, 1)
+theme_override_font_sizes/font_size = 15
+text = "STAGE 3 WARP FLOW LAB I"
+horizontal_alignment = 1
+
+[node name="DebugLabel" type="Label" parent="UI/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.9, 1, 0.8)
+theme_override_font_sizes/font_size = 11
+text = "Diagnostics..."
+
+[node name="HSeparator1" type="HSeparator" parent="UI/Panel/VBox"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="UI/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="UI/Panel/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="HdrFlow" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- FLOW & DEPTH --"
+
+[node name="HdrFlowSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrFlowSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblFlowSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Flow Speed"
+
+[node name="SliderFlowSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.1
+max_value = 5.0
+step = 0.05
+value = 1.6
+
+[node name="ValFlowSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.60"
+
+[node name="LblDepthRange" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Depth Range"
+
+[node name="SliderDepthRange" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 10.0
+max_value = 100.0
+step = 1.0
+value = 45.0
+
+[node name="ValDepthRange" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "45.0"
+
+[node name="LblLayerSlices" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Layer Slices"
+
+[node name="SliderLayerSlices" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 8.0
+max_value = 48.0
+step = 1.0
+value = 24.0
+
+[node name="ValLayerSlices" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "24"
+
+[node name="HdrCurve" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- CURVATURE & TORSION --"
+
+[node name="HdrCurveSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrCurveSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblCurvatureAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curvature Amount"
+
+[node name="SliderCurvatureAmount" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 3.0
+step = 0.05
+value = 1.0
+
+[node name="ValCurvatureAmount" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.00"
+
+[node name="LblCurvatureSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curvature Speed"
+
+[node name="SliderCurvatureSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 3.0
+step = 0.05
+value = 0.8
+
+[node name="ValCurvatureSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.80"
+
+[node name="LblCurveScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curve Scale"
+
+[node name="SliderCurveScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.1
+max_value = 4.0
+step = 0.05
+value = 1.2
+
+[node name="ValCurveScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.20"
+
+[node name="LblHorizCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Horizontal Curv"
+
+[node name="SliderHorizCurvature" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -2.0
+max_value = 2.0
+step = 0.05
+value = 0.8
+
+[node name="ValHorizCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.80"
+
+[node name="LblVertCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Vertical Curv"
+
+[node name="SliderVertCurvature" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -2.0
+max_value = 2.0
+step = 0.05
+value = -0.4
+
+[node name="ValVertCurvature" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-0.40"
+
+[node name="LblTorsion" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Torsion (Twist)"
+
+[node name="SliderTorsion" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -3.0
+max_value = 3.0
+step = 0.05
+value = 0.75
+
+[node name="ValTorsion" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.75"
+
+[node name="HdrStruct" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- STRUCTURAL CHARACTER --"
+
+[node name="HdrStructSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrStructSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblDensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Density"
+
+[node name="SliderDensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.2
+
+[node name="ValDensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.20"
+
+[node name="LblStructureScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Structure Scale"
+
+[node name="SliderStructureScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 6.0
+step = 0.1
+value = 2.4
+
+[node name="ValStructureScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.40"
+
+[node name="LblRibbonWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Ribbon Width"
+
+[node name="SliderRibbonWidth" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 0.95
+step = 0.02
+value = 0.45
+
+[node name="ValRibbonWidth" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.45"
+
+[node name="LblFragmentation" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Fragmentation"
+
+[node name="SliderFragmentation" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 2.0
+step = 0.05
+value = 0.85
+
+[node name="ValFragmentation" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.85"
+
+[node name="LblFaceting" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Faceting"
+
+[node name="SliderFaceting" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 1.0
+step = 0.05
+value = 0.65
+
+[node name="ValFaceting" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.65"
+
+[node name="LblTunnelRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Tunnel Radius"
+
+[node name="SliderTunnelRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.8
+max_value = 5.0
+step = 0.1
+value = 2.2
+
+[node name="ValTunnelRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.20"
+
+[node name="LblTunnelAsymmetry" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Tunnel Asymm"
+
+[node name="SliderTunnelAsymmetry" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 1.5
+step = 0.05
+value = 0.45
+
+[node name="ValTunnelAsymmetry" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.45"
+
+[node name="HdrReadability" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- READABILITY & RETINA --"
+
+[node name="HdrReadSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrReadSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblCalmRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Calm Radius"
+
+[node name="SliderCalmRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 1.5
+step = 0.02
+value = 0.42
+
+[node name="ValCalmRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.42"
+
+[node name="LblCalmSoftness" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Calm Softness"
+
+[node name="SliderCalmSoftness" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.01
+max_value = 1.0
+step = 0.02
+value = 0.45
+
+[node name="ValCalmSoftness" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.45"
+
+[node name="LblPeripheral" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Peripheral Int"
+
+[node name="SliderPeripheral" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 3.0
+step = 0.05
+value = 1.6
+
+[node name="ValPeripheral" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.60"
+
+[node name="LblEmission" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Emission"
+
+[node name="SliderEmission" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 6.0
+step = 0.1
+value = 2.8
+
+[node name="ValEmission" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "2.80"
+
+[node name="LblMaster" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Master Intensity"
+
+[node name="SliderMaster" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 3.0
+step = 0.05
+value = 1.15
+
+[node name="ValMaster" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.15"
+
+[node name="LblBias" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Energy Bias"
+
+[node name="SliderBias" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -1.0
+max_value = 1.0
+step = 0.05
+value = 0.0
+
+[node name="ValBias" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.00"
+
+[node name="HdrColors" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- COLORS --"
+
+[node name="HdrColSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrColSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblDark" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Base Dark"
+
+[node name="PickerDark" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+color = Color(0.02, 0.01, 0.06, 1)
+edit_alpha = false
+
+[node name="ValDark" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "05020f"
+
+[node name="LblEnergyA" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Energy A (Cyan)"
+
+[node name="PickerEnergyA" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+color = Color(0.12, 0.75, 1, 1)
+edit_alpha = false
+
+[node name="ValEnergyA" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1ebfff"
+
+[node name="LblEnergyB" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Energy B (Violet)"
+
+[node name="PickerEnergyB" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+color = Color(0.55, 0.15, 0.95, 1)
+edit_alpha = false
+
+[node name="ValEnergyB" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "8c26f2"
+
+[node name="LblHotCore" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Hot Core"
+
+[node name="PickerHotCore" type="ColorPickerButton" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+color = Color(0.95, 0.98, 1.4, 1)
+edit_alpha = false
+
+[node name="ValHotCore" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "f2faff"
+
+[node name="HdrDest" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- DESTINATION --"
+
+[node name="HdrDestSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrDestSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblDestVis" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Destination Vis"
+
+[node name="CheckDestVisible" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+button_pressed = true
+text = "Visible"
+
+[node name="ValDestVis" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ON"
+
+[node name="LblDestX" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Destination X"
+
+[node name="SliderDestX" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -600.0
+max_value = 600.0
+step = 5.0
+value = 160.0
+
+[node name="ValDestX" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "160"
+
+[node name="LblDestY" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Destination Y"
+
+[node name="SliderDestY" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -400.0
+max_value = 400.0
+step = 5.0
+value = -80.0
+
+[node name="ValDestY" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "-80"
+
+[node name="LblDestScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Dest Scale"
+
+[node name="SliderDestScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.0
+
+[node name="ValDestScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1.00"
+
+[node name="HdrLabDiag" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "-- LAB OVERLAYS --"
+
+[node name="HdrLabSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="HdrLabSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+
+[node name="LblReadOverlay" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Readability Overlay"
+
+[node name="CheckReadability" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+button_pressed = true
+text = "Combat Core"
+
+[node name="ValReadOverlay" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ON"
+
+[node name="LblGuideOverlay" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Curve Guide"
+
+[node name="CheckCurveGuide" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+button_pressed = false
+text = "Show Spine"
+
+[node name="ValGuideOverlay" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "OFF"
+
+[node name="HSeparator2" type="HSeparator" parent="UI/Panel/VBox"]
+layout_mode = 2
+
+[node name="ActionRow1" type="HBoxContainer" parent="UI/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnPause" type="Button" parent="UI/Panel/VBox/ActionRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Pause"
+
+[node name="BtnReset" type="Button" parent="UI/Panel/VBox/ActionRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Reset Defaults"
+
+[node name="ActionRow2" type="HBoxContainer" parent="UI/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnPresetCalm" type="Button" parent="UI/Panel/VBox/ActionRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "CALM"
+
+[node name="BtnPresetFlow" type="Button" parent="UI/Panel/VBox/ActionRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "FLOW"
+
+[node name="BtnPresetViolent" type="Button" parent="UI/Panel/VBox/ActionRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "VIOLENT"
+
+[node name="BtnCopyProfile" type="Button" parent="UI/Panel/VBox/ActionRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "COPY PROFILE"
+
+[node name="ProfileText" type="TextEdit" parent="UI/Panel/VBox"]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+editable = false
+wrap_mode = 1
