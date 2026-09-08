@@ -8,6 +8,7 @@
 [ext_resource type="AudioStream" uid="uid://c3js0tbdr2um7" path="res://assets/sound/voice/enemy_forces_approaching.wav" id="7_voice"]
 [ext_resource type="PackedScene" path="res://src/stage2_visuals.tscn" id="8_stage2_vis"]
 [ext_resource type="PackedScene" path="res://src/stage3_visuals.tscn" id="9_stage3_vis"]
+[ext_resource type="PackedScene" path="res://src/story_intro.tscn" id="10_story_intro"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -251,3 +252,6 @@ grow_horizontal = 2
 grow_vertical = 2
 text = "STAGE 1 — DEEP SPACE"
 horizontal_alignment = 1
+
+[node name="StoryIntro" parent="." instance=ExtResource("10_story_intro")]
+unique_id=2083941245

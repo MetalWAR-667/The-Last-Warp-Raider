@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drydvw6mwleap"
-path="res://.godot/imported/toroid.png-ce81ba46485db3b5721af959f965c545.ctex"
+uid="uid://lpemmo2s8sec"
+path="res://.godot/imported/intro_scene_2.png-769e9701f8cb9917690e457350decce5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Textures/toroid.png"
-dest_files=["res://.godot/imported/toroid.png-ce81ba46485db3b5721af959f965c545.ctex"]
+source_file="res://assets/Textures/intro/intro_scene_2.png"
+dest_files=["res://.godot/imported/intro_scene_2.png-769e9701f8cb9917690e457350decce5.ctex"]
 
 [params]
 

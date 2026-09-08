@@ -1,0 +1,183 @@
+[gd_scene format=3 uid="uid://story_intro_001"]
+
+[ext_resource type="Script" path="res://src/story_intro.gd" id="1_story_intro"]
+[ext_resource type="Texture2D" path="res://assets/Textures/intro/intro_scene_1.png" id="2_preview_img"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
+bg_color = Color(0, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_text_backing"]
+content_margin_left = 24.0
+content_margin_top = 18.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
+bg_color = Color(0.015, 0.02, 0.04, 0.82)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.18, 0.45, 0.65, 0.75)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0, 0, 0, 0.6)
+shadow_size = 6
+
+[node name="StoryIntro" type="CanvasLayer"]
+layer = 50
+script = ExtResource("1_story_intro")
+
+[node name="BlackBackground" type="Panel" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+
+[node name="ImageContainer" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PanelTexture" type="TextureRect" parent="ImageContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_preview_img")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="PanelTextRegions" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel1" type="Control" parent="PanelTextRegions"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 48.0
+offset_top = 40.0
+offset_right = 568.0
+offset_bottom = 220.0
+mouse_filter = 2
+
+[node name="Panel2" type="Control" parent="PanelTextRegions"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -220.0
+offset_right = 568.0
+offset_bottom = -40.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Panel3" type="Control" parent="PanelTextRegions"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -568.0
+offset_top = 40.0
+offset_right = -48.0
+offset_bottom = 220.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="Panel4" type="Control" parent="PanelTextRegions"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -220.0
+offset_right = 568.0
+offset_bottom = -40.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Panel5" type="Control" parent="PanelTextRegions"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 48.0
+offset_top = 40.0
+offset_right = 568.0
+offset_bottom = 220.0
+mouse_filter = 2
+
+[node name="Panel6" type="Control" parent="PanelTextRegions"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -568.0
+offset_top = -180.0
+offset_right = -48.0
+offset_bottom = -40.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="TextBox" type="PanelContainer" parent="."]
+offset_left = 48.0
+offset_top = 40.0
+offset_right = 568.0
+offset_bottom = 220.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_text_backing")
+
+[node name="Label" type="RichTextLabel" parent="TextBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/normal_font_size = 20
+bbcode_enabled = true
+text = "FRIDAY NIGHT.
+
+TWO FRIENDS.
+ONE ARCADE MACHINE.
+ENOUGH BEER TO SURVIVE THE WEEKEND.
+
+WHAT COULD POSSIBLY GO WRONG?"
+fit_content = true
+scroll_active = false
+autowrap_mode = 2
+
+[node name="SkipHint" type="Label" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -32.0
+offset_right = -24.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.6, 0.75, 0.85, 0.5)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 13
+text = "[SPACE] ADVANCE    [ESC] SKIP"
+horizontal_alignment = 2
+
+[node name="MusicPlayer" type="AudioStreamPlayer" parent="."]
+volume_db = -4.0

@@ -12,8 +12,11 @@ enum StageID {
 @export var aim_depth: float = 40.0
 
 # ==============================================================================
-# RUN INTRO PRESENTATION (13-Second Music-Synced Arcade Opening)
+# STORY & RUN INTRO PRESENTATION (Arcade Static Panels & 13s Intro)
 # ==============================================================================
+@export_group("Story Intro Options")
+@export var story_intro_enabled: bool = true
+
 @export_group("Run Intro Timing")
 @export var intro_enabled: bool = true
 @export var intro_duration: float = 13.0
@@ -71,6 +74,7 @@ var intro_elapsed_time: float = 0.0
 @onready var interceptor_path_node: Path3D = $FlightPaths/InterceptorPath_Cross
 @onready var interceptor_path_mirror_node: Path3D = $FlightPaths/InterceptorPath_Cross_Mirror
 @onready var music_player: AudioStreamPlayer = $MusicPlayer if has_node("MusicPlayer") else null
+@onready var story_intro: StoryIntro = $StoryIntro if has_node("StoryIntro") else null
 
 var music_stage_1 = preload("res://assets/sound/music/Wireframe Overdrive.ogg")
 
@@ -127,7 +131,25 @@ func _ready() -> void:
 			player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
 	
-	# Start Stage 1
+	if story_intro:
+		if not story_intro.intro_completed.is_connected(_on_story_intro_completed):
+			story_intro.intro_completed.connect(_on_story_intro_completed)
+	
+	# Start Game / Story Intro or Stage 1
+	if story_intro_enabled and story_intro:
+		_start_story_intro()
+	else:
+		_start_stage(StageID.STAGE_1_DEEP_SPACE)
+
+func _start_story_intro() -> void:
+	if player:
+		player.set_intro_locked(true)
+	if music_player:
+		music_player.stop()
+	if story_intro:
+		story_intro.start_intro()
+
+func _on_story_intro_completed() -> void:
 	_start_stage(StageID.STAGE_1_DEEP_SPACE)
 
 func _process(delta: float) -> void:
