@@ -217,6 +217,7 @@ func _init() -> void:
 	print("\n--- INTEGRATION TEST: GREYBOX ARENA STORY INTRO HANDOFF ---")
 	var arena_scene = load("res://src/greybox_arena.tscn")
 	var arena = arena_scene.instantiate()
+	arena.main_menu_enabled = false
 	arena.story_intro_enabled = true
 	arena.intro_enabled = true
 	root.add_child(arena)

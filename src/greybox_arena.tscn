@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://src/stage2_visuals.tscn" id="8_stage2_vis"]
 [ext_resource type="PackedScene" path="res://src/stage3_visuals.tscn" id="9_stage3_vis"]
 [ext_resource type="PackedScene" path="res://src/story_intro.tscn" id="10_story_intro"]
+[ext_resource type="PackedScene" path="res://src/main_menu.tscn" id="11_main_menu"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -255,3 +256,6 @@ horizontal_alignment = 1
 
 [node name="StoryIntro" parent="." instance=ExtResource("10_story_intro")]
 unique_id=2083941245
+
+[node name="MainMenu" parent="." instance=ExtResource("11_main_menu")]
+unique_id=3149582914

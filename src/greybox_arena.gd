@@ -12,8 +12,11 @@ enum StageID {
 @export var aim_depth: float = 40.0
 
 # ==============================================================================
-# STORY & RUN INTRO PRESENTATION (Arcade Static Panels & 13s Intro)
+# STARTUP, STORY & RUN INTRO PRESENTATION
 # ==============================================================================
+@export_group("Startup & Main Menu Options")
+@export var main_menu_enabled: bool = true
+
 @export_group("Story Intro Options")
 @export var story_intro_enabled: bool = true
 
@@ -75,6 +78,7 @@ var intro_elapsed_time: float = 0.0
 @onready var interceptor_path_mirror_node: Path3D = $FlightPaths/InterceptorPath_Cross_Mirror
 @onready var music_player: AudioStreamPlayer = $MusicPlayer if has_node("MusicPlayer") else null
 @onready var story_intro: StoryIntro = $StoryIntro if has_node("StoryIntro") else null
+@onready var main_menu: MainMenu = $MainMenu if has_node("MainMenu") else null
 
 var music_stage_1 = preload("res://assets/sound/music/Wireframe Overdrive.ogg")
 
@@ -131,11 +135,31 @@ func _ready() -> void:
 			player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
 	
+	if main_menu:
+		if not main_menu.start_game_requested.is_connected(_on_main_menu_start_game):
+			main_menu.start_game_requested.connect(_on_main_menu_start_game)
+			
 	if story_intro:
 		if not story_intro.intro_completed.is_connected(_on_story_intro_completed):
 			story_intro.intro_completed.connect(_on_story_intro_completed)
 	
-	# Start Game / Story Intro or Stage 1
+	# Initial Startup Flow: Main Menu (Splash + Title) -> Story Intro -> Stage 1
+	if main_menu_enabled and main_menu:
+		_start_main_menu()
+	elif story_intro_enabled and story_intro:
+		_start_story_intro()
+	else:
+		_start_stage(StageID.STAGE_1_DEEP_SPACE)
+
+func _start_main_menu() -> void:
+	if player:
+		player.set_intro_locked(true)
+	if music_player:
+		music_player.stop()
+	if main_menu:
+		main_menu.start_menu_sequence()
+
+func _on_main_menu_start_game() -> void:
 	if story_intro_enabled and story_intro:
 		_start_story_intro()
 	else:
