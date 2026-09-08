@@ -1,7 +1,7 @@
-[gd_scene format=3 uid="uid://story_intro_001"]
+[gd_scene format=3 uid="uid://sutycsk0ipf2"]
 
-[ext_resource type="Script" path="res://src/story_intro.gd" id="1_story_intro"]
-[ext_resource type="Texture2D" path="res://assets/Textures/intro/intro_scene_1.png" id="2_preview_img"]
+[ext_resource type="Script" uid="uid://5clyyh2qvk6r" path="res://src/story_intro.gd" id="1_story_intro"]
+[ext_resource type="Texture2D" uid="uid://dqe571cfxyvuk" path="res://assets/Textures/intro/intro_scene_1.png" id="2_preview_img"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0, 0, 0, 1)
@@ -21,14 +21,13 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
-shadow_color = Color(0, 0, 0, 0.6)
 shadow_size = 6
 
-[node name="StoryIntro" type="CanvasLayer"]
+[node name="StoryIntro" type="CanvasLayer" unique_id=501007167]
 layer = 50
 script = ExtResource("1_story_intro")
 
-[node name="BlackBackground" type="Panel" parent="."]
+[node name="BlackBackground" type="Panel" parent="." unique_id=1282925652]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -37,7 +36,8 @@ grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
 
-[node name="ImageContainer" type="Control" parent="."]
+[node name="ImageContainer" type="Control" parent="." unique_id=46226873]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -45,8 +45,8 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="PanelTexture" type="TextureRect" parent="ImageContainer"]
-anchors_preset = 15
+[node name="PanelTexture" type="TextureRect" parent="ImageContainer" unique_id=444215713]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
@@ -56,7 +56,8 @@ texture = ExtResource("2_preview_img")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="PanelTextRegions" type="Control" parent="."]
+[node name="PanelTextRegions" type="Control" parent="." unique_id=689403192]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -64,7 +65,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Panel1" type="Control" parent="PanelTextRegions"]
+[node name="Panel1" type="Control" parent="PanelTextRegions" unique_id=1926867480]
 layout_mode = 1
 anchors_preset = 0
 offset_left = 48.0
@@ -73,19 +74,19 @@ offset_right = 568.0
 offset_bottom = 220.0
 mouse_filter = 2
 
-[node name="Panel2" type="Control" parent="PanelTextRegions"]
+[node name="Panel2" type="Control" parent="PanelTextRegions" unique_id=535420143]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 48.0
-offset_top = -220.0
+offset_top = -235.0
 offset_right = 568.0
-offset_bottom = -40.0
+offset_bottom = -55.0
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="Panel3" type="Control" parent="PanelTextRegions"]
+[node name="Panel3" type="Control" parent="PanelTextRegions" unique_id=1605444022]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -97,19 +98,19 @@ offset_bottom = 220.0
 grow_horizontal = 0
 mouse_filter = 2
 
-[node name="Panel4" type="Control" parent="PanelTextRegions"]
+[node name="Panel4" type="Control" parent="PanelTextRegions" unique_id=205500919]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 48.0
-offset_top = -220.0
+offset_top = -235.0
 offset_right = 568.0
-offset_bottom = -40.0
+offset_bottom = -55.0
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="Panel5" type="Control" parent="PanelTextRegions"]
+[node name="Panel5" type="Control" parent="PanelTextRegions" unique_id=1020956089]
 layout_mode = 1
 anchors_preset = 0
 offset_left = 48.0
@@ -118,22 +119,22 @@ offset_right = 568.0
 offset_bottom = 220.0
 mouse_filter = 2
 
-[node name="Panel6" type="Control" parent="PanelTextRegions"]
+[node name="Panel6" type="Control" parent="PanelTextRegions" unique_id=547459267]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -568.0
-offset_top = -180.0
-offset_right = -48.0
-offset_bottom = -40.0
+offset_left = -886.0
+offset_top = -207.0
+offset_right = -366.0
+offset_bottom = -67.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="TextBox" type="PanelContainer" parent="."]
+[node name="TextBox" type="PanelContainer" parent="." unique_id=266888141]
 offset_left = 48.0
 offset_top = 40.0
 offset_right = 568.0
@@ -141,7 +142,7 @@ offset_bottom = 220.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_text_backing")
 
-[node name="Label" type="RichTextLabel" parent="TextBox"]
+[node name="Label" type="RichTextLabel" parent="TextBox" unique_id=1630496756]
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/default_color = Color(0.96, 0.98, 1, 1)
@@ -159,8 +160,10 @@ WHAT COULD POSSIBLY GO WRONG?"
 fit_content = true
 scroll_active = false
 autowrap_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="SkipHint" type="Label" parent="."]
+[node name="SkipHint" type="Label" parent="." unique_id=239169774]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
@@ -179,5 +182,5 @@ theme_override_font_sizes/font_size = 13
 text = "[SPACE] ADVANCE    [ESC] SKIP"
 horizontal_alignment = 2
 
-[node name="MusicPlayer" type="AudioStreamPlayer" parent="."]
+[node name="MusicPlayer" type="AudioStreamPlayer" parent="." unique_id=1015833691]
 volume_db = -4.0
