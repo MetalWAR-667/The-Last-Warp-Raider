@@ -93,8 +93,17 @@ var sound_focus = preload("res://assets/sound/ui/focus.mp3")
 var sound_click = preload("res://assets/sound/ui/click.mp3")
 
 # Menu Colors (Authored in Scene / Applied to Highlight)
-const COLOR_SELECTED = Color(0.3, 2.2, 2.5, 1.0)
-const COLOR_UNSELECTED = Color(0.65, 0.75, 0.85, 0.75)
+const COLOR_SELECTED: Color = Color(1.3, 0.55, 2.3, 1.0)   # light purple
+const COLOR_UNSELECTED: Color = Color(0.55, 1.0, 1.9, 1.0) # light blue
+
+# Old-school arcade "breathing" neon glow (cheap font_shadow halo, same
+# technique as the Stage HUD's structural glow -- no shader). Selected
+# option breathes stronger/faster than the deselected ones.
+const GLOW_BASE_ALPHA: float = 0.30
+const GLOW_SELECTED_AMPLITUDE: float = 0.55
+const GLOW_SELECTED_SPEED: float = 3.2
+const GLOW_UNSELECTED_AMPLITUDE: float = 0.18
+const GLOW_UNSELECTED_SPEED: float = 1.6
 
 func _ready() -> void:
 	layer = 60
@@ -106,7 +115,22 @@ func _ready() -> void:
 	if music_player:
 		music_player.volume_db = initial_music_volume_db
 
+	_apply_menu_glow_base(start_option_label)
+	_apply_menu_glow_base(window_option_label)
+	_apply_menu_glow_base(exit_option_label)
+
 	_connect_mouse_signals()
+
+# Old-school arcade breathing glow: cheap halo via font_shadow (offset 0,0 +
+# wide shadow_outline_size), set once. Only the shadow's alpha and color
+# animate per-frame in _update_option_visual() -- the authored outline/base
+# theme from the scene is left untouched.
+func _apply_menu_glow_base(label: Label) -> void:
+	if not label:
+		return
+	label.add_theme_constant_override("shadow_outline_size", 10)
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 0)
 
 func _connect_mouse_signals() -> void:
 	if start_option_label:
@@ -335,31 +359,29 @@ func _label_for_option(option: int) -> Label:
 	return null
 
 func _update_menu_visuals() -> void:
-	var pulse = 0.85 + 0.15 * sin(elapsed_time * 6.0)
-	
-	if start_option_label:
-		if selected_option == MenuOption.START_GAME:
-			start_option_label.modulate = Color(pulse, pulse, pulse, 1.0)
-			start_option_label.add_theme_color_override("font_color", COLOR_SELECTED)
-		else:
-			start_option_label.modulate = Color(1, 1, 1, 1)
-			start_option_label.add_theme_color_override("font_color", COLOR_UNSELECTED)
-			
-	if window_option_label:
-		if selected_option == MenuOption.TOGGLE_WINDOW:
-			window_option_label.modulate = Color(pulse, pulse, pulse, 1.0)
-			window_option_label.add_theme_color_override("font_color", COLOR_SELECTED)
-		else:
-			window_option_label.modulate = Color(1, 1, 1, 1)
-			window_option_label.add_theme_color_override("font_color", COLOR_UNSELECTED)
-			
-	if exit_option_label:
-		if selected_option == MenuOption.EXIT:
-			exit_option_label.modulate = Color(pulse, pulse, pulse, 1.0)
-			exit_option_label.add_theme_color_override("font_color", COLOR_SELECTED)
-		else:
-			exit_option_label.modulate = Color(1, 1, 1, 1)
-			exit_option_label.add_theme_color_override("font_color", COLOR_UNSELECTED)
+	_update_option_visual(start_option_label, selected_option == MenuOption.START_GAME)
+	_update_option_visual(window_option_label, selected_option == MenuOption.TOGGLE_WINDOW)
+	_update_option_visual(exit_option_label, selected_option == MenuOption.EXIT)
+
+# Old-school arcade breathing glow: selected option breathes stronger/faster
+# (light purple) than the deselected ones (light blue, subtler breath).
+func _update_option_visual(label: Label, is_selected: bool) -> void:
+	if not label:
+		return
+	var base_color = COLOR_SELECTED if is_selected else COLOR_UNSELECTED
+	var amplitude = GLOW_SELECTED_AMPLITUDE if is_selected else GLOW_UNSELECTED_AMPLITUDE
+	var speed = GLOW_SELECTED_SPEED if is_selected else GLOW_UNSELECTED_SPEED
+	var breath = 0.5 + 0.5 * sin(elapsed_time * speed)
+
+	label.add_theme_color_override("font_color", base_color)
+	var shadow_alpha = clampf(GLOW_BASE_ALPHA + amplitude * breath, 0.0, 1.0)
+	label.add_theme_color_override("font_shadow_color", Color(base_color.r, base_color.g, base_color.b, shadow_alpha))
+
+	if is_selected:
+		var scale_pulse = 0.9 + 0.1 * breath
+		label.modulate = Color(scale_pulse, scale_pulse, scale_pulse, 1.0)
+	else:
+		label.modulate = Color(1, 1, 1, 1)
 
 func _activate_selected_option() -> void:
 	if is_starting_game or is_confirming:
