@@ -8,8 +8,9 @@
 [ext_resource type="AudioStream" uid="uid://c3js0tbdr2um7" path="res://assets/sound/voice/enemy_forces_approaching.wav" id="7_voice"]
 [ext_resource type="PackedScene" path="res://src/stage2_visuals.tscn" id="8_stage2_vis"]
 [ext_resource type="PackedScene" path="res://src/stage3_visuals.tscn" id="9_stage3_vis"]
-[ext_resource type="PackedScene" path="res://src/story_intro.tscn" id="10_story_intro"]
-[ext_resource type="PackedScene" path="res://src/main_menu.tscn" id="11_main_menu"]
+[ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="9_y2shs"]
+[ext_resource type="PackedScene" uid="uid://sutycsk0ipf2" path="res://src/story_intro.tscn" id="10_story_intro"]
+[ext_resource type="PackedScene" uid="uid://bxejvqg8u1q2f" path="res://src/main_menu.tscn" id="11_main_menu"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -188,54 +189,59 @@ mouse_filter = 2
 script = ExtResource("4_reticle")
 
 [node name="DebugLabel" type="Label" parent="CanvasLayer" unique_id=315341750]
-offset_left = 20.0
-offset_top = 20.0
-offset_right = 700.0
-offset_bottom = 80.0
+visible = false
+offset_left = 144.0
+offset_top = 517.0
+offset_right = 824.0
+offset_bottom = 577.0
 text = "CUT 6: THREE-STAGE MULTI-WAVE FLOW"
 
 [node name="StageLabel" type="Label" parent="CanvasLayer" unique_id=101530005]
-offset_left = 20.0
-offset_top = 80.0
-offset_right = 500.0
-offset_bottom = 105.0
-text = "STAGE 1 — DEEP SPACE"
+offset_left = 9.0
+offset_top = 608.0
+offset_right = 489.0
+offset_bottom = 658.0
+theme_override_fonts/font = ExtResource("9_y2shs")
+text = "STAGE 1\nGIVE BACK MY BEER"
 
 [node name="WaveLabel" type="Label" parent="CanvasLayer" unique_id=1731496240]
-offset_left = 20.0
-offset_top = 105.0
-offset_right = 300.0
-offset_bottom = 130.0
+offset_left = 13.0
+offset_top = 15.0
+offset_right = 293.0
+offset_bottom = 40.0
+theme_override_fonts/font = ExtResource("9_y2shs")
 text = "WAVE 1 / 4"
 
 [node name="WaveProgressBar" type="ProgressBar" parent="CanvasLayer" unique_id=1742713542]
-offset_left = 20.0
-offset_top = 130.0
-offset_right = 240.0
-offset_bottom = 138.0
+offset_left = 13.0
+offset_top = 40.0
+offset_right = 233.0
+offset_bottom = 48.0
 max_value = 24.0
 show_percentage = false
 
 [node name="PowerLabel" type="Label" parent="CanvasLayer" unique_id=2143063979]
-offset_left = 20.0
-offset_top = 150.0
-offset_right = 500.0
-offset_bottom = 175.0
+offset_left = 13.0
+offset_top = 60.0
+offset_right = 493.0
+offset_bottom = 85.0
+theme_override_fonts/font = ExtResource("9_y2shs")
 text = "WEAPON: POWER I"
 
 [node name="PowerBar" type="ProgressBar" parent="CanvasLayer" unique_id=1695903165]
-offset_left = 20.0
-offset_top = 178.0
-offset_right = 240.0
-offset_bottom = 188.0
+offset_left = 13.0
+offset_top = 88.0
+offset_right = 233.0
+offset_bottom = 98.0
 max_value = 6.0
 show_percentage = false
 
 [node name="RollLabel" type="Label" parent="CanvasLayer" unique_id=958963499]
-offset_left = 20.0
-offset_top = 196.0
-offset_right = 400.0
-offset_bottom = 220.0
+offset_left = 13.0
+offset_top = 106.0
+offset_right = 393.0
+offset_bottom = 130.0
+theme_override_fonts/font = ExtResource("9_y2shs")
 text = "ROLL: [READY] (Shift / Q / E)"
 
 [node name="BannerLabel" type="Label" parent="CanvasLayer" unique_id=849971126]
@@ -246,16 +252,15 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -300.0
-offset_top = -140.0
+offset_top = -170.0
 offset_right = 300.0
-offset_bottom = -100.0
+offset_bottom = -70.0
 grow_horizontal = 2
 grow_vertical = 2
-text = "STAGE 1 — DEEP SPACE"
+theme_override_fonts/font = ExtResource("9_y2shs")
+text = "STAGE 1\nGIVE BACK MY BEER"
 horizontal_alignment = 1
 
-[node name="StoryIntro" parent="." instance=ExtResource("10_story_intro")]
-unique_id=2083941245
+[node name="StoryIntro" parent="." unique_id=1187903863 instance=ExtResource("10_story_intro")]
 
-[node name="MainMenu" parent="." instance=ExtResource("11_main_menu")]
-unique_id=3149582914
+[node name="MainMenu" parent="." unique_id=886908836 instance=ExtResource("11_main_menu")]

@@ -4,9 +4,9 @@ class_name StageBackgroundVisualLab
 # ==============================================================================
 # VISUAL LAB — STAGE BACKGROUND LANGUAGE 01
 # Isolated interactive visual exploration environment for:
-#   [1] STAGE 1: DEEP SPACE / DESTINATION
-#   [2] STAGE 2: DISTORTED APPROACH
-#   [3] STAGE 3: HYPERSPACE / WARP (RETINA MELT)
+#   [1] STAGE 1 — GIVE BACK MY BEER / DESTINATION
+#   [2] STAGE 2 - APPROACH TO GEOMETRIC BASTARDS H.Q.
+#   [3] STAGE 3 — KNOCK KNOCK / WARP (RETINA MELT)
 # ==============================================================================
 
 const Stage1DeepSpaceBG = preload("res://art_tests/stage1_deep_space_bg.gd")

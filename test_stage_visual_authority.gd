@@ -43,7 +43,7 @@ func _init() -> void:
 	# =========================================================================
 	# TEST 1: STAGE 1 ACTIVE
 	# =========================================================================
-	print("\n--- TEST 1: STAGE 1 (DEEP SPACE) VISUAL AUTHORITY ---")
+	print("\n--- TEST 1: STAGE 1 (GIVE BACK MY BEER) VISUAL AUTHORITY ---")
 	arena._start_stage(arena.StageID.STAGE_1_DEEP_SPACE)
 	await process_frame
 	

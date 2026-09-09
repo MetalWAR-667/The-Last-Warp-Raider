@@ -87,6 +87,16 @@ var sound_approaching = preload("res://assets/sound/voice/enemy_forces_approachi
 var sound_sector_clear = preload("res://assets/sound/voice/sector_clear.wav")
 var sound_warning = preload("res://assets/sound/voice/warning3x.wav")
 
+# STAGE ANNOUNCEMENTS POLISH I: Stage-entry SAM mission lines.
+var sound_give_back_my_beer = preload("res://assets/sound/voice/give_back_my_beer.wav")
+var sound_lights_out = preload("res://assets/sound/voice/lights_out.wav")
+var sound_where_is_my_beer = preload("res://assets/sound/voice/where_is_my_beer.wav")
+var sound_heres_sam = preload("res://assets/sound/voice/heres_sam.wav")
+
+# STAGE ANNOUNCEMENTS POLISH I: Structural announcement purple-neon language
+# (STAGE N / WAVE N / COMPLETE). Not frozen -- Metal tunes exact value later.
+const STRUCTURAL_PURPLE: Color = Color(1.6, 0.4, 3.0)
+
 var current_stage: StageID = StageID.STAGE_1_DEEP_SPACE
 var current_wave_idx: int = 0
 var max_waves_in_stage: int = 4
@@ -123,6 +133,10 @@ func _ready() -> void:
 	reticle_3d_mat.albedo_color = Color(0.4, 2.5, 1.0, 0.9)
 	if reticle_3d_marker:
 		reticle_3d_marker.material_override = reticle_3d_mat
+
+	_apply_structural_glow(stage_label)
+	_apply_structural_glow(wave_label)
+	_apply_structural_glow(banner_label)
 	
 	if player:
 		if not player.player_damaged.is_connected(_on_player_damaged):
@@ -218,12 +232,13 @@ func _start_stage(new_stage: StageID) -> void:
 				starfield.set_warp_speed(38.0, 2.0)
 			if celestial_body:
 				celestial_body.visible = false
+			_play_voice(sound_give_back_my_beer)
 			if intro_enabled:
 				_start_run_intro()
 			else:
-				_show_banner("STAGE 1 — DEEP SPACE", Color(0.3, 1.8, 2.5), 3.0)
+				_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
 				_start_wave(0)
-			
+
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			max_waves_in_stage = 4
 			target_fov = 68.0
@@ -240,7 +255,8 @@ func _start_stage(new_stage: StageID) -> void:
 				stage2_visuals.set_wave(0, true)
 			if celestial_body:
 				celestial_body.visible = false # Handled by stage2_visuals impostor
-			_show_banner("STAGE 2 — PLANETARY APPROACH", Color(0.9, 1.5, 0.4), 3.0)
+			_play_stage2_voice_sequence()
+			_show_banner("STAGE 2\nAPPROACH TO GEOMETRIC BASTARDS H.Q.", STRUCTURAL_PURPLE, 3.0)
 			_start_wave(0)
 			
 		StageID.STAGE_3_HYPERSPACE:
@@ -254,7 +270,8 @@ func _start_stage(new_stage: StageID) -> void:
 				stage3_visuals.set_stage_active(true)
 			if celestial_body:
 				celestial_body.visible = false
-			_show_banner("STAGE 3 — HYPERSPACE", Color(0.3, 2.5, 3.0), 3.0)
+			_play_voice(sound_heres_sam)
+			_show_banner("STAGE 3\nKNOCK KNOCK", STRUCTURAL_PURPLE, 3.0)
 			_start_wave(0)
 
 # =========================================================================
@@ -367,7 +384,7 @@ func _finish_run_intro() -> void:
 		camera.rotation = Vector3.ZERO
 		camera.fov = 65.0
 	
-	_show_banner("STAGE 1 — DEEP SPACE", Color(0.3, 1.8, 2.5), 3.0)
+	_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
 	_start_wave(0)
 
 func _cancel_run_intro() -> void:
@@ -1430,9 +1447,10 @@ func _process_hero_moment_1(delta: float) -> void:
 		
 		target_fov = 68.0
 		
-		# Show Stage 2 title banner at onset of settle phase
+		# Show Stage 2 title banner + SAM mission lines at onset of settle phase
 		if s < 0.1 and not banner_label.visible:
-			_show_banner("STAGE 2 — PLANETARY APPROACH", Color(0.9, 1.5, 0.4), 3.0)
+			_play_stage2_voice_sequence()
+			_show_banner("STAGE 2\nAPPROACH TO GEOMETRIC BASTARDS H.Q.", STRUCTURAL_PURPLE, 3.0)
 		
 		if player:
 			player.position = (canon_pos + Vector3(0.0, 0.0, -0.84)).lerp(canon_pos, ease_s)
@@ -1493,7 +1511,7 @@ func _on_wave_completed() -> void:
 		is_wave_intermission = true
 		wave_intermission_timer = 2.5
 		_clear_targets()
-		_show_banner("WAVE %d CLEARED" % (current_wave_idx + 1), Color(0.3, 1.8, 2.5), 1.8)
+		_show_banner("WAVE %d CLEARED" % (current_wave_idx + 1), STRUCTURAL_PURPLE, 1.8)
 	else:
 		# Stage Cleared! Enter Hero Moment
 		_on_stage_completed()
@@ -1541,6 +1559,28 @@ func _play_voice(stream: AudioStream) -> void:
 	if audio_player and stream:
 		audio_player.stream = stream
 		audio_player.play()
+
+# STAGE ANNOUNCEMENTS POLISH I: Stage 2 entry needs two sequential SAM lines.
+# Smallest safe sequencing available (no voice queue architecture): schedule
+# the second line off the first clip's own length via a one-shot SceneTree
+# timer, reusing the existing single-shot audio_player.
+func _play_stage2_voice_sequence() -> void:
+	_play_voice(sound_lights_out)
+	get_tree().create_timer(sound_lights_out.get_length()).timeout.connect(
+		func(): _play_voice(sound_where_is_my_beer)
+	)
+
+# STAGE ANNOUNCEMENTS POLISH I: cheap crisp-outline + soft halo glow for
+# structural arcade text (STAGE N / WAVE N / COMPLETE), no shader/post-fx.
+func _apply_structural_glow(label: Label) -> void:
+	if not label:
+		return
+	label.add_theme_color_override("font_outline_color", Color(0.10, 0.0, 0.20))
+	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_color_override("font_shadow_color", Color(0.85, 0.3, 1.6, 0.55))
+	label.add_theme_constant_override("shadow_outline_size", 10)
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 0)
 
 func _show_banner(text: String, col: Color, dur: float) -> void:
 	if banner_label:
@@ -1623,27 +1663,23 @@ func _process_aiming_and_reticle(_delta: float) -> void:
 
 func _process_hud_text() -> void:
 	if stage_label:
+		stage_label.modulate = STRUCTURAL_PURPLE
 		match current_stage:
 			StageID.STAGE_1_DEEP_SPACE:
-				stage_label.text = "STAGE 1 — DEEP SPACE"
-				stage_label.modulate = Color(0.3, 1.8, 2.5)
+				stage_label.text = "STAGE 1\nGIVE BACK MY BEER"
 			StageID.HERO_MOMENT_1_DESTINATION_REVEAL:
 				stage_label.text = "STAGE 1 COMPLETE >>> DESTINATION DETECTED"
-				stage_label.modulate = Color(0.4, 2.5, 1.0)
 			StageID.STAGE_2_PLANETARY_APPROACH:
-				stage_label.text = "STAGE 2 — PLANETARY APPROACH"
-				stage_label.modulate = Color(0.9, 1.5, 0.4)
+				stage_label.text = "STAGE 2\nAPPROACH TO GEOMETRIC BASTARDS H.Q."
 			StageID.HERO_MOMENT_2_WARP_ENTRY:
 				stage_label.text = "STAGE 2 COMPLETE >>> WARP ACCELERATION"
-				stage_label.modulate = Color(0.3, 2.5, 3.0)
 			StageID.STAGE_3_HYPERSPACE:
-				stage_label.text = "STAGE 3 — HYPERSPACE"
-				stage_label.modulate = Color(0.3, 2.5, 3.0)
+				stage_label.text = "STAGE 3\nKNOCK KNOCK"
 			StageID.STAGE_3_ARRIVAL_REVEAL:
 				stage_label.text = "STAGE 3 COMPLETE >>> ARRIVAL"
-				stage_label.modulate = Color(3.0, 2.0, 0.4)
 	
 	if wave_label:
+		wave_label.modulate = STRUCTURAL_PURPLE
 		if is_intro_active:
 			wave_label.text = "STAGE 1 — APPROACHING SECTOR [RUN START: %.1fs]" % maxf(intro_duration - intro_elapsed_time, 0.0)
 		elif is_wave_intermission:

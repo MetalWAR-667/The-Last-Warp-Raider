@@ -3,7 +3,7 @@ extends Node3D
 class_name Stage1DeepSpaceBG
 
 # ==============================================================================
-# STAGE 1 — DEEP SPACE (FORWARD DEPTH REBUILD)
+# STAGE 1 — GIVE BACK MY BEER (FORWARD DEPTH REBUILD)
 # Three-layer forward starfield (Near/Mid/Far) + 3 volumetric depth cloud planes
 # + Volcanic destination planet impostor with atmospheric glow.
 # ==============================================================================

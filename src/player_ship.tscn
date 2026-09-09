@@ -1,35 +1,42 @@
-[gd_scene load_steps=5 format=3 uid="uid://e4k7v8a2n9m1c"]
+[gd_scene format=3 uid="uid://86db6ds32rak"]
 
-[ext_resource type="Script" path="res://src/player_ship.gd" id="1_ship"]
-[ext_resource type="Script" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_visual"]
-[ext_resource type="Script" path="res://art_tests/shield_envelope.gd" id="3_shield"]
+[ext_resource type="Script" uid="uid://b28ftyabqnema" path="res://src/player_ship.gd" id="1_ship"]
+[ext_resource type="Script" uid="uid://d1d0r8jc2tsm0" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_visual"]
+[ext_resource type="Script" uid="uid://77ij0ms5gdi3" path="res://art_tests/shield_envelope.gd" id="3_shield"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
-size = Vector3(2.4, 0.8, 2.0)
+size = Vector3(2.4, 0.8, 2)
 
-[node name="PlayerShip" type="Node3D" groups=["player"]]
+[node name="PlayerShip" type="Node3D" unique_id=551946518 groups=["player"]]
 script = ExtResource("1_ship")
 
-[node name="VisualRoot" type="Node3D" parent="."]
+[node name="VisualRoot" type="Node3D" parent="." unique_id=30385244]
 
-[node name="ToroidPlayerMeshVisual" type="Node3D" parent="VisualRoot"]
+[node name="ToroidPlayerMeshVisual" type="Node3D" parent="VisualRoot" unique_id=262555920]
 script = ExtResource("2_visual")
 auto_rotate = false
+body_color = Color(0.8999438, 0.907789, 0.9302981, 1)
+body_metallic = 0.95
+body_roughness = 0.6
+livery_white_color = Color(0, 0, 0.98039216, 1)
+livery_roughness = 0.4
+livery_metallic = 0.0
+cannon_color = Color(0.039215688, 0.45490196, 0.84313726, 1)
+exhaust_color_start = Color(3.1826155, 0.354946, 0, 1)
 
-[node name="ShieldEnvelope" type="Node3D" parent="VisualRoot"]
+[node name="ShieldEnvelope" type="Node3D" parent="VisualRoot" unique_id=2123956972]
 script = ExtResource("3_shield")
 
-[node name="LeftCannon" type="Marker3D" parent="."]
+[node name="LeftCannon" type="Marker3D" parent="." unique_id=813110286]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0, -1.35)
 
-[node name="RightCannon" type="Marker3D" parent="."]
+[node name="RightCannon" type="Marker3D" parent="." unique_id=1301027254]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0, -1.35)
 
-[node name="HitBoxArea" type="Area3D" parent="."]
-collision_layer = 1
+[node name="HitBoxArea" type="Area3D" parent="." unique_id=1375430397]
 collision_mask = 8
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HitBoxArea"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitBoxArea" unique_id=358876712]
 shape = SubResource("BoxShape3D_hitbox")
 
 [connection signal="area_entered" from="HitBoxArea" to="." method="_on_hit_box_area_entered"]
