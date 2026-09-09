@@ -12,7 +12,7 @@ signal start_game_requested
 # 3. Musical Hit at ~5.0s (ZASCA): Decisive transition into Main Menu.
 # 4. Main Menu: Continuous music, subtle zoom-out reveal, arcade menu options.
 # 5. Options:
-#    - INSERT BEER TO PLAY - (Starts Story Intro -> Run Intro -> Stage 1)
+#    - KICK IT TO START! - (Starts Story Intro -> Run Intro -> Stage 1)
 #    - FULL SCREEN / WINDOW - (DisplayServer window mode toggle)
 #    - EXIT - (Clean application quit)
 # ==============================================================================
@@ -29,6 +29,15 @@ const MENU_START_SCALE_MULTIPLIER: float = 1.06
 const MENU_END_SCALE_MULTIPLIER: float = 1.00
 
 const MENU_MUSIC_FADE_OUT_DURATION: float = 0.50
+
+# MAIN MENU POLISH II: Focus/Confirm glitch + UI audio timing.
+const FOCUS_GLITCH_DURATION: float = 0.10
+const CONFIRM_GLITCH_DURATION: float = 0.18
+# Actions that abruptly end/disrupt the scene (fullscreen toggle, quit) get a
+# tiny delay so the confirm glitch/click are perceptible first. START_GAME
+# needs none of this -- its existing music fade (0.5s) already gives the
+# glitch plenty of time to read before the handoff completes.
+const CONFIRM_ACTION_DELAY: float = 0.18
 
 # Menu Option Indices
 enum MenuOption {
@@ -57,6 +66,10 @@ var is_fading_audio: bool = false
 var audio_fade_timer: float = 0.0
 var initial_music_volume_db: float = -4.0
 
+# MAIN MENU POLISH II: guards against double-confirm (held/repeated ENTER)
+# while a confirm action's tiny perceptual delay is in flight.
+var is_confirming: bool = false
+
 # Scene-authored base scales
 var authored_splash_scale: Vector2 = Vector2.ONE
 var authored_main_art_scale: Vector2 = Vector2.ONE
@@ -72,8 +85,12 @@ var authored_main_art_scale: Vector2 = Vector2.ONE
 @onready var window_option_label: Label = $MenuContainer/WindowOption
 @onready var exit_option_label: Label = $MenuContainer/ExitOption
 @onready var music_player: AudioStreamPlayer = $MusicPlayer
+@onready var focus_audio_player: AudioStreamPlayer = $FocusAudioPlayer
+@onready var confirm_audio_player: AudioStreamPlayer = $ConfirmAudioPlayer
 
 var music_track = preload("res://assets/sound/music/Vector Beer Tank Arcade Battalion.ogg")
+var sound_focus = preload("res://assets/sound/ui/focus.mp3")
+var sound_click = preload("res://assets/sound/ui/click.mp3")
 
 # Menu Colors (Authored in Scene / Applied to Highlight)
 const COLOR_SELECTED = Color(0.3, 2.2, 2.5, 1.0)
@@ -277,23 +294,45 @@ func skip_splash() -> void:
 func _navigate_option(dir: int) -> void:
 	if is_starting_game:
 		return
-	selected_option = (selected_option + dir) % 3
-	if selected_option < 0:
-		selected_option += 3
-	_update_menu_visuals()
+	var new_option = (selected_option + dir) % 3
+	if new_option < 0:
+		new_option += 3
+	_set_selected_option(new_option)
 
 func _on_option_mouse_hover(option: int) -> void:
 	if is_starting_game or (current_state != MenuState.MENU_ACTIVE and current_state != MenuState.MENU_REVEAL):
 		return
-	selected_option = option
-	_update_menu_visuals()
+	_set_selected_option(option)
 
 func _on_option_gui_input(event: InputEvent, option: int) -> void:
 	if is_starting_game or (current_state != MenuState.MENU_ACTIVE and current_state != MenuState.MENU_REVEAL):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		selected_option = option
+		_set_selected_option(option)
 		_activate_selected_option()
+
+# MAIN MENU POLISH II: single point of truth for changing the selected
+# option. Only fires focus feedback (sound + micro glitch) when the
+# selection ACTUALLY changes -- this is what guarantees the initial default
+# focus stays silent and that hovering the already-selected item, or the
+# same item repeatedly, never re-triggers anything.
+func _set_selected_option(option: int) -> void:
+	if option == selected_option:
+		return
+	selected_option = option
+	_update_menu_visuals()
+	_play_focus_sound()
+	_play_glitch(_label_for_option(option), false)
+
+func _label_for_option(option: int) -> Label:
+	match option:
+		MenuOption.START_GAME:
+			return start_option_label
+		MenuOption.TOGGLE_WINDOW:
+			return window_option_label
+		MenuOption.EXIT:
+			return exit_option_label
+	return null
 
 func _update_menu_visuals() -> void:
 	var pulse = 0.85 + 0.15 * sin(elapsed_time * 6.0)
@@ -323,16 +362,30 @@ func _update_menu_visuals() -> void:
 			exit_option_label.add_theme_color_override("font_color", COLOR_UNSELECTED)
 
 func _activate_selected_option() -> void:
-	if is_starting_game:
+	if is_starting_game or is_confirming:
 		return
-		
-	match selected_option:
+
+	var option = selected_option
+	_play_confirm_sound()
+	_play_glitch(_label_for_option(option), true)
+
+	match option:
 		MenuOption.START_GAME:
+			# The existing music fade (0.5s) already outlasts the confirm
+			# glitch, so no extra delay is needed here; is_starting_game
+			# itself blocks any re-entry from a held/repeated ENTER.
 			_start_game_flow()
 		MenuOption.TOGGLE_WINDOW:
-			_toggle_fullscreen()
+			is_confirming = true
+			get_tree().create_timer(CONFIRM_ACTION_DELAY).timeout.connect(func():
+				_toggle_fullscreen()
+				is_confirming = false
+			)
 		MenuOption.EXIT:
-			_exit_game()
+			is_confirming = true
+			get_tree().create_timer(CONFIRM_ACTION_DELAY).timeout.connect(func():
+				_exit_game()
+			)
 
 func _start_game_flow() -> void:
 	is_starting_game = true
@@ -349,6 +402,54 @@ func _toggle_fullscreen() -> void:
 
 func _exit_game() -> void:
 	get_tree().quit()
+
+# ==============================================================================
+# MAIN MENU POLISH II: FOCUS/CONFIRM GLITCH + UI AUDIO
+# Dedicated one-shot players so UI sound never restarts/interrupts music.
+# ==============================================================================
+
+func _play_focus_sound() -> void:
+	if focus_audio_player and sound_focus:
+		focus_audio_player.stream = sound_focus
+		focus_audio_player.play()
+
+func _play_confirm_sound() -> void:
+	if confirm_audio_player and sound_click:
+		confirm_audio_player.stream = sound_click
+		confirm_audio_player.play()
+
+# Cheap arcade "electrical malfunction" micro glitch: a short deterministic
+# horizontal jitter sequence on the affected Label via Tween, settling back
+# to its authored position. `punchy` selects the stronger confirm variant.
+# Any in-flight glitch on the same label is killed first so rapid nav/confirm
+# never stacks tweens on top of each other.
+func _play_glitch(label: Label, punchy: bool) -> void:
+	if not label:
+		return
+	if label.has_meta("glitch_tween"):
+		var old_tween: Tween = label.get_meta("glitch_tween")
+		if old_tween and old_tween.is_valid():
+			old_tween.kill()
+			label.position.x = label.get_meta("glitch_base_x", label.position.x)
+
+	var base_x = label.position.x
+	label.set_meta("glitch_base_x", base_x)
+
+	var tween = create_tween()
+	label.set_meta("glitch_tween", tween)
+
+	if punchy:
+		# Confirm glitch (~180ms): stronger jumps, clearly punchier than focus.
+		tween.tween_property(label, "position:x", base_x + 8.0, 0.02)
+		tween.tween_property(label, "position:x", base_x - 7.0, 0.02)
+		tween.tween_property(label, "position:x", base_x + 5.0, 0.03)
+		tween.tween_property(label, "position:x", base_x - 3.0, 0.04)
+		tween.tween_property(label, "position:x", base_x, 0.07)
+	else:
+		# Focus glitch (~100ms): subtle, immediately settles.
+		tween.tween_property(label, "position:x", base_x + 3.0, 0.025)
+		tween.tween_property(label, "position:x", base_x - 2.0, 0.025)
+		tween.tween_property(label, "position:x", base_x, 0.05)
 
 func _fade_music() -> void:
 	if music_player and music_player.playing:

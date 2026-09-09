@@ -101,7 +101,7 @@ func _init() -> void:
 	print("[TEST PASS] Main Menu settled into active state.")
 	
 	# 7. Verify Menu Options and Default Selection
-	if main_menu.start_option_label.text != "- INSERT BEER TO PLAY -":
+	if main_menu.start_option_label.text != "KICK IT TO START!":
 		push_error("[TEST FAIL] Start option text mismatch: %s" % main_menu.start_option_label.text)
 		quit(1)
 		return
@@ -109,7 +109,7 @@ func _init() -> void:
 		push_error("[TEST FAIL] Window option text mismatch: %s" % main_menu.window_option_label.text)
 		quit(1)
 		return
-	if main_menu.exit_option_label.text != "- EXIT -":
+	if main_menu.exit_option_label.text != "- SEE YA, IN THA SCENE! -":
 		push_error("[TEST FAIL] Exit option text mismatch: %s" % main_menu.exit_option_label.text)
 		quit(1)
 		return
@@ -117,7 +117,7 @@ func _init() -> void:
 		push_error("[TEST FAIL] Default selected option should be START_GAME (0), got %d" % main_menu.selected_option)
 		quit(1)
 		return
-	print("[TEST PASS] All 3 authoritative menu options verified, default is INSERT BEER TO PLAY.")
+	print("[TEST PASS] All 3 authoritative menu options verified, default is KICK IT TO START!.")
 	
 	# 8. Test Navigation (DOWN -> TOGGLE_WINDOW -> EXIT -> START_GAME)
 	main_menu._navigate_option(1)
@@ -184,7 +184,7 @@ func _init() -> void:
 		push_error("[TEST FAIL] Menu music player should be stopped after transition")
 		quit(1)
 		return
-	print("[TEST PASS] INSERT BEER TO PLAY cleanly fades out and emits start_game_requested signal.")
+	print("[TEST PASS] KICK IT TO START! cleanly fades out and emits start_game_requested signal.")
 	
 	main_menu.queue_free()
 	await process_frame
