@@ -27,15 +27,19 @@ var is_stage_active: bool:
 	get: return is_active
 var elapsed_time: float = 0.0
 
-# Authoritative Approved Vortex Profile Constants
-const VORTEX_OPACITY: float = 1.00
-const BODY_OPACITY: float = 0.85
+# Authoritative Approved Vortex Profile Constants (Validated Lab Profile)
+const VORTEX_OPACITY: float = 0.70
+const BODY_OPACITY: float = 1.40
 const RING_OPACITY: float = 0.95
 const SPARK_OPACITY: float = 1.00
-const RING_INTENSITY: float = 2.50
+const RING_INTENSITY: float = 2.40
 
-const APPROACH_DURATION: float = 1.80
-const PRE_W1_DURATION: float = 1.80
+const PLANET_INSIDE_BRIGHTNESS: float = 0.40
+const PLANET_INSIDE_OPACITY: float = 0.15
+const VORTEX_OVER_PLANET: float = 1.10
+
+const APPROACH_DURATION: float = 1.75
+const PRE_W1_DURATION: float = 1.75
 const STRUCTURES_COUNT: int = 0
 
 # PRE-W1 Candidate Vortex Profile
@@ -172,6 +176,9 @@ func _setup_materials() -> void:
 		vortex_material.set_shader_parameter("ring_opacity", RING_OPACITY)
 		vortex_material.set_shader_parameter("spark_opacity", SPARK_OPACITY)
 		vortex_material.set_shader_parameter("ring_intensity", RING_INTENSITY)
+		vortex_material.set_shader_parameter("planet_inside_brightness", PLANET_INSIDE_BRIGHTNESS)
+		vortex_material.set_shader_parameter("planet_inside_opacity", PLANET_INSIDE_OPACITY)
+		vortex_material.set_shader_parameter("vortex_over_planet", VORTEX_OVER_PLANET)
 
 func set_stage_active(active: bool) -> void:
 	is_active = active

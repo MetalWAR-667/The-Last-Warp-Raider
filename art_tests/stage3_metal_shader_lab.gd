@@ -135,7 +135,7 @@ var elapsed_time: float = 0.0
 # Approach Transition Interpolation State
 var is_transitioning: bool = false
 var transition_timer: float = 0.0
-var transition_duration: float = 1.8
+var transition_duration: float = 1.75
 
 var start_planet_uv_x: float = 0.679
 var start_planet_uv_y: float = -0.216
@@ -370,19 +370,21 @@ func _apply_preset_w1(immediate: bool = true) -> void:
 	slider_handoff_y.value = HANDOFF_PLANET_Y
 	slider_handoff_scale.value = HANDOFF_PLANET_SCALE
 	
+	slider_approach_duration.value = 1.75
+	
 	slider_speed.value = cfg["speed"]
 	slider_swirl.value = cfg["swirl"]
 	slider_ring_radius.value = cfg["ring_radius"]
-	slider_ring_intensity.value = 2.4
-	slider_vortex_opacity.value = 1.0
-	slider_body_opacity.value = 0.85
-	slider_ring_opacity.value = 1.0
-	slider_spark_opacity.value = 1.0
+	slider_ring_intensity.value = 2.40
+	slider_vortex_opacity.value = 0.70
+	slider_body_opacity.value = 1.40
+	slider_ring_opacity.value = 0.95
+	slider_spark_opacity.value = 1.00
 	slider_lens_distortion.value = cfg["lens_distortion"]
 	
-	slider_inside_bright.value = 0.45
-	slider_inside_opacity.value = 0.65
-	slider_vortex_over_planet.value = 0.85
+	slider_inside_bright.value = 0.40
+	slider_inside_opacity.value = 0.15
+	slider_vortex_over_planet.value = 1.10
 	
 	slider_scale_w2.value = WAVE_CONFIGS[1]["planet_scale"]
 	slider_scale_w3.value = WAVE_CONFIGS[2]["planet_scale"]
@@ -395,15 +397,15 @@ func _apply_preset_w1(immediate: bool = true) -> void:
 		_set_shader_param("speed", cfg["speed"])
 		_set_shader_param("swirl", cfg["swirl"])
 		_set_shader_param("ring_radius", cfg["ring_radius"])
-		_set_shader_param("ring_intensity", 2.4)
-		_set_shader_param("vortex_opacity", 1.0)
-		_set_shader_param("body_opacity", 0.85)
-		_set_shader_param("ring_opacity", 1.0)
-		_set_shader_param("spark_opacity", 1.0)
+		_set_shader_param("ring_intensity", 2.40)
+		_set_shader_param("vortex_opacity", 0.70)
+		_set_shader_param("body_opacity", 1.40)
+		_set_shader_param("ring_opacity", 0.95)
+		_set_shader_param("spark_opacity", 1.00)
 		_set_shader_param("lens_distortion_strength", cfg["lens_distortion"])
-		_set_shader_param("planet_inside_brightness", 0.45)
-		_set_shader_param("planet_inside_opacity", 0.65)
-		_set_shader_param("vortex_over_planet", 0.85)
+		_set_shader_param("planet_inside_brightness", 0.40)
+		_set_shader_param("planet_inside_opacity", 0.15)
+		_set_shader_param("vortex_over_planet", 1.10)
 
 func _set_shader_param(param_name: String, val: Variant) -> void:
 	if mat:

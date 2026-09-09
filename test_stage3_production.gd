@@ -141,6 +141,50 @@ func _init() -> void:
 		push_error("[TEST FAIL] Expected PRE-W1 LensDistortion 0.010, got %s" % str(pre_dist))
 		quit(1)
 		return
+	# Verify structural opacity and occlusion parameters in production vortex material
+	var v_op = mat.get_shader_parameter("vortex_opacity")
+	var b_op = mat.get_shader_parameter("body_opacity")
+	var r_op = mat.get_shader_parameter("ring_opacity")
+	var s_op = mat.get_shader_parameter("spark_opacity")
+	var r_int = mat.get_shader_parameter("ring_intensity")
+	var p_in_b = mat.get_shader_parameter("planet_inside_brightness")
+	var p_in_o = mat.get_shader_parameter("planet_inside_opacity")
+	var v_over_p = mat.get_shader_parameter("vortex_over_planet")
+	
+	print("[TEST] Production Profile Params -> VortexOp: %s, BodyOp: %s, RingOp: %s, RingInt: %s, InsideBright: %s, InsideOp: %s, VortexOver: %s" % [
+		v_op, b_op, r_op, r_int, p_in_b, p_in_o, v_over_p
+	])
+	
+	if absf(float(v_op) - 0.70) > 0.01:
+		push_error("[TEST FAIL] Expected production vortex_opacity 0.70, got %s" % str(v_op))
+		quit(1)
+		return
+	if absf(float(b_op) - 1.40) > 0.01:
+		push_error("[TEST FAIL] Expected production body_opacity 1.40, got %s" % str(b_op))
+		quit(1)
+		return
+	if absf(float(r_op) - 0.95) > 0.01:
+		push_error("[TEST FAIL] Expected production ring_opacity 0.95, got %s" % str(r_op))
+		quit(1)
+		return
+	if absf(float(r_int) - 2.40) > 0.01:
+		push_error("[TEST FAIL] Expected production ring_intensity 2.40, got %s" % str(r_int))
+		quit(1)
+		return
+	if absf(float(p_in_b) - 0.40) > 0.01:
+		push_error("[TEST FAIL] Expected production planet_inside_brightness 0.40, got %s" % str(p_in_b))
+		quit(1)
+		return
+	if absf(float(p_in_o) - 0.15) > 0.01:
+		push_error("[TEST FAIL] Expected production planet_inside_opacity 0.15, got %s" % str(p_in_o))
+		quit(1)
+		return
+	if absf(float(v_over_p) - 1.10) > 0.01:
+		push_error("[TEST FAIL] Expected production vortex_over_planet 1.10, got %s" % str(v_over_p))
+		quit(1)
+		return
+	print("[TEST PASS] Production structural opacity and occlusion profile verified.")
+	
 	if not starfield.multimesh_instance.visible:
 		push_error("[TEST FAIL] Physical starfield should be temporarily visible during PRE-W1")
 		quit(1)

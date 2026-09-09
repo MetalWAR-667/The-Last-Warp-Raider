@@ -11,9 +11,9 @@ shader_parameter/speed = 0.55
 shader_parameter/swirl = 2.2
 shader_parameter/ring_radius = 0.65
 shader_parameter/ring_intensity = 2.4
-shader_parameter/vortex_opacity = 1.0
-shader_parameter/body_opacity = 0.85
-shader_parameter/ring_opacity = 1.0
+shader_parameter/vortex_opacity = 0.70
+shader_parameter/body_opacity = 1.40
+shader_parameter/ring_opacity = 0.95
 shader_parameter/spark_opacity = 1.0
 shader_parameter/purple_col = Color(0.42, 0.16, 0.85, 1)
 shader_parameter/cyan_col = Color(0.15, 0.85, 1, 1)
@@ -402,12 +402,12 @@ size_flags_horizontal = 3
 min_value = 0.25
 max_value = 4.0
 step = 0.05
-value = 1.8
+value = 1.75
 
 [node name="ValApproachDur" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=357372091]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "1.80s"
+text = "1.75s"
 
 [node name="LblScaleW2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1389341748]
 layout_mode = 2
@@ -531,12 +531,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 2.0
 step = 0.05
-value = 1.0
+value = 0.70
 
 [node name="ValVortexOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1733345438]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "1.00"
+text = "0.70"
 
 [node name="LblBodyOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2119781094]
 layout_mode = 2
@@ -548,12 +548,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 2.0
 step = 0.05
-value = 0.85
+value = 1.40
 
 [node name="ValBodyOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1583875836]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.85"
+text = "1.40"
 
 [node name="HdrRing" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=151879258]
 layout_mode = 2
@@ -578,7 +578,7 @@ size_flags_horizontal = 3
 min_value = 0.1
 max_value = 1.2
 step = 0.02
-value = 0.66
+value = 0.65
 
 [node name="ValRingRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=924221086]
 layout_mode = 2
@@ -595,7 +595,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 5.0
 step = 0.1
-value = 2.4
+value = 2.40
 
 [node name="ValRingIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1392687419]
 layout_mode = 2
@@ -612,12 +612,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 2.0
 step = 0.05
-value = 1.0
+value = 0.95
 
 [node name="ValRingOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=329718387]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "1.00"
+text = "0.95"
 
 [node name="LblSparkOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1882174737]
 layout_mode = 2
@@ -629,7 +629,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 2.0
 step = 0.05
-value = 1.0
+value = 1.00
 
 [node name="ValSparkOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1743141265]
 layout_mode = 2
@@ -658,7 +658,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 0.35
 step = 0.005
-value = 0.03
+value = 0.030
 
 [node name="ValLensDistortion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=348566708]
 layout_mode = 2
@@ -687,12 +687,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
-value = 0.45
+value = 0.40
 
 [node name="ValInsideBright" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=332544931]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.45"
+text = "0.40"
 
 [node name="LblInsideOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1794304559]
 layout_mode = 2
@@ -704,12 +704,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.0
 step = 0.05
-value = 0.65
+value = 0.15
 
 [node name="ValInsideOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=354232625]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.65"
+text = "0.15"
 
 [node name="LblVortexOverPlanet" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=247791687]
 layout_mode = 2
@@ -721,12 +721,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_value = 1.5
 step = 0.05
-value = 0.85
+value = 1.10
 
 [node name="ValVortexOverPlanet" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1995345081]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.85"
+text = "1.10"
 
 [node name="HSeparator2" type="HSeparator" parent="UI/Panel/VBox" unique_id=638879823]
 layout_mode = 2
