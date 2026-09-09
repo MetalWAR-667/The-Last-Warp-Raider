@@ -91,6 +91,15 @@ var initial_music_volume_db: float = -4.0
 # Base transform authored in TSCN
 var authored_base_scale: Vector2 = Vector2.ONE
 
+# ARCADE DISPLAY POLISH II: breathing neon glow for the narrative text.
+# Only the glow halo breathes -- the letters themselves stay at rock-solid
+# brightness so the typewriter remains easy to read while it feels part of
+# the same fluorescent visual language as the rest of the game.
+const TEXT_GLOW_TINT: Color = Color(0.55, 0.85, 1.0)
+const TEXT_GLOW_BASE_ALPHA: float = 0.15
+const TEXT_GLOW_AMPLITUDE: float = 0.20
+const TEXT_GLOW_SPEED: float = 2.2
+
 # Node References
 @onready var panel_texture: TextureRect = $ImageContainer/PanelTexture
 @onready var image_container: Control = $ImageContainer
@@ -109,6 +118,17 @@ func _ready() -> void:
 		authored_base_scale = image_container.scale
 	if music_player:
 		music_player.volume_db = initial_music_volume_db
+	_apply_text_glow_base()
+
+# ARCADE DISPLAY POLISH II: cheap crisp-outline halo, set once. Only the
+# shadow's alpha is animated per-frame in _process() -- font/outline/color
+# authored on the Label in the scene are left untouched.
+func _apply_text_glow_base() -> void:
+	if not label:
+		return
+	label.add_theme_constant_override("shadow_outline_size", 8)
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 0)
 
 func start_intro() -> void:
 	visible = true
@@ -180,7 +200,12 @@ func _process(delta: float) -> void:
 		
 	state_elapsed += delta
 	panel_elapsed += delta
-	
+
+	if label:
+		var breathe = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TEXT_GLOW_SPEED)
+		var glow_alpha = clampf(TEXT_GLOW_BASE_ALPHA + TEXT_GLOW_AMPLITUDE * breathe, 0.0, 1.0)
+		label.add_theme_color_override("font_shadow_color", Color(TEXT_GLOW_TINT.r, TEXT_GLOW_TINT.g, TEXT_GLOW_TINT.b, glow_alpha))
+
 	# Subtle continuous slow zoom during panel (relative to authored baseline)
 	if image_container:
 		if image_container.pivot_offset == Vector2.ZERO and image_container.size != Vector2.ZERO:

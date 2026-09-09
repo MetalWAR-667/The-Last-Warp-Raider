@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://5clyyh2qvk6r" path="res://src/story_intro.gd" id="1_story_intro"]
 [ext_resource type="Texture2D" uid="uid://dqe571cfxyvuk" path="res://assets/Textures/intro/intro_scene_1.png" id="2_preview_img"]
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="3_wn1ki"]
+[ext_resource type="Shader" uid="uid://bqb2lhgea6obh" path="res://src/arcade_display_overlay.gdshader" id="4_arcade_overlay"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0, 0, 0, 1)
@@ -23,6 +24,15 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 shadow_size = 6
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_arcade_overlay_intro"]
+shader = ExtResource("4_arcade_overlay")
+shader_parameter/scanline_strength = 0.2670000126825
+shader_parameter/scanline_density = 410.7690147615275
+shader_parameter/phosphor_strength = 0.1
+shader_parameter/phosphor_tint = Color(0.6, 0.8, 1, 1)
+shader_parameter/flicker_strength = 0.0630000029925
+shader_parameter/flicker_speed = 5.0
 
 [node name="StoryIntro" type="CanvasLayer" unique_id=501007167]
 layer = 50
@@ -187,3 +197,12 @@ horizontal_alignment = 2
 
 [node name="MusicPlayer" type="AudioStreamPlayer" parent="." unique_id=1015833691]
 volume_db = -4.0
+
+[node name="ArcadeOverlay" type="ColorRect" parent="." unique_id=1681870159]
+material = SubResource("ShaderMaterial_arcade_overlay_intro")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

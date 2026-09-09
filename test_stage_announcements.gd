@@ -59,9 +59,9 @@ func _init() -> void:
 	print("[TEST PASS] HUD text refresh does not retrigger stage voice.")
 
 	# =========================================================================
-	# TEST 2: STAGE 2 -- TITLE + TWO SEQUENTIAL SAM LINES
+	# TEST 2: STAGE 2 -- TITLE + SINGLE SAM LINE
 	# =========================================================================
-	print("\n--- TEST 2: STAGE 2 TITLE + lights_out.wav -> where_is_my_beer.wav ---")
+	print("\n--- TEST 2: STAGE 2 TITLE + where_is_my_beer.wav ---")
 	arena._start_stage(arena.StageID.STAGE_2_PLANETARY_APPROACH)
 	arena._process_hud_text()
 
@@ -69,19 +69,11 @@ func _init() -> void:
 		push_error("[TEST FAIL] Stage 2 title mismatch: %s" % stage_label.text)
 		quit(1)
 		return
-	if audio_player.stream != arena.sound_lights_out:
-		push_error("[TEST FAIL] Stage 2 entry did not trigger lights_out.wav first")
-		quit(1)
-		return
-	print("[TEST PASS] Stage 2 title + lights_out.wav (first line) verified.")
-
-	var clip_len = arena.sound_lights_out.get_length()
-	await create_timer(clip_len + 0.4).timeout
 	if audio_player.stream != arena.sound_where_is_my_beer:
-		push_error("[TEST FAIL] Stage 2 second line (where_is_my_beer.wav) did not follow the first")
+		push_error("[TEST FAIL] Stage 2 entry did not trigger where_is_my_beer.wav")
 		quit(1)
 		return
-	print("[TEST PASS] Stage 2 sequential second SAM line verified (no queue framework, single scheduled follow-up).")
+	print("[TEST PASS] Stage 2 title + single SAM voice (where_is_my_beer.wav) verified.")
 
 	# =========================================================================
 	# TEST 3: STAGE 3 -- TITLE + SAM VOICE (ONCE)
@@ -104,12 +96,15 @@ func _init() -> void:
 	# TEST 4: STRUCTURAL PURPLE LANGUAGE + WAVE NUMBERING UNCHANGED
 	# =========================================================================
 	print("\n--- TEST 4: STRUCTURAL PURPLE PRESENTATION + WAVE NUMBERING ---")
-	if stage_label.modulate != arena.STRUCTURAL_PURPLE:
-		push_error("[TEST FAIL] StageLabel is not using the structural purple language")
+	# Modulate now breathes (brightness pulses ~0.92-1.0x STRUCTURAL_PURPLE),
+	# so check the color family/ratio rather than an exact snapshot value.
+	var ref = arena.STRUCTURAL_PURPLE
+	if not _is_breathing_structural_purple(stage_label.modulate, ref):
+		push_error("[TEST FAIL] StageLabel is not using the structural purple language: %s" % stage_label.modulate)
 		quit(1)
 		return
-	if wave_label.modulate != arena.STRUCTURAL_PURPLE:
-		push_error("[TEST FAIL] WaveLabel is not using the structural purple language")
+	if not _is_breathing_structural_purple(wave_label.modulate, ref):
+		push_error("[TEST FAIL] WaveLabel is not using the structural purple language: %s" % wave_label.modulate)
 		quit(1)
 		return
 	if not wave_label.text.begins_with("WAVE 1 / 4"):
@@ -132,3 +127,13 @@ func _init() -> void:
 	print("ALL STAGE ANNOUNCEMENTS POLISH I TESTS PASSED CLEANLY.")
 	print("========================================================")
 	quit(0)
+
+# Structural HUD text now breathes (brightness pulses ~0.92-1.0x), so verify
+# the modulate is still clearly the STRUCTURAL_PURPLE color family rather
+# than pinning an exact time-dependent snapshot value.
+func _is_breathing_structural_purple(actual: Color, reference: Color) -> bool:
+	for i in range(3):
+		var ratio = actual[i] / reference[i] if reference[i] != 0.0 else 1.0
+		if ratio < 0.85 or ratio > 1.05:
+			return false
+	return true

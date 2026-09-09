@@ -89,13 +89,25 @@ var sound_warning = preload("res://assets/sound/voice/warning3x.wav")
 
 # STAGE ANNOUNCEMENTS POLISH I: Stage-entry SAM mission lines.
 var sound_give_back_my_beer = preload("res://assets/sound/voice/give_back_my_beer.wav")
-var sound_lights_out = preload("res://assets/sound/voice/lights_out.wav")
 var sound_where_is_my_beer = preload("res://assets/sound/voice/where_is_my_beer.wav")
 var sound_heres_sam = preload("res://assets/sound/voice/heres_sam.wav")
 
 # STAGE ANNOUNCEMENTS POLISH I: Structural announcement purple-neon language
 # (STAGE N / WAVE N / COMPLETE). Not frozen -- Metal tunes exact value later.
-const STRUCTURAL_PURPLE: Color = Color(1.6, 0.4, 3.0)
+const STRUCTURAL_PURPLE: Color = Color(1.85, 0.45, 3.4)
+
+# Breathing neon glow for the persistent Stage/Wave HUD text -- keeps the
+# gameplay HUD's fluorescent language alive/consistent with the Main Menu's
+# breathing option text instead of sitting static next to it.
+const HUD_GLOW_TINT: Color = Color(0.95, 0.35, 1.9)
+const HUD_GLOW_BASE_ALPHA: float = 0.4
+const HUD_GLOW_AMPLITUDE: float = 0.55
+const HUD_GLOW_SPEED: float = 3.0
+
+# WEAVE HUD POLISH I: brief bright punch when the WAVE progress bar value
+# changes (a kill registers). -1.0 sentinel skips the punch on the very
+# first HUD update of a run/wave.
+var last_wave_bar_value: float = -1.0
 
 var current_stage: StageID = StageID.STAGE_1_DEEP_SPACE
 var current_wave_idx: int = 0
@@ -1560,15 +1572,9 @@ func _play_voice(stream: AudioStream) -> void:
 		audio_player.stream = stream
 		audio_player.play()
 
-# STAGE ANNOUNCEMENTS POLISH I: Stage 2 entry needs two sequential SAM lines.
-# Smallest safe sequencing available (no voice queue architecture): schedule
-# the second line off the first clip's own length via a one-shot SceneTree
-# timer, reusing the existing single-shot audio_player.
+# Stage 2 entry: single SAM mission line.
 func _play_stage2_voice_sequence() -> void:
-	_play_voice(sound_lights_out)
-	get_tree().create_timer(sound_lights_out.get_length()).timeout.connect(
-		func(): _play_voice(sound_where_is_my_beer)
-	)
+	_play_voice(sound_where_is_my_beer)
 
 # STAGE ANNOUNCEMENTS POLISH I: cheap crisp-outline + soft halo glow for
 # structural arcade text (STAGE N / WAVE N / COMPLETE), no shader/post-fx.
@@ -1577,10 +1583,24 @@ func _apply_structural_glow(label: Label) -> void:
 		return
 	label.add_theme_color_override("font_outline_color", Color(0.10, 0.0, 0.20))
 	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_shadow_color", Color(0.85, 0.3, 1.6, 0.55))
-	label.add_theme_constant_override("shadow_outline_size", 10)
+	label.add_theme_color_override("font_shadow_color", Color(HUD_GLOW_TINT.r, HUD_GLOW_TINT.g, HUD_GLOW_TINT.b, HUD_GLOW_BASE_ALPHA))
+	label.add_theme_constant_override("shadow_outline_size", 14)
 	label.add_theme_constant_override("shadow_offset_x", 0)
 	label.add_theme_constant_override("shadow_offset_y", 0)
+
+# WEAVE HUD POLISH I: tiny bright emission punch on the WAVE progress bar
+# when its value changes. Cheap Tween on modulate, no new animation system.
+func _punch_wave_bar() -> void:
+	if not wave_progress_bar:
+		return
+	if wave_progress_bar.has_meta("punch_tween"):
+		var old_tween: Tween = wave_progress_bar.get_meta("punch_tween")
+		if old_tween and old_tween.is_valid():
+			old_tween.kill()
+	wave_progress_bar.modulate = Color(1.7, 1.7, 1.7, 1.0)
+	var tween = create_tween()
+	wave_progress_bar.set_meta("punch_tween", tween)
+	tween.tween_property(wave_progress_bar, "modulate", Color(1, 1, 1, 1), 0.12)
 
 func _show_banner(text: String, col: Color, dur: float) -> void:
 	if banner_label:
@@ -1662,8 +1682,16 @@ func _process_aiming_and_reticle(_delta: float) -> void:
 
 
 func _process_hud_text() -> void:
+	# Breathing neon: the glow halo (shadow) pulses continuously; the core
+	# text brightness pulses only very slightly so STAGE/WAVE stay readable.
+	var breathe = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * HUD_GLOW_SPEED)
+	var glow_alpha = clampf(HUD_GLOW_BASE_ALPHA + HUD_GLOW_AMPLITUDE * breathe, 0.0, 1.0)
+	var brightness_pulse = 0.92 + 0.08 * breathe
+	var glow_color = Color(HUD_GLOW_TINT.r, HUD_GLOW_TINT.g, HUD_GLOW_TINT.b, glow_alpha)
+
 	if stage_label:
-		stage_label.modulate = STRUCTURAL_PURPLE
+		stage_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
+		stage_label.add_theme_color_override("font_shadow_color", glow_color)
 		match current_stage:
 			StageID.STAGE_1_DEEP_SPACE:
 				stage_label.text = "STAGE 1\nGIVE BACK MY BEER"
@@ -1679,7 +1707,8 @@ func _process_hud_text() -> void:
 				stage_label.text = "STAGE 3 COMPLETE >>> ARRIVAL"
 	
 	if wave_label:
-		wave_label.modulate = STRUCTURAL_PURPLE
+		wave_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
+		wave_label.add_theme_color_override("font_shadow_color", glow_color)
 		if is_intro_active:
 			wave_label.text = "STAGE 1 — APPROACHING SECTOR [RUN START: %.1fs]" % maxf(intro_duration - intro_elapsed_time, 0.0)
 		elif is_wave_intermission:
@@ -1695,7 +1724,11 @@ func _process_hud_text() -> void:
 	
 	if wave_progress_bar:
 		wave_progress_bar.max_value = required_targets_total if required_targets_total > 0 else 1
-		wave_progress_bar.value = (required_targets_total - required_targets_remaining)
+		var new_progress_value = float(required_targets_total - required_targets_remaining)
+		if last_wave_bar_value >= 0.0 and new_progress_value != last_wave_bar_value:
+			_punch_wave_bar()
+		last_wave_bar_value = new_progress_value
+		wave_progress_bar.value = new_progress_value
 	
 	if debug_label and player:
 		var edge_str = "ACTIVE (%s)" % edge_camp_region if is_edge_camping else ("DWELL %.1fs" % edge_camp_timer if edge_camp_timer > 0.0 else "OFF")

@@ -2,9 +2,10 @@
 
 [ext_resource type="Script" uid="uid://cysm7nal2v160" path="res://src/main_menu.gd" id="1_menu_script"]
 [ext_resource type="Shader" uid="uid://raojc038lvcc" path="res://src/main_menu_background.gdshader" id="2_bg_shader"]
-[ext_resource type="Texture2D" uid="uid://dygec6nm020ua" path="res://assets/Textures/main_screen/metallabs_logo.png" id="3_metal_logo"]
+[ext_resource type="Texture2D" uid="uid://bxr3sque6rbgn" path="res://assets/Textures/main_screen/metallabs_logo.png" id="3_metal_logo"]
 [ext_resource type="Texture2D" uid="uid://cngdemoih53cs" path="res://assets/Textures/main_screen/logo.png" id="4_main_logo"]
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="5_1wfgh"]
+[ext_resource type="Shader" uid="uid://bqb2lhgea6obh" path="res://src/arcade_display_overlay.gdshader" id="6_arcade_overlay"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("2_bg_shader")
@@ -13,6 +14,30 @@ shader_parameter/grid_color = Color(0.078431375, 1, 0.9607843, 0.9764706)
 shader_parameter/horizon_glow = Color(0, 1, 1, 0.72156864)
 shader_parameter/speed = 0.45
 shader_parameter/grid_density = 13.154000387315
+shader_parameter/mountain_color = Color(0.15, 0.55, 0.95, 0.85)
+shader_parameter/mountain_intensity = 1.0
+shader_parameter/mountain_scroll_speed = 0.04
+shader_parameter/planet_color = Color(0.35, 0.65, 1, 0.8)
+shader_parameter/planet_accent_color = Color(0.65, 0.35, 0.95, 0.6)
+shader_parameter/planet_intensity = 0.85
+shader_parameter/planet_position = Vector2(0.55, -0.55)
+shader_parameter/planet_scale = 0.34
+shader_parameter/planet_drift_speed = 0.05
+shader_parameter/star_color = Color(0.75, 0.85, 1, 0.9)
+shader_parameter/star_intensity = 0.8
+shader_parameter/star_twinkle_speed = 1.4
+shader_parameter/comet_color = Color(0.85, 0.95, 1, 0.9)
+shader_parameter/comet_interval = 11.0
+shader_parameter/comet_speed = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_arcade_overlay_menu"]
+shader = ExtResource("6_arcade_overlay")
+shader_parameter/scanline_strength = 0.226000010735
+shader_parameter/scanline_density = 453.846016807685
+shader_parameter/phosphor_strength = 0.7710000366225
+shader_parameter/phosphor_tint = Color(0.6, 0.8, 1, 1)
+shader_parameter/flicker_strength = 0.110000005225
+shader_parameter/flicker_speed = 5.0
 
 [node name="MainMenu" type="CanvasLayer" unique_id=1506936814]
 layer = 60
@@ -134,6 +159,15 @@ horizontal_alignment = 1
 [node name="MusicPlayer" type="AudioStreamPlayer" parent="." unique_id=135327438]
 volume_db = -4.0
 
-[node name="FocusAudioPlayer" type="AudioStreamPlayer" parent="."]
+[node name="FocusAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=1339798183]
 
-[node name="ConfirmAudioPlayer" type="AudioStreamPlayer" parent="."]
+[node name="ConfirmAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=202034717]
+
+[node name="ArcadeOverlay" type="ColorRect" parent="." unique_id=1398029547]
+material = SubResource("ShaderMaterial_arcade_overlay_menu")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
