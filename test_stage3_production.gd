@@ -185,8 +185,8 @@ func _init() -> void:
 	# Verify Stage 2 W4 handoff continuity
 	var s2_w4_state = s2_vis.get_w4_final_planet_state()
 	print("[TEST] S2 W4 Final Authority -> Center UV: %s, Radius UV: %s" % [s2_w4_state["center_uv"], s2_w4_state["radius_uv"]])
-	if w1_planet_radius < 0.30 or w1_planet_radius > 0.40:
-		push_error("[TEST FAIL] Stage 3 W1 planet radius invalid in Lab screen space")
+	if w1_planet_radius < 1.50 or w1_planet_radius > 2.00:
+		push_error("[TEST FAIL] Stage 3 W1 planet radius invalid in Lab screen space: %s" % str(w1_planet_radius))
 		quit(1)
 		return
 	print("[TEST PASS] Stage 3 W1 exact Stage 2 W4 handoff continuity verified.")

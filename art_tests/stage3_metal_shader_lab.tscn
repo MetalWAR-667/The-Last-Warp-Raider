@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ltylq3614n5t"]
 
-[ext_resource type="Script" path="res://art_tests/stage3_metal_shader_lab.gd" id="1_labgd"]
-[ext_resource type="Shader" path="res://art_tests/stage3_metal_shader.gdshader" id="2_metalsh"]
-[ext_resource type="Texture2D" path="res://assets/Textures/volcanic_planet.png" id="3_plnttex"]
+[ext_resource type="Script" uid="uid://d2vq7tu3kkeod" path="res://art_tests/stage3_metal_shader_lab.gd" id="1_labgd"]
+[ext_resource type="Shader" uid="uid://bgs2h70xfy6by" path="res://art_tests/stage3_metal_shader.gdshader" id="2_metalsh"]
+[ext_resource type="Texture2D" uid="uid://dunrlgqgp2u7f" path="res://assets/Textures/volcanic_planet.png" id="3_plnttex"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_metal"]
 shader = ExtResource("2_metalsh")
@@ -21,8 +21,8 @@ shader_parameter/orange_col = Color(1, 0.55, 0.15, 1)
 shader_parameter/lens_distortion_strength = 0.03
 shader_parameter/planet_enabled = true
 shader_parameter/planet_texture = ExtResource("3_plnttex")
-shader_parameter/planet_center_uv = Vector2(0.432, -0.123)
-shader_parameter/planet_radius_uv = 0.355
+shader_parameter/planet_center_uv = Vector2(0.679, -0.216)
+shader_parameter/planet_radius_uv = 1.778
 shader_parameter/light_direction = Vector3(-0.75, 0.45, 0.55)
 shader_parameter/atmo_rim_color = Color(0.2, 0.7, 1.4, 1)
 shader_parameter/lava_glow_color = Color(2.5, 0.9, 0.1, 1)
@@ -54,7 +54,7 @@ glow_strength = 1.05
 glow_bloom = 0.22
 glow_blend_mode = 0
 
-[node name="Stage3MetalShaderLab" type="Control"]
+[node name="Stage3MetalShaderLab" type="Control" unique_id=731379587]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -63,7 +63,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_labgd")
 
-[node name="ShaderRect" type="ColorRect" parent="."]
+[node name="ShaderRect" type="ColorRect" parent="." unique_id=1397096990]
 material = SubResource("ShaderMaterial_metal")
 layout_mode = 1
 anchors_preset = 15
@@ -73,37 +73,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="SubViewportContainer" type="SubViewportContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-stretch = true
-
-[node name="SubViewport" type="SubViewport" parent="SubViewportContainer"]
-transparent_bg = true
-handle_input_locally = false
-size = Vector2i(1152, 648)
-render_target_update_mode = 4
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="SubViewportContainer/SubViewport"]
-environment = SubResource("Environment_3d")
-
-[node name="Camera3D" type="Camera3D" parent="SubViewportContainer/SubViewport"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-current = true
-fov = 68.0
-
-[node name="StructuresRoot" type="Node3D" parent="SubViewportContainer/SubViewport"]
-visible = false
-
-[node name="ParticlesRoot" type="Node3D" parent="SubViewportContainer/SubViewport"]
-visible = false
-
-[node name="ReadabilityLayer" type="Control" parent="."]
+[node name="ReadabilityLayer" type="Control" parent="." unique_id=1184402922]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -112,7 +82,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="CrosshairH" type="ColorRect" parent="ReadabilityLayer"]
+[node name="CrosshairH" type="ColorRect" parent="ReadabilityLayer" unique_id=1210241426]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -128,7 +98,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 0.2, 0.2, 0.6)
 
-[node name="CrosshairV" type="ColorRect" parent="ReadabilityLayer"]
+[node name="CrosshairV" type="ColorRect" parent="ReadabilityLayer" unique_id=1692004151]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -144,7 +114,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 0.2, 0.2, 0.6)
 
-[node name="ShipBox" type="ReferenceRect" parent="ReadabilityLayer"]
+[node name="ShipBox" type="ReferenceRect" parent="ReadabilityLayer" unique_id=1191161662]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -162,7 +132,7 @@ border_color = Color(0.2, 1, 0.4, 0.75)
 border_width = 1.5
 editor_only = false
 
-[node name="ReticleRing" type="ReferenceRect" parent="ReadabilityLayer"]
+[node name="ReticleRing" type="ReferenceRect" parent="ReadabilityLayer" unique_id=1766774240]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -176,11 +146,11 @@ offset_bottom = 16.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-border_color = Color(0.4, 2.5, 1.0, 0.9)
+border_color = Color(0.4, 2.5, 1, 0.9)
 border_width = 2.0
 editor_only = false
 
-[node name="MockEnemy1" type="ReferenceRect" parent="ReadabilityLayer"]
+[node name="MockEnemy1" type="ReferenceRect" parent="ReadabilityLayer" unique_id=1555737473]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -194,11 +164,11 @@ offset_bottom = -50.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-border_color = Color(0.9, 0.3, 1.0, 0.8)
+border_color = Color(0.9, 0.3, 1, 0.8)
 border_width = 2.0
 editor_only = false
 
-[node name="MockEnemy2" type="ReferenceRect" parent="ReadabilityLayer"]
+[node name="MockEnemy2" type="ReferenceRect" parent="ReadabilityLayer" unique_id=811618596]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -212,11 +182,11 @@ offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-border_color = Color(0.9, 0.3, 1.0, 0.8)
+border_color = Color(0.9, 0.3, 1, 0.8)
 border_width = 2.0
 editor_only = false
 
-[node name="MockBullet1" type="ColorRect" parent="ReadabilityLayer"]
+[node name="MockBullet1" type="ColorRect" parent="ReadabilityLayer" unique_id=1924848398]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -230,9 +200,9 @@ offset_bottom = 20.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1.0, 0.4, 0.1, 0.9)
+color = Color(1, 0.4, 0.1, 0.9)
 
-[node name="MockBullet2" type="ColorRect" parent="ReadabilityLayer"]
+[node name="MockBullet2" type="ColorRect" parent="ReadabilityLayer" unique_id=2143459275]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -246,9 +216,9 @@ offset_bottom = 40.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1.0, 0.4, 0.1, 0.9)
+color = Color(1, 0.4, 0.1, 0.9)
 
-[node name="UI" type="MarginContainer" parent="."]
+[node name="UI" type="MarginContainer" parent="." unique_id=344631627]
 custom_minimum_size = Vector2(480, 0)
 layout_mode = 1
 anchors_preset = 9
@@ -260,173 +230,173 @@ theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 10
 
-[node name="Panel" type="PanelContainer" parent="UI"]
+[node name="Panel" type="PanelContainer" parent="UI" unique_id=1880336888]
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="UI/Panel"]
+[node name="VBox" type="VBoxContainer" parent="UI/Panel" unique_id=1075756285]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="UI/Panel/VBox"]
+[node name="Title" type="Label" parent="UI/Panel/VBox" unique_id=872661816]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.3, 1.8, 2.5, 1)
 theme_override_font_sizes/font_size = 14
 text = "STAGE 3 METAL SHADER LAB (VORTEX APPROACH)"
 horizontal_alignment = 1
 
-[node name="DebugLabel" type="Label" parent="UI/Panel/VBox"]
+[node name="DebugLabel" type="Label" parent="UI/Panel/VBox" unique_id=1435110580]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.9, 1, 0.8)
 theme_override_font_sizes/font_size = 11
 text = "Diagnostics..."
 
-[node name="HSeparator1" type="HSeparator" parent="UI/Panel/VBox"]
+[node name="HSeparator1" type="HSeparator" parent="UI/Panel/VBox" unique_id=2051918388]
 layout_mode = 2
 
-[node name="WaveBtnRow" type="HBoxContainer" parent="UI/Panel/VBox"]
+[node name="WaveBtnRow" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=2055007627]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="BtnW1" type="Button" parent="UI/Panel/VBox/WaveBtnRow"]
+[node name="BtnW1" type="Button" parent="UI/Panel/VBox/WaveBtnRow" unique_id=1322230210]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "W1 (Handoff)"
 
-[node name="BtnW2" type="Button" parent="UI/Panel/VBox/WaveBtnRow"]
+[node name="BtnW2" type="Button" parent="UI/Panel/VBox/WaveBtnRow" unique_id=1742974900]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "W2"
 
-[node name="BtnW3" type="Button" parent="UI/Panel/VBox/WaveBtnRow"]
+[node name="BtnW3" type="Button" parent="UI/Panel/VBox/WaveBtnRow" unique_id=1256833387]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "W3"
 
-[node name="BtnW4" type="Button" parent="UI/Panel/VBox/WaveBtnRow"]
+[node name="BtnW4" type="Button" parent="UI/Panel/VBox/WaveBtnRow" unique_id=238515235]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "W4 (Arrival)"
 
-[node name="BtnNextWave" type="Button" parent="UI/Panel/VBox/WaveBtnRow"]
+[node name="BtnNextWave" type="Button" parent="UI/Panel/VBox/WaveBtnRow" unique_id=485793303]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "NEXT WAVE >"
 
-[node name="Scroll" type="ScrollContainer" parent="UI/Panel/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="UI/Panel/VBox" unique_id=1239027907]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Grid" type="GridContainer" parent="UI/Panel/VBox/Scroll"]
+[node name="Grid" type="GridContainer" parent="UI/Panel/VBox/Scroll" unique_id=1753825885]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 4
 columns = 3
 
-[node name="HdrHandoff" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrHandoff" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=934746775]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
 text = "-- STAGE 2 HANDOFF (W1) --"
 
-[node name="HdrHandoffSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrHandoffSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=726747012]
 layout_mode = 2
 
-[node name="HdrHandoffSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrHandoffSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=785505280]
 layout_mode = 2
 
-[node name="LblHandoffX" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblHandoffX" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=200529853]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Planet X"
 
-[node name="SliderHandoffX" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderHandoffX" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1710846697]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = -300.0
-max_value = 400.0
+max_value = 500.0
 step = 5.0
-value = 140.0
+value = 220.0
 
-[node name="ValHandoffX" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValHandoffX" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=846189783]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "140px"
+text = "220px"
 
-[node name="LblHandoffY" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblHandoffY" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1184336783]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Planet Y"
 
-[node name="SliderHandoffY" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderHandoffY" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=807770524]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = -250.0
 max_value = 250.0
 step = 5.0
-value = -40.0
+value = -70.0
 
-[node name="ValHandoffY" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValHandoffY" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1562896249]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "-40px"
+text = "-70px"
 
-[node name="LblHandoffScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblHandoffScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2143342528]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Planet Scale"
 
-[node name="SliderHandoffScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderHandoffScale" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1562660144]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.1
-max_value = 2.0
+max_value = 4.0
 step = 0.01
-value = 0.355
+value = 1.778
 
-[node name="ValHandoffScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValHandoffScale" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=303044292]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.355"
+text = "1.778"
 
-[node name="HdrApproach" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrApproach" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1731746570]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
 text = "-- STAGE 3 APPROACH --"
 
-[node name="HdrAppSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrAppSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=726041155]
 layout_mode = 2
 
-[node name="HdrAppSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrAppSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1380058797]
 layout_mode = 2
 
-[node name="LblCurrentWave" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblCurrentWave" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1042612839]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Current State"
 
-[node name="ValCurrentWave" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValCurrentWave" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=263568327]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.3, 2.0, 1.0, 1)
+theme_override_colors/font_color = Color(0.3, 2, 1, 1)
 theme_override_font_sizes/font_size = 11
 text = "W1"
 
-[node name="DummyAppSp3" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="DummyAppSp3" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=197496415]
 layout_mode = 2
 
-[node name="LblApproachDur" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblApproachDur" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=267471501]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Approach Duration"
 
-[node name="SliderApproachDur" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderApproachDur" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=700815238]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.25
@@ -434,352 +404,353 @@ max_value = 4.0
 step = 0.05
 value = 1.8
 
-[node name="ValApproachDur" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValApproachDur" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=357372091]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "1.80s"
 
-[node name="LblScaleW2" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblScaleW2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1389341748]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Planet Scale W2"
 
-[node name="SliderScaleW2" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderScaleW2" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1855320852]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.2
-max_value = 2.0
+min_value = 0.5
+max_value = 4.0
 step = 0.02
-value = 0.55
+value = 2.15
 
-[node name="ValScaleW2" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValScaleW2" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=181958749]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.550"
+text = "2.150"
 
-[node name="LblScaleW3" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblScaleW3" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1618066046]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Planet Scale W3"
 
-[node name="SliderScaleW3" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderScaleW3" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2097089718]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.3
-max_value = 2.5
+min_value = 0.5
+max_value = 4.5
 step = 0.02
-value = 0.85
+value = 2.65
 
-[node name="ValScaleW3" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValScaleW3" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=399562841]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "0.850"
+text = "2.650"
 
-[node name="LblScaleW4" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblScaleW4" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1205600488]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Planet Scale W4"
 
-[node name="SliderScaleW4" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderScaleW4" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1642806787]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.5
-max_value = 3.0
+max_value = 5.0
 step = 0.05
-value = 1.25
+value = 3.20
 
-[node name="ValScaleW4" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValScaleW4" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=746240024]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "1.250"
+text = "3.200"
 
-[node name="HdrVortex" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrVortex" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=185753486]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
 text = "-- VORTEX KINEMATICS --"
 
-[node name="HdrVortexSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrVortexSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2051355995]
 layout_mode = 2
 
-[node name="HdrVortexSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrVortexSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=190817898]
 layout_mode = 2
 
-[node name="LblSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=704099358]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Speed"
 
-[node name="SliderSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderSpeed" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1780601882]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 3.0
 step = 0.05
 value = 0.55
 
-[node name="ValSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValSpeed" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1287935917]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "0.55"
 
-[node name="LblSwirl" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblSwirl" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=676311428]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Swirl"
 
-[node name="SliderSwirl" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderSwirl" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=496504276]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 8.0
 step = 0.1
 value = 2.2
 
-[node name="ValSwirl" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValSwirl" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=559216634]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "2.20"
 
-[node name="HdrOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=50997995]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
 text = "-- STRUCTURAL OPACITY --"
 
-[node name="HdrOpSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrOpSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1974192476]
 layout_mode = 2
 
-[node name="HdrOpSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrOpSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1663013693]
 layout_mode = 2
 
-[node name="LblVortexOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblVortexOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1782886475]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Vortex Opacity"
 
-[node name="SliderVortexOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderVortexOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2033497497]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 2.0
 step = 0.05
 value = 1.0
 
-[node name="ValVortexOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValVortexOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1733345438]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "1.00"
 
-[node name="LblBodyOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblBodyOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2119781094]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Body Opacity"
 
-[node name="SliderBodyOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderBodyOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1690940396]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 2.0
 step = 0.05
 value = 0.85
 
-[node name="ValBodyOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValBodyOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1583875836]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "0.85"
 
-[node name="HdrRing" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrRing" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=151879258]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
 text = "-- ELECTRIC RING & SPARKS --"
 
-[node name="HdrRingSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrRingSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=693529125]
 layout_mode = 2
 
-[node name="HdrRingSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrRingSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1431031471]
 layout_mode = 2
 
-[node name="LblRingRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblRingRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2069138088]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Ring Radius"
 
-[node name="SliderRingRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderRingRadius" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=610719985]
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.1
 max_value = 1.2
 step = 0.02
-value = 0.65
+value = 0.66
 
-[node name="ValRingRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValRingRadius" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=924221086]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "0.65"
 
-[node name="LblRingIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblRingIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1772090831]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Ring Intensity"
 
-[node name="SliderRingIntensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderRingIntensity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1981192246]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 5.0
 step = 0.1
 value = 2.4
 
-[node name="ValRingIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValRingIntensity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1392687419]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "2.40"
 
-[node name="LblRingOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblRingOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1976418613]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Ring Opacity"
 
-[node name="SliderRingOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderRingOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1719645138]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 2.0
 step = 0.05
 value = 1.0
 
-[node name="ValRingOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValRingOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=329718387]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "1.00"
 
-[node name="LblSparkOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblSparkOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1882174737]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Spark Opacity"
 
-[node name="SliderSparkOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderSparkOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=520624135]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 2.0
 step = 0.05
 value = 1.0
 
-[node name="ValSparkOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValSparkOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1743141265]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "1.00"
 
-[node name="HdrRefract" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrRefract" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1572078834]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
 text = "-- REFRACTION / LENS --"
 
-[node name="HdrRefSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrRefSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=57018222]
 layout_mode = 2
 
-[node name="HdrRefSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrRefSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=629066749]
 layout_mode = 2
 
-[node name="LblLensDistortion" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblLensDistortion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=648774252]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Lens Distortion"
 
-[node name="SliderLensDistortion" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderLensDistortion" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1214661639]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
 max_value = 0.35
 step = 0.005
 value = 0.03
 
-[node name="ValLensDistortion" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValLensDistortion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=348566708]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "0.030"
 
-[node name="HdrContext" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrPlanetOcclusion" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=2113109382]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 1.8, 2.2, 1)
 theme_override_font_sizes/font_size = 12
-text = "-- 3D CONTEXT & OVERLAY --"
+text = "-- PLANET OCCLUSION --"
 
-[node name="HdrCtxSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrOccSp1" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1031887998]
 layout_mode = 2
 
-[node name="HdrCtxSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="HdrOccSp2" type="Control" parent="UI/Panel/VBox/Scroll/Grid" unique_id=798452166]
 layout_mode = 2
 
-[node name="LblParticles" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "Flow Particles"
-
-[node name="CheckParticles" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid"]
-layout_mode = 2
-button_pressed = false
-text = "Enable Particles"
-
-[node name="ValParticles" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblInsideBright" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=613813754]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "OFF"
+text = "Inside Brightness"
 
-[node name="LblStructures" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderInsideBright" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1072468654]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.45
+
+[node name="ValInsideBright" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=332544931]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "3D Structures"
+text = "0.45"
 
-[node name="OptStructures" type="OptionButton" parent="UI/Panel/VBox/Scroll/Grid"]
-layout_mode = 2
-selected = 0
-
-[node name="DummyCtxSp3" type="Control" parent="UI/Panel/VBox/Scroll/Grid"]
-layout_mode = 2
-
-[node name="LblReadability" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="LblInsideOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1794304559]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "Mock Combat Layer"
+text = "Inside Opacity"
 
-[node name="CheckReadability" type="CheckBox" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="SliderInsideOpacity" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1990377712]
 layout_mode = 2
-button_pressed = true
-text = "Overlay"
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.65
 
-[node name="ValReadability" type="Label" parent="UI/Panel/VBox/Scroll/Grid"]
+[node name="ValInsideOpacity" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=354232625]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "ON"
+text = "0.65"
 
-[node name="HSeparator2" type="HSeparator" parent="UI/Panel/VBox"]
+[node name="LblVortexOverPlanet" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=247791687]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Vortex Over Planet"
+
+[node name="SliderVortexOverPlanet" type="HSlider" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1815676532]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.5
+step = 0.05
+value = 0.85
+
+[node name="ValVortexOverPlanet" type="Label" parent="UI/Panel/VBox/Scroll/Grid" unique_id=1995345081]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0.85"
+
+[node name="HSeparator2" type="HSeparator" parent="UI/Panel/VBox" unique_id=638879823]
 layout_mode = 2
 
-[node name="ActionRow" type="HBoxContainer" parent="UI/Panel/VBox"]
+[node name="ActionRow" type="HBoxContainer" parent="UI/Panel/VBox" unique_id=228431463]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BtnPause" type="Button" parent="UI/Panel/VBox/ActionRow"]
+[node name="BtnPause" type="Button" parent="UI/Panel/VBox/ActionRow" unique_id=1774788032]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Pause"
 
-[node name="BtnResetHandoff" type="Button" parent="UI/Panel/VBox/ActionRow"]
+[node name="BtnResetHandoff" type="Button" parent="UI/Panel/VBox/ActionRow" unique_id=1536242254]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "RESET TO HANDOFF"
 
-[node name="BtnCopyProfile" type="Button" parent="UI/Panel/VBox/ActionRow"]
+[node name="BtnCopyProfile" type="Button" parent="UI/Panel/VBox/ActionRow" unique_id=732302620]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "COPY PROFILE"
 
-[node name="ProfileText" type="TextEdit" parent="UI/Panel/VBox"]
+[node name="ProfileText" type="TextEdit" parent="UI/Panel/VBox" unique_id=586511643]
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 theme_override_font_sizes/font_size = 9

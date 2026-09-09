@@ -15,12 +15,6 @@ class_name Stage3MetalShaderLab
 @onready var debug_label: Label = $UI/Panel/VBox/DebugLabel
 @onready var profile_text_edit: TextEdit = $UI/Panel/VBox/ProfileText
 
-# 3D Context Roots
-@onready var sub_viewport: SubViewport = $SubViewportContainer/SubViewport
-@onready var camera_3d: Camera3D = $SubViewportContainer/SubViewport/Camera3D
-@onready var particles_root: Node3D = $SubViewportContainer/SubViewport/ParticlesRoot
-@onready var structures_root: Node3D = $SubViewportContainer/SubViewport/StructuresRoot
-
 # UI Controls - STAGE 2 HANDOFF
 @onready var slider_handoff_x: HSlider = $UI/Panel/VBox/Scroll/Grid/SliderHandoffX
 @onready var val_handoff_x: Label = $UI/Panel/VBox/Scroll/Grid/ValHandoffX
@@ -71,12 +65,13 @@ class_name Stage3MetalShaderLab
 @onready var slider_lens_distortion: HSlider = $UI/Panel/VBox/Scroll/Grid/SliderLensDistortion
 @onready var val_lens_distortion: Label = $UI/Panel/VBox/Scroll/Grid/ValLensDistortion
 
-# UI Controls - 3D CONTEXT & READABILITY
-@onready var check_particles: CheckBox = $UI/Panel/VBox/Scroll/Grid/CheckParticles
-@onready var val_particles: Label = $UI/Panel/VBox/Scroll/Grid/ValParticles
-@onready var opt_structures: OptionButton = $UI/Panel/VBox/Scroll/Grid/OptStructures
-@onready var check_readability: CheckBox = $UI/Panel/VBox/Scroll/Grid/CheckReadability
-@onready var val_readability: Label = $UI/Panel/VBox/Scroll/Grid/ValReadability
+# UI Controls - PLANET OCCLUSION & APERTURE
+@onready var slider_inside_bright: HSlider = $UI/Panel/VBox/Scroll/Grid/SliderInsideBright
+@onready var val_inside_bright: Label = $UI/Panel/VBox/Scroll/Grid/ValInsideBright
+@onready var slider_inside_opacity: HSlider = $UI/Panel/VBox/Scroll/Grid/SliderInsideOpacity
+@onready var val_inside_opacity: Label = $UI/Panel/VBox/Scroll/Grid/ValInsideOpacity
+@onready var slider_vortex_over_planet: HSlider = $UI/Panel/VBox/Scroll/Grid/SliderVortexOverPlanet
+@onready var val_vortex_over_planet: Label = $UI/Panel/VBox/Scroll/Grid/ValVortexOverPlanet
 
 # Header Actions
 @onready var btn_pause: Button = $UI/Panel/VBox/ActionRow/BtnPause
@@ -84,51 +79,51 @@ class_name Stage3MetalShaderLab
 @onready var btn_copy: Button = $UI/Panel/VBox/ActionRow/BtnCopyProfile
 
 # Stage 2 W4 Exact Continuity Baseline Constants
-const HANDOFF_PLANET_X: float = 140.0   # Screen pixel coords mapped to UV (440px / 324 -> 1.358 or screen offset)
-const HANDOFF_PLANET_Y: float = -40.0
-const HANDOFF_PLANET_SCALE: float = 0.355 # Normalized radius UV in shader space
+const HANDOFF_PLANET_X: float = 220.0   # Screen pixel coords mapped to UV (220px / 324 -> 0.679)
+const HANDOFF_PLANET_Y: float = -70.0   # (-70px / 324 -> -0.216)
+const HANDOFF_PLANET_SCALE: float = 1.778 # Normalized radius UV in shader space (matches Stage 2 W4 final scale)
 
 # Authored Wave Evolution Targets (Speed, Swirl, RingRadius, LensDistortion, PlanetScale, PlanetUV_X, PlanetUV_Y)
 var WAVE_CONFIGS = [
-	# W1: Exact Stage 2 Handoff
+	# W1: Exact Stage 2 W4 Handoff
 	{
 		"speed": 0.55,
 		"swirl": 2.20,
 		"ring_radius": 0.65,
-		"lens_distortion": 0.03,
-		"planet_scale": 0.355,
-		"planet_uv_x": 0.432,
-		"planet_uv_y": -0.123
+		"lens_distortion": 0.030,
+		"planet_scale": 1.778,
+		"planet_uv_x": 0.679,
+		"planet_uv_y": -0.216
 	},
 	# W2: Approaching
 	{
 		"speed": 0.85,
 		"swirl": 3.00,
 		"ring_radius": 0.60,
-		"lens_distortion": 0.05,
-		"planet_scale": 0.550,
-		"planet_uv_x": 0.320,
-		"planet_uv_y": -0.090
+		"lens_distortion": 0.050,
+		"planet_scale": 2.150,
+		"planet_uv_x": 0.520,
+		"planet_uv_y": -0.160
 	},
 	# W3: Strong Compression & Motion
 	{
 		"speed": 1.25,
 		"swirl": 4.10,
 		"ring_radius": 0.52,
-		"lens_distortion": 0.08,
-		"planet_scale": 0.850,
-		"planet_uv_x": 0.180,
-		"planet_uv_y": -0.050
+		"lens_distortion": 0.080,
+		"planet_scale": 2.650,
+		"planet_uv_x": 0.350,
+		"planet_uv_y": -0.100
 	},
 	# W4: High Energy Final Arrival
 	{
 		"speed": 1.75,
 		"swirl": 5.40,
 		"ring_radius": 0.45,
-		"lens_distortion": 0.12,
-		"planet_scale": 1.250,
-		"planet_uv_x": 0.050,
-		"planet_uv_y": -0.020
+		"lens_distortion": 0.120,
+		"planet_scale": 3.200,
+		"planet_uv_x": 0.150,
+		"planet_uv_y": -0.040
 	}
 ]
 
@@ -142,30 +137,21 @@ var is_transitioning: bool = false
 var transition_timer: float = 0.0
 var transition_duration: float = 1.8
 
-var start_planet_uv_x: float = 0.432
-var start_planet_uv_y: float = -0.123
-var start_planet_scale: float = 0.355
+var start_planet_uv_x: float = 0.679
+var start_planet_uv_y: float = -0.216
+var start_planet_scale: float = 1.778
 var start_speed: float = 0.55
 var start_swirl: float = 2.20
 var start_ring_radius: float = 0.65
-var start_lens_distortion: float = 0.03
+var start_lens_distortion: float = 0.030
 
-var target_planet_uv_x: float = 0.432
-var target_planet_uv_y: float = -0.123
-var target_planet_scale: float = 0.355
+var target_planet_uv_x: float = 0.679
+var target_planet_uv_y: float = -0.216
+var target_planet_scale: float = 1.778
 var target_speed: float = 0.55
 var target_swirl: float = 2.20
 var target_ring_radius: float = 0.65
-var target_lens_distortion: float = 0.03
-
-# 3D Context Pools (Particles & Optional Structures)
-var particle_material: ShaderMaterial
-var particle_mesh_instances: Array[MeshInstance3D] = []
-var particle_pool: Array = []
-const MAX_PARTICLES: int = 95
-
-var structure_material: ShaderMaterial
-var structure_meshes: Array[MeshInstance3D] = []
+var target_lens_distortion: float = 0.030
 
 func _ready() -> void:
 	if shader_rect:
@@ -175,58 +161,9 @@ func _ready() -> void:
 	if mat:
 		mat.set_shader_parameter("planet_texture", planet_tex)
 	
-	_init_3d_flow_particles()
-	_init_3d_structures()
 	_connect_ui()
 	_apply_preset_w1(true)
 	_update_profile_export()
-
-func _init_3d_flow_particles() -> void:
-	if not particles_root:
-		return
-	particle_material = ShaderMaterial.new()
-	particle_material.shader = preload("res://art_tests/stage3_flow_particle.gdshader")
-	
-	var quad = QuadMesh.new()
-	quad.size = Vector2(1.0, 1.0)
-	
-	for mi in particle_mesh_instances:
-		if is_instance_valid(mi):
-			mi.queue_free()
-	particle_mesh_instances.clear()
-	
-	for i in range(MAX_PARTICLES):
-		var mi = MeshInstance3D.new()
-		mi.mesh = quad
-		mi.material_override = particle_material
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		particles_root.add_child(mi)
-		particle_mesh_instances.append(mi)
-	
-	particle_pool.clear()
-	for i in range(MAX_PARTICLES):
-		var p = {
-			"seed_x": sin(float(i) * 1.37) * 0.5 + 0.5,
-			"seed_y": cos(float(i) * 2.89) * 0.5 + 0.5,
-			"seed_z": sin(float(i) * 5.41) * 0.5 + 0.5,
-			"seed_type": fposmod(float(i) * 0.61803398875, 1.0),
-			"phase_offset": float(i) / float(MAX_PARTICLES)
-		}
-		particle_pool.append(p)
-
-func _init_3d_structures() -> void:
-	if not structures_root:
-		return
-	structure_material = ShaderMaterial.new()
-	structure_material.shader = preload("res://art_tests/stage3_energy_structure.gdshader")
-	
-	for i in range(4):
-		var mi = MeshInstance3D.new()
-		mi.material_override = structure_material
-		structures_root.add_child(mi)
-		structure_meshes.append(mi)
-	
-	_set_structures_count(0) # Default 0 structures
 
 func _connect_ui() -> void:
 	# Stage 2 Handoff Sliders
@@ -335,27 +272,21 @@ func _connect_ui() -> void:
 		_update_profile_export()
 	)
 	
-	# Context & Readability
-	check_particles.toggled.connect(func(b):
-		if particles_root:
-			particles_root.visible = b
-		val_particles.text = "ON" if b else "OFF"
+	# Planet Occlusion Controls
+	slider_inside_bright.value_changed.connect(func(v):
+		val_inside_bright.text = "%.2f" % v
+		_set_shader_param("planet_inside_brightness", v)
 		_update_profile_export()
 	)
-	
-	opt_structures.clear()
-	opt_structures.add_item("0 Structures", 0)
-	opt_structures.add_item("2 Structures", 2)
-	opt_structures.add_item("4 Structures", 4)
-	opt_structures.item_selected.connect(func(idx):
-		var count = [0, 2, 4][idx]
-		_set_structures_count(count)
+	slider_inside_opacity.value_changed.connect(func(v):
+		val_inside_opacity.text = "%.2f" % v
+		_set_shader_param("planet_inside_opacity", v)
 		_update_profile_export()
 	)
-	
-	check_readability.toggled.connect(func(b):
-		readability_layer.visible = b
-		val_readability.text = "ON" if b else "OFF"
+	slider_vortex_over_planet.value_changed.connect(func(v):
+		val_vortex_over_planet.text = "%.2f" % v
+		_set_shader_param("vortex_over_planet", v)
+		_update_profile_export()
 	)
 	
 	btn_pause.pressed.connect(_toggle_pause)
@@ -369,12 +300,6 @@ func _process(delta: float) -> void:
 		
 		if is_transitioning:
 			_process_approach_transition(delta)
-			
-		if particles_root and particles_root.visible:
-			_update_flow_particles(delta)
-			
-		if structures_root and structures_root.visible:
-			_update_3d_structures(delta)
 	
 	_update_debug_text()
 
@@ -455,6 +380,10 @@ func _apply_preset_w1(immediate: bool = true) -> void:
 	slider_spark_opacity.value = 1.0
 	slider_lens_distortion.value = cfg["lens_distortion"]
 	
+	slider_inside_bright.value = 0.45
+	slider_inside_opacity.value = 0.65
+	slider_vortex_over_planet.value = 0.85
+	
 	slider_scale_w2.value = WAVE_CONFIGS[1]["planet_scale"]
 	slider_scale_w3.value = WAVE_CONFIGS[2]["planet_scale"]
 	slider_scale_w4.value = WAVE_CONFIGS[3]["planet_scale"]
@@ -472,99 +401,9 @@ func _apply_preset_w1(immediate: bool = true) -> void:
 		_set_shader_param("ring_opacity", 1.0)
 		_set_shader_param("spark_opacity", 1.0)
 		_set_shader_param("lens_distortion_strength", cfg["lens_distortion"])
-
-func _update_flow_particles(delta: float) -> void:
-	if particle_mesh_instances.is_empty():
-		return
-	var p_speed = 5.30
-	var depth_accel = 3.00
-	var max_depth = 80.0
-	var cam_pos = Vector3.ZERO
-	
-	for i in range(mini(particle_pool.size(), particle_mesh_instances.size())):
-		var p_data = particle_pool[i]
-		var mi = particle_mesh_instances[i]
-		mi.visible = true
-		
-		var base_cycle = fposmod(p_data["phase_offset"] + elapsed_time * (p_speed * 0.06), 1.0)
-		var depth_ratio = pow(base_cycle, 1.0 + depth_accel * 0.8)
-		var z = lerpf(-max_depth, 4.0, depth_ratio)
-		
-		# Swirling radial funnel path echoing the vortex shader
-		var angle = p_data["seed_x"] * TAU + elapsed_time * 0.4 + z * 0.05
-		var rad = lerpf(1.2, 12.0, pow(1.0 - depth_ratio, 0.7)) * p_data["seed_y"] * 1.3
-		var pos = Vector3(cos(angle) * rad, sin(angle) * rad * 0.8, z)
-		
-		var z_next = z + 1.2
-		var angle_next = p_data["seed_x"] * TAU + elapsed_time * 0.4 + z_next * 0.05
-		var rad_next = lerpf(1.2, 12.0, pow(1.0 - minf(depth_ratio + 0.05, 1.0), 0.7)) * p_data["seed_y"] * 1.3
-		var pos_next = Vector3(cos(angle_next) * rad_next, sin(angle_next) * rad_next * 0.8, z_next)
-		
-		var forward_dir = (pos_next - pos).normalized()
-		var to_cam = (cam_pos - pos).normalized()
-		var transverse_dir = forward_dir.cross(to_cam).normalized()
-		var normal_dir = transverse_dir.cross(forward_dir).normalized()
-		
-		var length_scale = maxf(lerpf(0.72, 3.60, pow(depth_ratio, 1.8)), 2.5)
-		var width_scale = 0.45 * lerpf(0.6, 1.4, depth_ratio)
-		
-		mi.global_transform = Transform3D(Basis(transverse_dir * width_scale, forward_dir * length_scale, normal_dir * 1.0), pos)
-		var near_boost_gate = smoothstep(0.7, 1.0, depth_ratio)
-		mi.set_instance_shader_parameter("custom_data", Color(depth_ratio, length_scale, p_data["seed_type"], near_boost_gate))
-
-func _update_3d_structures(delta: float) -> void:
-	# Minimal secondary helical ribbons
-	var t = elapsed_time * 0.6
-	for i in range(structure_meshes.size()):
-		var mi = structure_meshes[i]
-		if not mi.visible:
-			continue
-		var surf_tool = SurfaceTool.new()
-		surf_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var seed_val = float(i) / float(maxi(structure_meshes.size(), 1))
-		var base_ang = seed_val * TAU + t * 0.5
-		
-		var segs = 32
-		for s in range(segs - 1):
-			var u0 = float(s) / float(segs - 1)
-			var u1 = float(s + 1) / float(segs - 1)
-			var z0 = lerpf(2.0, 75.0, u0)
-			var z1 = lerpf(2.0, 75.0, u1)
-			var r0 = lerpf(7.0, 18.0, u0)
-			var r1 = lerpf(7.0, 18.0, u1)
-			var ang0 = base_ang + z0 * 0.08
-			var ang1 = base_ang + z1 * 0.08
-			
-			var c0 = Vector3(cos(ang0) * r0, sin(ang0) * r0 * 0.8, -z0)
-			var c1 = Vector3(cos(ang1) * r1, sin(ang1) * r1 * 0.8, -z1)
-			var bin0 = Vector3(-sin(ang0), cos(ang0), 0.0) * 1.5
-			var bin1 = Vector3(-sin(ang1), cos(ang1), 0.0) * 1.5
-			
-			surf_tool.set_color(Color(seed_val, 0, 0, 1))
-			surf_tool.set_uv(Vector2(u0 * 4.0, 0.0))
-			surf_tool.add_vertex(c0 - bin0)
-			surf_tool.set_uv(Vector2(u0 * 4.0, 1.0))
-			surf_tool.add_vertex(c0 + bin0)
-			surf_tool.set_uv(Vector2(u1 * 4.0, 0.0))
-			surf_tool.add_vertex(c1 - bin1)
-			surf_tool.set_uv(Vector2(u1 * 4.0, 1.0))
-			surf_tool.add_vertex(c1 + bin1)
-			
-			var base_idx = s * 4
-			surf_tool.add_index(base_idx)
-			surf_tool.add_index(base_idx + 1)
-			surf_tool.add_index(base_idx + 2)
-			surf_tool.add_index(base_idx + 1)
-			surf_tool.add_index(base_idx + 3)
-			surf_tool.add_index(base_idx + 2)
-		mi.mesh = surf_tool.commit()
-
-func _set_structures_count(count: int) -> void:
-	if not structures_root:
-		return
-	structures_root.visible = (count > 0)
-	for i in range(structure_meshes.size()):
-		structure_meshes[i].visible = (i < count)
+		_set_shader_param("planet_inside_brightness", 0.45)
+		_set_shader_param("planet_inside_opacity", 0.65)
+		_set_shader_param("vortex_over_planet", 0.85)
 
 func _set_shader_param(param_name: String, val: Variant) -> void:
 	if mat:
@@ -626,8 +465,9 @@ func _update_profile_export() -> void:
 		"SparkOpacity=%.2f" % slider_spark_opacity.value,
 		"RingIntensity=%.2f" % slider_ring_intensity.value,
 		"",
-		"FlowParticlesEnabled=%s" % str(check_particles.button_pressed),
-		"StructuresCount=%d" % ([0, 2, 4][opt_structures.selected if opt_structures else 0])
+		"PlanetInsideBrightness=%.2f" % slider_inside_bright.value,
+		"PlanetInsideOpacity=%.2f" % slider_inside_opacity.value,
+		"VortexOverPlanet=%.2f" % slider_vortex_over_planet.value
 	]
 	profile_text_edit.text = "\n".join(lines)
 

@@ -1,11 +1,13 @@
 shader_type canvas_item;
 
 // ==============================================================================
-//  STAGE 3 METAL SHADER — VORTEX APPROACH LAB
-//  - Fully procedural swirling vortex medium with structural alpha
+//  STAGE 3 METAL SHADER — VORTEX APPROACH (RESCUE I)
+//  - Fully procedural swirling hyperspace vortex tunnel with structural alpha
 //  - Analytical volcanic destination planet evaluated cleanly BEHIND the vortex
+//  - Occlusion & spatial attenuation of destination planet inside vortex aperture
 //  - Energy-based lens refraction / distortion mask
-//  - Zero rectangular boundary / quad edge artifacts
+//  - Seamless polar coordinates: zero horizontal center seams or noise grid blocks
+//  - Constant forward warm orange/yellow speed streaks
 // ==============================================================================
 
 // Vortex Kinematics & Composition
@@ -28,6 +30,12 @@ uniform vec4 orange_col : source_color = vec4(1.00, 0.55, 0.15, 1.0);
 
 // Refraction / Lens Distortion
 uniform float lens_distortion_strength : hint_range(0.0, 0.35) = 0.05;
+
+// Planet Occlusion & Aperture Controls
+uniform float planet_inside_brightness : hint_range(0.0, 1.0) = 0.45;
+uniform float planet_inside_opacity : hint_range(0.0, 1.0) = 0.65;
+uniform float vortex_over_planet : hint_range(0.0, 1.5) = 0.85;
+uniform float aperture_feather : hint_range(0.01, 0.5) = 0.15;
 
 // Volcanic Destination Planet Behind Vortex
 uniform bool planet_enabled = true;
@@ -76,6 +84,40 @@ float fbm(vec2 p) {
 	for (int k = 0; k < 5; k++) {
 		v += a * noise(p);
 		p = p * 2.03 + vec2(1.7, 9.2);
+		a *= 0.5;
+	}
+	return v;
+}
+
+// Seamless cylindrical noise using 3D coordinates (cos(a), sin(a), z)
+float noise3d(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	vec2 u = f.xy * f.xy * (3.0 - 2.0 * f.xy);
+	float uz = f.z * f.z * (3.0 - 2.0 * f.z);
+	
+	float n000 = hash(i.xy + vec2(i.z * 17.0, i.z * 31.0));
+	float n100 = hash(i.xy + vec2(1.0, 0.0) + vec2(i.z * 17.0, i.z * 31.0));
+	float n010 = hash(i.xy + vec2(0.0, 1.0) + vec2(i.z * 17.0, i.z * 31.0));
+	float n110 = hash(i.xy + vec2(1.0, 1.0) + vec2(i.z * 17.0, i.z * 31.0));
+	
+	float n001 = hash(i.xy + vec2((i.z + 1.0) * 17.0, (i.z + 1.0) * 31.0));
+	float n101 = hash(i.xy + vec2(1.0, 0.0) + vec2((i.z + 1.0) * 17.0, (i.z + 1.0) * 31.0));
+	float n011 = hash(i.xy + vec2(0.0, 1.0) + vec2((i.z + 1.0) * 17.0, (i.z + 1.0) * 31.0));
+	float n111 = hash(i.xy + vec2(1.0, 1.0) + vec2((i.z + 1.0) * 17.0, (i.z + 1.0) * 31.0));
+	
+	float xy0 = mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y);
+	float xy1 = mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y);
+	return mix(xy0, xy1, uz);
+}
+
+float fbm_cylinder(float angle, float z, float freq_angle, float freq_z) {
+	vec3 p = vec3(cos(angle) * freq_angle, sin(angle) * freq_angle, z * freq_z);
+	float v = 0.0;
+	float a = 0.5;
+	for (int k = 0; k < 4; k++) {
+		v += a * noise3d(p);
+		p = p * 2.02 + vec3(1.3, 2.7, 5.1);
 		a *= 0.5;
 	}
 	return v;
@@ -152,84 +194,106 @@ void fragment() {
 	float r = length(uv);
 	float a = atan(uv.y, uv.x);
 
-	// ---- Tunnel Coordinates ----
-	float depth = 1.0 / (r + 0.12);
+	// ---- 3D Tunnel Coordinates with Curvature ----
+	// Nonlinear depth: compresses vanishing point, curves outer edges like tunnel walls
+	float depth = 1.0 / pow(r + 0.10, 1.15);
 	float sp = a + swirl * log(r + 0.15) - t * 0.9;
 
-	// ---- 1. Purple Marble Body ----
-	vec2 mp = vec2(sp * 1.3, r * 4.0 - t * 0.35);
-	float warp = fbm(mp * 1.7 + t * 0.12);
-	float marble = fbm(mp * 2.2 + warp * 1.6);
-	float body_mask = smoothstep(0.75, 0.15, r);
-	vec3 body_col = purple_col.rgb * (0.18 + 1.15 * marble) * body_mask;
-	float arms = smoothstep(0.35, 0.9, sin(sp * 2.0 + marble * 4.0) * 0.5 + 0.5);
-	body_col += purple_col.rgb * arms * 0.55 * body_mask;
-	body_col += purple_col.rgb * 0.35 * exp(-r * 5.0);
+	// ---- 1. Purple Swirling Marble Tunnel Body ----
+	// Seamless cylindrical angular representation prevents atan branch cut seams
+	float marble = fbm_cylinder(sp, r * 3.5 - t * 0.4, 1.5, 1.0);
+	float marble_fine = fbm_cylinder(sp * 2.0, depth * 0.4 - t * 0.8, 2.5, 1.2);
+	float body_mask = smoothstep(0.85, 0.12, r);
+	
+	vec3 body_col = purple_col.rgb * (0.22 + 1.20 * marble + 0.40 * marble_fine) * body_mask;
+	float spiral_arms = smoothstep(0.30, 0.88, sin(sp * 3.0 + marble * 3.5) * 0.5 + 0.5);
+	body_col += purple_col.rgb * spiral_arms * 0.65 * body_mask;
+	body_col += purple_col.rgb * 0.45 * exp(-r * 4.5);
 
-	// ---- 2. Tunnel Walls ----
-	float wall_mask = smoothstep(0.15, 0.6, r) * smoothstep(0.95, 0.6, r);
-	vec3 wall_col = mix(purple_col.rgb, cyan_col.rgb, 0.6) * wall_mask * 0.18
-		 * (0.5 + 0.5 * sin(depth * 3.0 - t * 2.0));
+	// ---- 2. Tunnel Walls (Receding Depth Perspective) ----
+	float wall_mask = smoothstep(0.18, 0.65, r) * smoothstep(1.10, 0.55, r);
+	float wall_bands = sin(depth * 3.5 - t * 2.4) * 0.5 + 0.5;
+	vec3 wall_col = mix(purple_col.rgb, cyan_col.rgb, 0.45) * wall_mask * 0.28 * wall_bands;
 
-	// ---- 3. Cyan Electric Ring ----
-	float rr = ring_radius
-			 + 0.05 * sin(a * 5.0 + t * 1.6)
-			 + 0.06 * (fbm(vec2(a * 2.5, t * 0.7)) - 0.5);
-	float ring = exp(-abs(r - rr) * 20.0);
-	float flick = 0.65 + 0.7 * noise(vec2(a * 9.0 - t * 3.5, t * 2.0));
-	vec3 ring_col = cyan_col.rgb * ring * flick * ring_intensity;
-	ring_col += vec3(1.0) * pow(ring, 3.0) * flick * (ring_intensity * 0.5);
-	ring_col += cyan_col.rgb * exp(-abs(r - rr - 0.14) * 7.0) * 0.30 * flick;
+	// ---- 3. Cyan Electric Ring (Intentional Overexposure / Brightness) ----
+	float ring_ripple = sin(a * 6.0 + t * 1.8) * 0.04 + cos(a * 10.0 - t * 2.2) * 0.025;
+	float rr = ring_radius + ring_ripple;
+	float ring_dist = abs(r - rr);
+	float ring_core = exp(-ring_dist * 22.0);
+	float ring_flicker = 0.75 + 0.35 * sin(a * 12.0 - t * 4.0) + 0.20 * sin(t * 8.0);
+	
+	vec3 ring_col = cyan_col.rgb * ring_core * ring_flicker * ring_intensity;
+	ring_col += vec3(1.2, 1.4, 1.6) * pow(ring_core, 2.5) * ring_flicker * (ring_intensity * 0.85); // Ultra-bright core
+	ring_col += cyan_col.rgb * exp(-abs(r - rr - 0.12) * 6.5) * 0.45 * ring_flicker; // Outer halo
 
-	// ---- 4. Orange Border Sparks ----
-	float sf = noise(vec2(a * 16.0, depth * 2.5 - t * 2.2));
-	float sparks = smoothstep(0.70, 0.95, sf)
-				 * smoothstep(0.55, 0.80, r)
-				 * (1.0 - smoothstep(0.95, 1.35, r));
-	vec3 spark_col = orange_col.rgb * sparks * 1.8;
-	spark_col += orange_col.rgb * 0.25 * exp(-abs(r - rr - 0.28) * 5.0)
-		 * smoothstep(0.4, 0.9, noise(vec2(a * 6.0 + t, t * 0.5)));
+	// ---- 4. Warm Orange/Yellow Speed Streaks (Forward Travel, Seamless) ----
+	// Continuous radial speed lines driving towards viewer along cylinder z-depth
+	float streak_pattern = sin(a * 24.0 + sin(depth * 2.0 - t * 3.5) * 2.0);
+	float streak_noise = noise3d(vec3(cos(a) * 8.0, sin(a) * 8.0, depth * 1.8 - t * 3.8));
+	float streaks = smoothstep(0.62, 0.94, streak_pattern * 0.5 + streak_noise * 0.6)
+				  * smoothstep(0.18, 0.60, r)
+				  * (1.0 - smoothstep(0.95, 1.40, r));
+	
+	vec3 spark_col = orange_col.rgb * streaks * 2.2;
+	// Secondary warm golden edge glow
+	spark_col += vec3(1.0, 0.75, 0.2) * pow(streaks, 2.0) * 1.5;
+	spark_col += orange_col.rgb * 0.35 * exp(-abs(r - rr - 0.25) * 4.5) * (0.6 + 0.4 * sin(a * 8.0 + t * 2.0));
 
-	// ---- 5. Particle Dust ----
-	float dust = smoothstep(0.88, 0.99, noise(uv * 55.0 + t * 0.8));
-	vec3 dust_col = mix(cyan_col.rgb, orange_col.rgb, step(0.5, noise(uv * 6.0))) * dust * 0.7 * smoothstep(0.35, 0.9, r);
+	// ---- 5. Particle Specks (Seamless High-Speed Dust) ----
+	float dust_field = noise3d(vec3(uv * 18.0, depth * 0.8 - t * 2.5));
+	float dust = smoothstep(0.82, 0.98, dust_field) * smoothstep(0.20, 0.80, r);
+	vec3 dust_col = mix(cyan_col.rgb, orange_col.rgb, sin(a * 4.0 + t) * 0.5 + 0.5) * dust * 0.85;
 
 	// ---- Structural Alpha Evaluation ----
-	// Pure black / void regions remain transparent so the background planet shines through
-	float alpha_body = clamp((0.15 + 0.85 * marble) * body_mask * body_opacity, 0.0, 1.0);
-	float alpha_wall = clamp(wall_mask * 0.35 * body_opacity, 0.0, 1.0);
-	float alpha_ring = clamp((ring * flick * 1.5 + pow(ring, 2.0)) * ring_opacity, 0.0, 1.0);
-	float alpha_sparks = clamp(sparks * 1.4 * spark_opacity, 0.0, 1.0);
-	float alpha_dust = clamp(dust * 0.6, 0.0, 1.0);
+	float alpha_body = clamp((0.20 + 0.80 * marble) * body_mask * body_opacity, 0.0, 1.0);
+	float alpha_wall = clamp(wall_mask * 0.40 * body_opacity, 0.0, 1.0);
+	float alpha_ring = clamp((ring_core * ring_flicker * 1.6 + pow(ring_core, 2.0)) * ring_opacity, 0.0, 1.0);
+	float alpha_sparks = clamp(streaks * 1.5 * spark_opacity, 0.0, 1.0);
+	float alpha_dust = clamp(dust * 0.7, 0.0, 1.0);
 
 	float total_vortex_alpha = clamp((alpha_body + alpha_wall + alpha_ring + alpha_sparks + alpha_dust) * vortex_opacity, 0.0, 1.0);
 
 	// ---- Energy-Based Lens Refraction / Distortion ----
-	// Derive light-bending vector from swirling spiral gradient and ring intensity
 	vec2 swirl_tangent = vec2(-sin(sp), cos(sp));
 	vec2 radial_dir = (r > 0.001 ? uv / r : vec2(0.0));
 	vec2 distortion_vector = (swirl_tangent * 0.6 + radial_dir * 0.4) * (alpha_body * 0.4 + alpha_wall * 0.3 + alpha_ring * 1.0);
 	vec2 distorted_uv = uv + distortion_vector * lens_distortion_strength;
 
-	// ---- Background Planet Evaluation ----
-	vec4 planet_col = evaluate_planet(distorted_uv, time_val);
+	// ---- Destination Planet Behind Vortex ----
+	vec4 planet_raw = evaluate_planet(distorted_uv, time_val);
 
-	// ---- Vignette & Tone ----
-	float vignette = 1.0 - smoothstep(0.85, 1.45, r);
-	vec3 vortex_rgb = (body_col + wall_col + ring_col + spark_col + dust_col) * vignette;
+	// Spatial Aperture Occlusion:
+	// Inside the vortex aperture / ring, the planet is partially obscured and attenuated by the vortex medium
+	// Outside the aperture, the full normal planet is visible
+	float aperture_mask = smoothstep(ring_radius - aperture_feather, ring_radius + aperture_feather, r);
+	float planet_brightness_mod = mix(planet_inside_brightness, 1.0, aperture_mask);
+	float planet_opacity_mod = mix(planet_inside_opacity, 1.0, aperture_mask);
 
-	// Soft tone curve
-	vortex_rgb = vortex_rgb / (1.0 + vortex_rgb * 0.35);
-	vortex_rgb = pow(vortex_rgb, vec3(0.85));
+	vec3 planet_attenuated_rgb = planet_raw.rgb * planet_brightness_mod;
+	float planet_effective_alpha = planet_raw.a * planet_opacity_mod;
 
 	// Deep Space Base
-	vec3 deep_space = vec3(0.015, 0.01, 0.025);
-	
-	// Compositing Order: Deep Space -> Volcanic Planet -> Translucent Swirling Vortex Medium
-	vec3 background_layer = mix(deep_space, planet_col.rgb, planet_col.a);
-	vec3 final_color = mix(background_layer, background_layer + vortex_rgb, total_vortex_alpha);
-	// In highly saturated additive areas (electric ring / hot sparks), allow additive HDR pop
-	final_color += (ring_col * 0.5 + spark_col * 0.4) * vortex_opacity;
+	vec3 deep_space = vec3(0.015, 0.010, 0.025);
+
+	// Layer 1: Base space + Planet
+	vec3 base_planet_layer = mix(deep_space, planet_attenuated_rgb, planet_effective_alpha);
+
+	// Layer 2: Translucent Swirling Vortex Medium in front of Planet
+	// In regions where the vortex is dense, it physically obscures and blends over the planet
+	vec3 vortex_body_composite = body_col + wall_col;
+	float vortex_body_occlusion = clamp(alpha_body * vortex_over_planet, 0.0, 1.0);
+	vec3 obscured_composite = mix(base_planet_layer, base_planet_layer * 0.35 + vortex_body_composite, vortex_body_occlusion);
+
+	// Layer 3: Emissive Vortex Highlights (Cyan Ring, Warm Streaks, Sparks, Dust)
+	vec3 additive_highlights = (ring_col * ring_opacity + spark_col * spark_opacity + dust_col) * vortex_opacity;
+
+	// Final compositing with smooth vignette
+	float vignette = 1.0 - smoothstep(0.88, 1.50, r);
+	vec3 final_color = (obscured_composite + additive_highlights) * vignette;
+
+	// Subtle dynamic contrast preserving intentional HDR overexposure on ring/sparks
+	final_color = max(vec3(0.0), final_color);
 
 	COLOR = vec4(final_color, 1.0);
 }
+

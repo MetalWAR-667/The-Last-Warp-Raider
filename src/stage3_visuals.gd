@@ -50,47 +50,47 @@ const PRE_W1_VORTEX = {
 var structure_meshes: Array[MeshInstance3D] = []
 
 # Wave Progression Configurations (Screen-Space Lab Coordinate Domain)
-# Note: W1 planet scale and position will be initialized from Stage 2 W4 final authority
+# Stage 2 W4 handoff baseline: planet_scale = 1.778, planet_uv_x = 0.679, planet_uv_y = -0.216
 var WAVE_CONFIGS = [
-	# W1: Inherited Stage 2 handoff + W1 Vortex baseline
+	# W1: Exact Stage 2 W4 Handoff
 	{
 		"speed": 0.55,
 		"swirl": 2.20,
 		"ring_radius": 0.65,
 		"lens_distortion": 0.030,
-		"planet_scale": 0.360,
-		"planet_uv_x": 0.432,
-		"planet_uv_y": -0.123
+		"planet_scale": 1.778,
+		"planet_uv_x": 0.679,
+		"planet_uv_y": -0.216
 	},
-	# W2: Visibly closer
+	# W2: Approaching even closer
 	{
 		"speed": 0.85,
 		"swirl": 3.00,
 		"ring_radius": 0.60,
 		"lens_distortion": 0.050,
-		"planet_scale": 0.560,
-		"planet_uv_x": 0.320,
-		"planet_uv_y": -0.090
+		"planet_scale": 2.150,
+		"planet_uv_x": 0.520,
+		"planet_uv_y": -0.160
 	},
-	# W3: Substantially closer
+	# W3: Substantially closer / Massive
 	{
 		"speed": 1.25,
 		"swirl": 4.10,
 		"ring_radius": 0.52,
 		"lens_distortion": 0.080,
-		"planet_scale": 0.860,
-		"planet_uv_x": 0.180,
-		"planet_uv_y": -0.050
+		"planet_scale": 2.650,
+		"planet_uv_x": 0.350,
+		"planet_uv_y": -0.100
 	},
-	# W4: Huge / Arrival imminent
+	# W4: Enormous / Arrival imminent
 	{
 		"speed": 1.75,
 		"swirl": 5.40,
 		"ring_radius": 0.45,
 		"lens_distortion": 0.120,
-		"planet_scale": 1.250,
-		"planet_uv_x": 0.050,
-		"planet_uv_y": -0.020
+		"planet_scale": 3.200,
+		"planet_uv_x": 0.150,
+		"planet_uv_y": -0.040
 	}
 ]
 
@@ -105,25 +105,25 @@ var wave_interp_active: bool = false
 var wave_interp_timer: float = 0.0
 var wave_interp_duration: float = 1.80
 
-var wave_start_scale: float = 0.360
-var wave_start_uv_x: float = 0.432
-var wave_start_uv_y: float = -0.123
+var wave_start_scale: float = 1.778
+var wave_start_uv_x: float = 0.679
+var wave_start_uv_y: float = -0.216
 var wave_start_speed: float = 0.55
 var wave_start_swirl: float = 2.20
 var wave_start_ring_r: float = 0.65
 var wave_start_distortion: float = 0.030
 
-var wave_target_scale: float = 0.360
-var wave_target_uv_x: float = 0.432
-var wave_target_uv_y: float = -0.123
+var wave_target_scale: float = 1.778
+var wave_target_uv_x: float = 0.679
+var wave_target_uv_y: float = -0.216
 var wave_target_speed: float = 0.55
 var wave_target_swirl: float = 2.20
 var wave_target_ring_r: float = 0.65
 var wave_target_distortion: float = 0.030
 
-var current_scale: float = 0.360
-var current_uv_x: float = 0.432
-var current_uv_y: float = -0.123
+var current_scale: float = 1.778
+var current_uv_x: float = 0.679
+var current_uv_y: float = -0.216
 var current_speed: float = 0.55
 var current_swirl: float = 2.20
 var current_ring_r: float = 0.65
@@ -232,18 +232,19 @@ func _resolve_handoff_from_stage2() -> void:
 		
 	if s2_vis and s2_vis.has_method("get_w4_final_planet_state"):
 		var final_s2 = s2_vis.get_w4_final_planet_state()
-		var px = final_s2["pixel_x"] if final_s2.has("pixel_x") else 140.0
-		var py = final_s2["pixel_y"] if final_s2.has("pixel_y") else -40.0
-		var pscale = final_s2["pixel_scale"] if final_s2.has("pixel_scale") else 3.20
+		var center_uv: Vector2 = final_s2["center_uv"] if final_s2.has("center_uv") else Vector2(1.358, -0.432)
+		var radius_uv: float = final_s2["radius_uv"] if final_s2.has("radius_uv") else 3.556
 		
-		# Map to Lab screen UV domain:
-		var lab_uv_x = (px - 300.0) / 324.0 if px > 300.0 else (px / 324.0)
-		var lab_uv_y = (py + 100.0) / 324.0 if py < -100.0 else (py / 324.0)
-		var lab_scale = (pscale * 0.1125) if pscale > 1.5 else pscale
+		# Stage 2 Sky shader UV domain: center_uv in [-1, 1], radius_uv = (cur_scale * 360)/324
+		# Stage 3 Screen shader UV domain: (FRAGCOORD.xy - 0.5*res)/res.y = 0.5 * Stage 2 UV
+		# Apparent on-screen size and position match:
+		var stage3_scale = radius_uv * 0.5
+		var stage3_uv_x = center_uv.x * 0.5
+		var stage3_uv_y = center_uv.y * 0.5
 		
-		WAVE_CONFIGS[0]["planet_scale"] = clampf(lab_scale, 0.30, 0.40)
-		WAVE_CONFIGS[0]["planet_uv_x"] = clampf(lab_uv_x, 0.40, 0.46)
-		WAVE_CONFIGS[0]["planet_uv_y"] = clampf(lab_uv_y, -0.15, -0.10)
+		WAVE_CONFIGS[0]["planet_scale"] = clampf(stage3_scale, 1.50, 2.00)
+		WAVE_CONFIGS[0]["planet_uv_x"] = clampf(stage3_uv_x, 0.60, 0.75)
+		WAVE_CONFIGS[0]["planet_uv_y"] = clampf(stage3_uv_y, -0.25, -0.15)
 
 func set_wave(wave_idx: int, immediate: bool = false) -> void:
 	var idx = clampi(wave_idx, 0, 3)
