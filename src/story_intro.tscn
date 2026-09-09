@@ -54,8 +54,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_preview_img")
-expand_mode = 1
-stretch_mode = 6
+stretch_mode = 5
 
 [node name="PanelTextRegions" type="Control" parent="." unique_id=689403192]
 layout_mode = 3

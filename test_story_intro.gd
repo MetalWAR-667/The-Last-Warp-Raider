@@ -143,7 +143,7 @@ func _init() -> void:
 	# Complete Fade In
 	story_intro._process(story_intro.FADE_DURATION + 0.05)
 	# Complete typing time
-	var type_time = float(story_intro.total_visible_chars) / story_intro.TYPEWRITER_CHARS_PER_SECOND
+	var type_time = float(story_intro.total_visible_chars) / story_intro.text_chars_per_second
 	story_intro._process(type_time + 0.1)
 	if story_intro.current_state != story_intro.IntroState.HOLDING:
 		push_error("[TEST FAIL] Expected HOLDING after type completion, got %d" % story_intro.current_state)

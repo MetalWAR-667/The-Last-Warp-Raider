@@ -13,8 +13,12 @@ signal intro_completed
 #   fade state, zoom animation (relative to authored baseline), input & audio lifecycle.
 # ==============================================================================
 
+# STORY INTRO POLISH II: Inspector-tunable typewriter speed (sole authority --
+# no other hardcoded chars-per-second value exists elsewhere).
+@export_category("Story Intro Tuning")
+@export_range(10.0, 50.0, 1.0) var text_chars_per_second: float = 32.0
+
 # Presentation tuning constants (Behavior Authority)
-const TYPEWRITER_CHARS_PER_SECOND: float = 32.0
 const PANEL_HOLD_AFTER_TEXT_DEFAULT: float = 2.0
 const PANEL_HOLD_AFTER_TEXT_P6: float = 2.8
 const FADE_DURATION: float = 0.35
@@ -206,7 +210,7 @@ func _process(delta: float) -> void:
 			if text_box:
 				text_box.modulate = Color(1, 1, 1, 1)
 				
-			typed_chars_float += delta * TYPEWRITER_CHARS_PER_SECOND
+			typed_chars_float += delta * text_chars_per_second
 			var chars_to_show = clampi(int(typed_chars_float), 0, total_visible_chars)
 			if label:
 				label.visible_characters = chars_to_show
