@@ -110,13 +110,17 @@ func _update_materials() -> void:
 var current_glow_attenuation: float = 1.0
 var current_wire_energy: float = 4.5
 
-func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float) -> void:
+func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float, wire_color_override = null) -> void:
 	current_glow_attenuation = clampf(panel_attenuation, 0.0, 1.0)
 	current_wire_energy = clampf(wire_energy, 1.0, 4.5)
 	emission_energy_multiplier = 3.5 * current_glow_attenuation
 	wire_energy_multiplier = current_wire_energy
+	# RAY-FAN CORRECTIVE MICRO-CUT: optional TARGET_VISION contact color.
+	# wire_emission_color (the authored archetype hue) is never mutated, so
+	# passing null always restores the exact original color automatically.
+	var base_wire_color: Color = wire_color_override if wire_color_override != null else wire_emission_color
 	if wire_mat:
-		wire_mat.albedo_color = wire_emission_color * wire_energy_multiplier
+		wire_mat.albedo_color = base_wire_color * wire_energy_multiplier
 	if emission_mat:
 		emission_mat.emission_energy_multiplier = emission_energy_multiplier
 	if wire_mesh_inst and wire_mesh_inst.material_override == wire_mat:

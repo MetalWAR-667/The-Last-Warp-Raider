@@ -144,8 +144,13 @@ func _init() -> void:
 		push_error("[TEST FAIL] TARGET_VISION enemy panel attenuation expected 0.15, got %f" % arena.rayfan_enemy_energy_attenuation)
 		quit(1)
 		return
-	if absf(arena.rayfan_enemy_wire_energy - 2.00) > 0.01:
-		push_error("[TEST FAIL] TARGET_VISION enemy wire energy expected 2.00, got %f" % arena.rayfan_enemy_wire_energy)
+	if absf(arena.rayfan_enemy_wire_energy - 4.00) > 0.01:
+		push_error("[TEST FAIL] TARGET_VISION enemy wire energy expected 4.00, got %f" % arena.rayfan_enemy_wire_energy)
+		quit(1)
+		return
+	var expected_contact_color: Color = Color(0.80, 0.95, 1.00)
+	if not arena.rayfan_enemy_wire_color_override is Color or not (arena.rayfan_enemy_wire_color_override as Color).is_equal_approx(expected_contact_color):
+		push_error("[TEST FAIL] TARGET_VISION contact color expected %s, got %s" % [expected_contact_color, arena.rayfan_enemy_wire_color_override])
 		quit(1)
 		return
 	# Section 8: Frame stays 1.00, Lens keeps the same 0.40 as RETINA_PROTECTION.
@@ -157,10 +162,11 @@ func _init() -> void:
 		push_error("[TEST FAIL] TARGET_VISION lens opacity expected the same 0.40 as RETINA_PROTECTION, got %f" % lens_rect.modulate.a)
 		quit(1)
 		return
-	print("[TEST PASS] TARGET_VISION enables target filter mode + its own enemy profile (0.15 / 2.00) + change_rayfan_view.wav.")
+	print("[TEST PASS] TARGET_VISION enables target filter mode + its own enemy profile (0.15 / 4.00 / white-blue contact color) + change_rayfan_view.wav.")
 
 	# TARGET_VISION lifecycle: a newly spawned enemy must immediately inherit
-	# the current TARGET_VISION profile (Section 12).
+	# the current TARGET_VISION profile (Section 12), INCLUDING the white/
+	# blue-white contact color -- not its own archetype hue.
 	var target_scene = load("res://src/greybox_target.tscn")
 	var tv_target = target_scene.instantiate() as GreyboxTarget
 	arena.targets_root.add_child(tv_target)
@@ -171,11 +177,38 @@ func _init() -> void:
 		push_error("[TEST FAIL] Enemy spawned during TARGET_VISION did not inherit 0.15 panel attenuation")
 		quit(1)
 		return
-	if not tv_vis.wire_mat.albedo_color.is_equal_approx(tv_vis.wire_emission_color * 2.00):
-		push_error("[TEST FAIL] Enemy spawned during TARGET_VISION did not inherit 2.00 wire energy")
+	if not tv_vis.wire_mat.albedo_color.is_equal_approx(expected_contact_color * 4.00):
+		push_error("[TEST FAIL] Enemy spawned during TARGET_VISION did not inherit the white contact color at 4.00 energy: got %s" % tv_vis.wire_mat.albedo_color)
 		quit(1)
 		return
-	print("[TEST PASS] Enemies spawned while TARGET_VISION is active immediately inherit its visual profile.")
+	if tv_vis.wire_mat.albedo_color.is_equal_approx(tv_vis.wire_emission_color * 4.00):
+		push_error("[TEST FAIL] TARGET_VISION wire color is indistinguishable from the archetype's own hue -- override did not apply")
+		quit(1)
+		return
+	print("[TEST PASS] Enemies spawned while TARGET_VISION is active immediately inherit its visual profile (including contact color).")
+
+	# Section 5: apply consistently across all five enemy archetypes.
+	var tv_arch_enums = [
+		GreyboxTarget.Archetype.STINGER,
+		GreyboxTarget.Archetype.RAIDER,
+		GreyboxTarget.Archetype.RAMMER,
+		GreyboxTarget.Archetype.WEAVER,
+		GreyboxTarget.Archetype.INTERCEPTOR
+	]
+	var tv_arch_patterns = ["stinger_strafe", "raider_arc", "rammer_hunt", "weaver_orbit", "interceptor_cross"]
+	var tv_archetype_targets: Array = []
+	for idx in range(5):
+		var t = target_scene.instantiate() as GreyboxTarget
+		arena.targets_root.add_child(t)
+		t.set_archetype_and_pattern(tv_arch_enums[idx], tv_arch_patterns[idx])
+		await process_frame
+		var v = t.current_visual
+		if not v.wire_mat.albedo_color.is_equal_approx(expected_contact_color * 4.00):
+			push_error("[TEST FAIL] Archetype %d did not receive the TARGET_VISION white contact color: got %s" % [idx, v.wire_mat.albedo_color])
+			quit(1)
+			return
+		tv_archetype_targets.append(t)
+	print("[TEST PASS] All five enemy archetypes receive the TARGET_VISION white/blue-white contact color.")
 
 	# --- TARGET_VISION -> OFF ---
 	arena.audio_player.stream = null
@@ -194,11 +227,26 @@ func _init() -> void:
 		push_error("[TEST FAIL] Elements should be hidden when returning to OFF")
 		quit(1)
 		return
+	if arena.rayfan_enemy_wire_color_override != null:
+		push_error("[TEST FAIL] OFF should clear the wire color override, got %s" % arena.rayfan_enemy_wire_color_override)
+		quit(1)
+		return
 	if absf(tv_vis.emission_energy_multiplier - 3.5) > 0.01:
 		push_error("[TEST FAIL] OFF did not restore 100%% panels on the TARGET_VISION-spawned enemy")
 		quit(1)
 		return
-	print("[TEST PASS] V completes the full OFF -> RETINA_PROTECTION -> TARGET_VISION -> OFF cycle cleanly.")
+	if not tv_vis.wire_mat.albedo_color.is_equal_approx(tv_vis.wire_emission_color * 4.5):
+		push_error("[TEST FAIL] OFF did not restore the original archetype wire color: got %s, expected %s" % [tv_vis.wire_mat.albedo_color, tv_vis.wire_emission_color * 4.5])
+		quit(1)
+		return
+	for t in tv_archetype_targets:
+		var v = t.current_visual
+		if not v.wire_mat.albedo_color.is_equal_approx(v.wire_emission_color * 4.5):
+			push_error("[TEST FAIL] OFF did not restore archetype %s original wire color: got %s" % [t.archetype, v.wire_mat.albedo_color])
+			quit(1)
+			return
+		t.queue_free()
+	print("[TEST PASS] V completes the full OFF -> RETINA_PROTECTION -> TARGET_VISION -> OFF cycle cleanly, fully restoring original archetype colors.")
 
 	# =========================================================================
 	# 2B. REPEATED CYCLING DOES NOT ACCUMULATE MATERIAL STATE

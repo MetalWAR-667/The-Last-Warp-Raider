@@ -3,16 +3,18 @@
 **Status date:** 2026-09-10\
 **Project:** Warp Arcade Jam 2026 entry\
 **Phase:** PRODUCTION POLISH / PRESENTATION & BOOT-FLOW INTEGRATION\
-**Current cut:** BOOT FLOW (Splash → Main Menu → Story Intro → Run Intro) + STAGE 3 VORTEX STABILIZATION + RAY-FAN VISUAL TOOL\
+**Current cut:** BOOT FLOW (Splash → Main Menu → Story Intro → Run Intro) + STAGE 3 VORTEX STABILIZATION + RAY-FAN 3-STATE VISION SYSTEM (INTRODUCED VIA HERO MOMENT 1)\
 **Renderer target:** Godot 4 Forward+\
 **Primary delivery:** Desktop\
 **Web/HTML5:** Optional feasibility target, not a design constraint
 
 > The three-stage combat campaign (Cut 6 and sub-cuts) is validated and
 > closed. Work since has been boot-flow presentation (splash/menu/story
-> intro), stage-transition/HUD polish, Stage 3 vortex stabilization, and an
-> experimental RAY-FAN visual filter. **Fortress Run remains BONUS SCOPE**
-> and has not been started — see "Immediate Next Focus" below.
+> intro), stage-transition/HUD polish, Stage 3 vortex stabilization, and the
+> RAY-FAN 3-state vision system (OFF / RETINA_PROTECTION / TARGET_VISION),
+> now narratively introduced in-run via Hero Moment 1 rather than only a
+> background dev toggle. **Fortress Run remains BONUS SCOPE** and has not
+> been started — see "Immediate Next Focus" below.
 
 ## Design Status
 
@@ -499,16 +501,18 @@ Full pre-gameplay presentation chain implemented and integration-tested end to e
 - **WAVE progress bar restyle:** re-skinned to a purple/magenta neon `StyleBoxFlat` (background near-black purple, fill bright HDR-punched magenta) with a white-flash "change-punch" (`_punch_wave_bar()`) whenever its value changes. Re-skin of the existing bar, not a new HUD element.
 - **Verification:** `test_main_menu.gd`, `test_main_menu_polish.gd`, `test_main_menu_background.gd`, `test_story_intro.gd`, `test_stage_announcements.gd`, `test_arcade_display_overlay.gd` all pass headless.
 
-### RAY-FAN Visual Filter — Production Scene Integration (Dev-Toggle Tool, Not Yet Gameplay-Wired)
+### RAY-FAN Visual System — 3-State Vision Cycle, Now Introduced In-Run via Hero Moment 1
 
-A retina-protection / stylization visual filter for Stage 3's high-intensity vortex, implemented directly in the production scene/script (`src/greybox_arena.gd`, `src/greybox_target.gd`) but **currently reachable only via a manual debug key (`V`) — it is not called from Hero Moment 2 or any other scripted gameplay trigger.** Document accordingly: implemented, not yet integrated into the run.
-- **Toggle:** `V` key flips `RayFanMode { OFF, ON }` (the earlier multi-profile variant was purged; only OFF/ON remain).
-- **ON profile (current code values, `RAYFAN_PROFILE` + related consts in `src/greybox_arena.gd`):** Enemy Panel Attenuation fixed at **0.25** when ON; Enemy Wire Energy starts tuned at **1.00** (range 1.00–4.50, live-adjustable via Numpad `-`/`*`, dev-only); Lens Opacity starts at **0.40** (range 0.40–1.00, Numpad `4`/`5`, dev-only); Frame Opacity **fixed at 1.00** (not tunable); Lava Emissive starts at **0.00** (range 0.00–1.00, Numpad `1`/`2`, dev-only); Lava Albedo Heat starts at **0.00** (range 0.00–1.00, Numpad `7`/`8`, dev-only); Atmosphere **fixed at 1.00** (no control exists to change it).
-- **Lens/Frame split:** `assets/Textures/ray-fan_lens.png` (translucent, tunable opacity) renders beneath `assets/Textures/ray-fan_frame.png` (fixed opaque while ON) — both `TextureRect` nodes under the arena's `CanvasLayer`, draw order verified by `test_rayfan_playtest.gd`.
-- **Per-enemy wiring:** `GreyboxTarget.set_rayfan_visual_state()`/`set_rayfan_energy_attenuation()` sync each enemy's wire energy/panel attenuation from the arena's current RAY-FAN state on spawn and on toggle.
-- **Temporary tuning instrumentation (dev-only, NOT player-facing):** the Numpad tuning keys above, an on-screen debug HUD label (`RayFanHUDLabel`) printing live values + key legend, and on-screen debug banners on every adjustment. None of this is shipped player UI.
-- **Baked-lava selectivity: DEFERRED / not currently wired.** `lava_selectivity` exists only as a fixed shader uniform (`art_tests/stage3_metal_shader.gdshader`, default 1.6) with no exported control anywhere. `Stage3Visuals` gained lava setter methods (`set_planet_lava_emissive_factor()` etc.) in this cut, but no call site in `greybox_arena.gd` currently invokes them — the arena tracks `current_lava_emissive`/`current_lava_albedo_heat` locally without demonstrably pushing them into `Stage3Visuals`. **See Inconsistencies — this wiring looks incomplete and should be verified/fixed in a future cut, not assumed connected.**
-- **Verification:** `test_rayfan_lab.gd` covers the separate experimental `art_tests/rayfan_visual_lab.tscn` mask-tuning tool (lab-only). `test_rayfan_playtest.gd` exercises the real `greybox_arena.tscn` V-toggle path and asserts the ON-state values above.
+A synthetic-vision system for the player, implemented directly in the production scene/script (`src/greybox_arena.gd`, `src/greybox_target.gd`, mesh visuals under `art_tests/*_mesh_visual.gd`) and **now narratively introduced as part of the actual run** (Hero Moment 1, Stage 1 → Stage 2), not merely a background dev toggle. The `V` key remains available afterward for free cycling during gameplay.
+- **3-state cycle:** `RayFanMode { OFF, RETINA_PROTECTION, TARGET_VISION }`. `V` cycles `OFF → RETINA_PROTECTION → TARGET_VISION → OFF → ...` (no reverse input). The earlier binary `OFF/ON` enum has been fully replaced.
+- **RETINA_PROTECTION profile (frozen, `RAYFAN_PROFILE` in `src/greybox_arena.gd`):** Enemy Panel Attenuation fixed at **0.25**; Enemy Wire Energy starts tuned at **1.00** (range 1.00–4.50, live-adjustable via Numpad `-`/`*`, dev-only, active in this mode only); Lens Opacity starts at **0.40** (range 0.40–1.00, Numpad `4`/`5`, dev-only, active in this mode only); Frame Opacity **fixed at 1.00**; Lava Emissive/Albedo Heat start at **0.00** (Numpad `1`/`2` and `7`/`8`, dev-only, active in this mode only); Atmosphere **fixed at 1.00**.
+- **TARGET_VISION profile (`RAYFAN_TARGET_VISION_PROFILE`, initial prototype values pending Metal's visual tuning):** fullscreen filter branch inside the same `art_tests/rayfan_retina_filter.gdshader` (monochrome cyan/blue shift, scanlines, tiny interference noise, restrained vignette — no second shader/pipeline). Enemy Panel Attenuation **0.15**, Enemy Wire Energy **4.00**, and the dominant VectorContours wire color is force-overridden to a bright white/blue-white HDR contact color (`Color(0.80, 0.95, 1.00)`) across all five archetypes via an optional `wire_color_override` argument added to the existing `set_rayfan_visual_state()` contract — archetype base hues (`wire_emission_color`) are never mutated, so switching modes restores them automatically. Numpad tuning keys are RETINA_PROTECTION-only and do not affect TARGET_VISION. **Visual tuning of TARGET_VISION world/filter values is explicitly deferred to Metal.**
+- **Lens/Frame split:** `assets/Textures/ray-fan_lens.png` (translucent, tunable opacity) renders beneath `assets/Textures/ray-fan_frame.png` (fixed opaque) — both `TextureRect` nodes under the arena's `CanvasLayer`, draw order verified by `test_rayfan_playtest.gd`. Both modes currently share the same visor mask scale/offset and lens opacity (no independent TARGET lens tuning yet).
+- **Per-enemy wiring:** `GreyboxTarget.set_rayfan_visual_state(panel_attenuation, wire_energy, wire_color_override = null)` syncs each enemy's wire energy/panel attenuation/contact-color override from the arena's current RAY-FAN state on spawn and on every mode change — including enemies spawned mid-TARGET_VISION.
+- **Hero Moment 1 tutorial integration (`src/greybox_arena.gd`, `HM1RayFanPhase` local state machine):** appended after the existing Stage 1 → Stage 2 Hero Moment surge/streak/settle presentation (still starts from `RayFanMode.OFF`, forced as a safety baseline). Sequence: SAM `these_lights_are_killing_me.wav` → existing `RayFanLens`/`RayFanFrame` slide down into their normal authored position via a short Tween (visor physically present, RAY-FAN state still OFF) → banner prompt "RAY-FAN™ SYSTEM READY / PRESS [V] TO ENGAGE" → **Hero Moment blocks indefinitely** until the player presses `V` → the existing single global `_unhandled_input` V-handler performs the normal `OFF → RETINA_PROTECTION` transition (no duplicate/second input path), which plays `Rayfan_visor_on.wav` through the existing RAY-FAN audio authority → SAM `oh_yeah.wav` (sequenced after that clip's own length so the two lines don't overlap) → brief hold → Hero Moment completes into Stage 2 normally. Normal free `V` cycling (`RETINA_PROTECTION → TARGET_VISION → OFF → ...`) resumes immediately afterward, unrestricted.
+- **Temporary tuning instrumentation (dev-only, NOT player-facing):** the Numpad tuning keys above (RETINA_PROTECTION-only), an on-screen debug HUD label (`RayFanHUDLabel`) printing live values + key legend per mode, and on-screen debug banners on every adjustment. None of this is shipped player UI.
+- **Baked-lava selectivity: still DEFERRED / not currently wired.** `lava_selectivity` exists only as a fixed shader uniform (`art_tests/stage3_metal_shader.gdshader`, default 1.6) with no exported control anywhere; `Stage3Visuals` has lava setter methods (`set_planet_lava_emissive_factor()` etc.) but their wiring back into the shader has not been independently re-verified in this pass. TARGET_VISION reuses the exact same RETINA_PROTECTION lava/atmosphere suppression call, not a new wiring path — see Inconsistencies.
+- **Verification:** `test_rayfan_lab.gd` (separate experimental `art_tests/rayfan_visual_lab.tscn` mask-tuning tool, lab-only), `test_rayfan_playtest.gd` (full 3-state cycle, RETINA_PROTECTION exact values, TARGET_VISION white-contact profile across all 5 archetypes, color restoration, repeated-cycle stability, Stage 3 lava/heat/atmo overrides), `test_hero_moment_1_rayfan.gd` (the Hero Moment 1 tutorial sequence end-to-end) all pass headless.
 
 ### FIX — Deterministic Intro Aim Handoff
 
@@ -519,12 +523,12 @@ Small polish cut (present in the working tree; see boot-flow entry above for the
 ### PRESENTATION COMPLETION PASS
 
 - Core three-stage combat campaign (Cut 6 and sub-cuts) and all core visual/audio/gameplay foundations (Enemy fleet v1, Player Ship v1, Shield v1, Enemy Destruction v1, Basic Audio Pass I) are integrated and closed.
-- Boot flow (Splash → Main Menu → Story Intro → Run Intro), Stage 3 vortex stabilization, and the RAY-FAN visual filter (dev-toggle tool) are implemented — see DONE above.
+- Boot flow (Splash → Main Menu → Story Intro → Run Intro), Stage 3 vortex stabilization, and the RAY-FAN 3-state vision system (now introduced in-run via Hero Moment 1) are implemented — see DONE above.
 - Remaining work is closing out presentation/UX gaps before Fortress Run (bonus scope) is considered. Do not reopen combat/wave/archetype/POWER/Shield-Hull architecture for this pass — it is closed.
 
 ## PENDING
 
-1.  **Hero Moment 2 modification/presentation to introduce RAY-FAN** — currently RAY-FAN is a dev-toggle-only tool (`V` key); it needs a real scripted trigger tied to the Stage 2→3 transition. Also verify/fix the dangling lava-emissive/albedo-heat wiring noted under RAY-FAN above.
+1.  **TARGET_VISION visual tuning** — the sensor-mode fullscreen filter (world darkness/blue-cyan/scanline/noise values) and white-contact enemy profile are functional prototype values pending Metal's manual visual pass in Stage 3. Also verify/fix the dangling lava-emissive/albedo-heat wiring noted under RAY-FAN above. (RAY-FAN's in-run introduction, previously planned for Hero Moment 2, shipped instead via Hero Moment 1 — see DONE above; Hero Moment 2, Stage 2→3, is unaffected by RAY-FAN.)
 2.  **Final Stage 3 transition / arrival moment** — the vortex/planet approach is stabilized, but the "arrival at destination" beat referenced in older design notes is not confirmed implemented; verify before building on top of it.
 3.  Minimal Pause Menu.
 4.  Credits screen.
@@ -590,7 +594,7 @@ degrading the desktop visual target.
 
 Presentation completion, in the order listed under PENDING above:
 
-1. Wire RAY-FAN into a real Hero Moment 2 trigger (and verify/fix its lava-parameter wiring into `Stage3Visuals`).
+1. Metal's manual visual tuning pass on TARGET_VISION in Stage 3 (and verify/fix RAY-FAN's lava-parameter wiring into `Stage3Visuals`).
 2. Confirm/implement the final Stage 3 arrival moment.
 3. Minimal Pause Menu, Credits screen, scoring, local High Score table.
 

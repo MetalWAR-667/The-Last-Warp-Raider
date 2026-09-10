@@ -51,6 +51,17 @@ const HERO_MOMENT_2_MUSIC_HIT_TIME: float = 8.0
 var is_hero_moment_1_active: bool = false
 var hero_moment_1_elapsed: float = 0.0
 
+# HERO MOMENT 1 MICRO-CUT: RAY-FAN tutorial beat, appended after the existing
+# surge/streak/settle presentation (t >= hero_moment_1_duration). Local to
+# this one Hero Moment -- not a generalized tutorial system.
+enum HM1RayFanPhase { NONE, LIGHTS_LINE, VISOR_ENTRANCE, WAITING_FOR_V, ACTIVATED_HOLD }
+var hm1_rayfan_phase: HM1RayFanPhase = HM1RayFanPhase.NONE
+var hm1_rayfan_phase_elapsed: float = 0.0
+var hm1_rayfan_lights_line_duration: float = 1.0
+var hm1_rayfan_activated_hold_total: float = 0.0
+const HM1_RAYFAN_VISOR_ENTRANCE_DURATION: float = 0.5
+const HM1_RAYFAN_ACTIVATED_HOLD_DURATION: float = 0.8
+
 var is_intro_active: bool = false
 var intro_elapsed_time: float = 0.0
 
@@ -120,7 +131,8 @@ const RAYFAN_TARGET_VISION_PROFILE = {
 	"tint_strength": 0.00,
 	"glow_attenuation": 0.60,
 	"enemy_panel_attenuation": 0.15,
-	"enemy_wire_energy": 2.00,
+	"enemy_wire_energy": 4.00,
+	"enemy_wire_color": Color(0.80, 0.95, 1.00),
 	"target_mono_strength": 0.85,
 	"target_scanline_intensity": 0.35,
 	"target_noise_strength": 0.04
@@ -129,6 +141,10 @@ const RAYFAN_TARGET_VISION_PROFILE = {
 var current_rayfan_mode: RayFanMode = RayFanMode.OFF
 var rayfan_enemy_energy_attenuation: float = 1.0
 var rayfan_enemy_wire_energy: float = 4.5
+# RAY-FAN CORRECTIVE MICRO-CUT: null = normal archetype colors (OFF/RETINA).
+# TARGET_VISION sets this to a bright white/blue-white Color so enemies read
+# as unmistakable sensor contacts. Never mutates archetype base colors.
+var rayfan_enemy_wire_color_override = null
 
 # A. ENEMY WIRE ENERGY (1.0 -> 4.5, step 0.25, initial 1.00)
 const RAYFAN_INITIAL_WIRE_ENERGY: float = 1.00
@@ -184,6 +200,10 @@ var sound_warning = preload("res://assets/sound/voice/warning3x.wav")
 var sound_give_back_my_beer = preload("res://assets/sound/voice/give_back_my_beer.wav")
 var sound_where_is_my_beer = preload("res://assets/sound/voice/where_is_my_beer.wav")
 var sound_heres_sam = preload("res://assets/sound/voice/heres_sam.wav")
+
+# HERO MOMENT 1 MICRO-CUT: RAY-FAN tutorial beat SAM lines.
+var sound_these_lights_are_killing_me = preload("res://assets/sound/voice/these_lights_are_killing_me.wav")
+var sound_oh_yeah = preload("res://assets/sound/voice/oh_yeah.wav")
 
 # STAGE ANNOUNCEMENTS POLISH I: Structural announcement purple-neon language
 # (STAGE N / WAVE N / COMPLETE). Not frozen -- Metal tunes exact value later.
@@ -1658,13 +1678,108 @@ func _process_hero_moment_1(delta: float) -> void:
 			camera.rotation = Vector3.ZERO
 			
 	else:
-		# 3.5s+: FINISH HERO MOMENT & BEGIN STAGE 2 WAVE 1
-		_finish_hero_moment_1()
+		# 3.5s+: RAY-FAN tutorial beat, THEN finish Hero Moment & begin Stage 2
+		_process_hm1_rayfan_intro(delta)
+
+# HERO MOMENT 1 MICRO-CUT: small local state machine for the RAY-FAN
+# tutorial beat. Not a generalized tutorial framework -- scoped to this one
+# Hero Moment only, reusing existing RAY-FAN/voice/banner authorities.
+func _process_hm1_rayfan_intro(delta: float) -> void:
+	match hm1_rayfan_phase:
+		HM1RayFanPhase.NONE:
+			# Safety baseline (Section 2): the tutorial always starts from OFF,
+			# regardless of anything the player did with V during Stage 1.
+			if current_rayfan_mode != RayFanMode.OFF:
+				_set_rayfan_mode(RayFanMode.OFF, false)
+			hm1_rayfan_phase = HM1RayFanPhase.LIGHTS_LINE
+			hm1_rayfan_phase_elapsed = 0.0
+			_play_voice(sound_these_lights_are_killing_me)
+			hm1_rayfan_lights_line_duration = sound_these_lights_are_killing_me.get_length() + 0.3
+
+		HM1RayFanPhase.LIGHTS_LINE:
+			hm1_rayfan_phase_elapsed += delta
+			if hm1_rayfan_phase_elapsed >= hm1_rayfan_lights_line_duration:
+				_start_hm1_rayfan_visor_entrance()
+
+		HM1RayFanPhase.VISOR_ENTRANCE:
+			pass # advanced by the entrance Tween's "finished" signal
+
+		HM1RayFanPhase.WAITING_FOR_V:
+			# The existing single global V handler (_unhandled_input ->
+			# _toggle_rayfan_mode) is the only thing that can change
+			# current_rayfan_mode -- we simply observe it here. No second
+			# input handler, no risk of a double transition per key press.
+			if current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
+				_on_hm1_rayfan_activated()
+
+		HM1RayFanPhase.ACTIVATED_HOLD:
+			hm1_rayfan_phase_elapsed += delta
+			if hm1_rayfan_phase_elapsed >= hm1_rayfan_activated_hold_total:
+				_finish_hero_moment_1()
+
+# Slides the existing RayFanLens/RayFanFrame down from just above the screen
+# into their normal authored RAY-FAN position. The fullscreen filter and
+# enemy visual state are intentionally NOT touched here -- the visor is only
+# physically present; RETINA_PROTECTION engages when the player presses V.
+func _start_hm1_rayfan_visor_entrance() -> void:
+	hm1_rayfan_phase = HM1RayFanPhase.VISOR_ENTRANCE
+	hm1_rayfan_phase_elapsed = 0.0
+
+	var final_y = RAYFAN_PROFILE["mask_offset_y"]
+	var final_scale = RAYFAN_PROFILE["mask_scale"]
+	var start_y = final_y - 700.0
+
+	if rayfan_lens_rect:
+		rayfan_lens_rect.texture = tex_rayfan_lens
+		rayfan_lens_rect.visible = true
+		rayfan_lens_rect.modulate.a = rayfan_tuned_lens_opacity
+		rayfan_lens_rect.scale = Vector2(final_scale, final_scale)
+		rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
+		rayfan_lens_rect.position.y = start_y
+	if rayfan_frame_rect:
+		rayfan_frame_rect.texture = tex_rayfan_frame
+		rayfan_frame_rect.visible = true
+		rayfan_frame_rect.modulate.a = 1.00
+		rayfan_frame_rect.scale = Vector2(final_scale, final_scale)
+		rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
+		rayfan_frame_rect.position.y = start_y
+
+	var tween = create_tween()
+	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if rayfan_lens_rect:
+		tween.tween_property(rayfan_lens_rect, "position:y", final_y, HM1_RAYFAN_VISOR_ENTRANCE_DURATION)
+	if rayfan_frame_rect:
+		tween.parallel().tween_property(rayfan_frame_rect, "position:y", final_y, HM1_RAYFAN_VISOR_ENTRANCE_DURATION)
+	tween.finished.connect(_on_hm1_rayfan_visor_settled)
+
+func _on_hm1_rayfan_visor_settled() -> void:
+	hm1_rayfan_phase = HM1RayFanPhase.WAITING_FOR_V
+	hm1_rayfan_phase_elapsed = 0.0
+	_show_banner("RAY-FAN™ SYSTEM READY\nPRESS [V] TO ENGAGE", STRUCTURAL_PURPLE, 999.0)
+
+# First V press of the run lands on RETINA_PROTECTION (guaranteed by the
+# Section 2 OFF baseline above) and already played Rayfan_visor_on.wav via
+# the normal _set_rayfan_mode() audio authority. oh_yeah.wav is scheduled
+# after that clip's own length so the two lines don't overlap/cut each other.
+func _on_hm1_rayfan_activated() -> void:
+	hm1_rayfan_phase = HM1RayFanPhase.ACTIVATED_HOLD
+	hm1_rayfan_phase_elapsed = 0.0
+	banner_timer = 0.0
+	if banner_label:
+		banner_label.visible = false
+
+	var visor_on_len = sound_rayfan_visor_on.get_length() if sound_rayfan_visor_on else 0.6
+	hm1_rayfan_activated_hold_total = visor_on_len + 0.15 + HM1_RAYFAN_ACTIVATED_HOLD_DURATION
+	get_tree().create_timer(visor_on_len + 0.15).timeout.connect(
+		func(): _play_voice(sound_oh_yeah)
+	)
 
 func _finish_hero_moment_1() -> void:
 	is_hero_moment_1_active = false
 	hero_moment_1_elapsed = 0.0
-	
+	hm1_rayfan_phase = HM1RayFanPhase.NONE
+	hm1_rayfan_phase_elapsed = 0.0
+
 	if player:
 		player.reset_to_canonical_pose()
 		player.set_intro_locked(false)
@@ -1692,6 +1807,13 @@ func _finish_hero_moment_1() -> void:
 func _cancel_hero_moment_1() -> void:
 	is_hero_moment_1_active = false
 	hero_moment_1_elapsed = 0.0
+	hm1_rayfan_phase = HM1RayFanPhase.NONE
+	hm1_rayfan_phase_elapsed = 0.0
+	if banner_label and banner_label.visible:
+		banner_label.visible = false
+		banner_timer = 0.0
+	if current_rayfan_mode != RayFanMode.OFF:
+		_set_rayfan_mode(RayFanMode.OFF, false)
 	if stage2_visuals:
 		stage2_visuals.set_transition_state(1.0, 0.0, 0.0)
 	if stage3_visuals:
@@ -2059,8 +2181,10 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 				rayfan_frame_rect.visible = false
 				rayfan_frame_rect.modulate.a = 0.0
 
-			# In OFF mode, enemies restore full unattenuated 100% panels and 4.5 HDR wire
-			_apply_enemy_rayfan_visual_state_to_all(1.0, 4.5)
+			# In OFF mode, enemies restore full unattenuated 100% panels, 4.5
+			# HDR wire, and their normal archetype colors (no override).
+			rayfan_enemy_wire_color_override = null
+			_apply_enemy_rayfan_visual_state_to_all(1.0, 4.5, null)
 
 			# In OFF mode, Stage 3 planet restores full 1.00 neutral baseline on lava emissive, lava albedo heat, and atmosphere
 			if stage3_visuals and is_instance_valid(stage3_visuals):
@@ -2092,8 +2216,11 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 
 			_apply_rayfan_visor_transform(RAYFAN_PROFILE["mask_scale"], RAYFAN_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity)
 
+			# RETINA_PROTECTION preserves normal archetype colors -- no override.
+			rayfan_enemy_wire_color_override = null
+
 			# Apply fixed 25% panels and current tuned wire energy to active enemies
-			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, null)
 
 			# Apply tuned lava emissive, lava albedo heat, and fixed atmosphere factors to Stage 3 if active
 			if stage3_visuals and is_instance_valid(stage3_visuals):
@@ -2134,7 +2261,11 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			# no independent TARGET lens tuning yet).
 			_apply_rayfan_visor_transform(RAYFAN_PROFILE["mask_scale"], RAYFAN_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity)
 
-			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+			# TARGET_VISION forces the dominant VectorContours color to a
+			# bright white/blue-white HDR sensor-contact tint (archetype hues
+			# are never mutated -- switching away restores them automatically).
+			rayfan_enemy_wire_color_override = RAYFAN_TARGET_VISION_PROFILE["enemy_wire_color"]
+			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
 
 			if stage3_visuals and is_instance_valid(stage3_visuals):
 				stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
@@ -2176,7 +2307,7 @@ func _adjust_rayfan_wire_energy(delta: float) -> void:
 		return
 	rayfan_tuned_wire_energy = clampf(snappedf(rayfan_tuned_wire_energy + delta, 0.01), RAYFAN_MIN_WIRE_ENERGY, RAYFAN_MAX_WIRE_ENERGY)
 	rayfan_enemy_wire_energy = rayfan_tuned_wire_energy
-	_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+	_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
 	_update_rayfan_hud()
 	_show_banner("RAY-FAN WIRE: %.2f" % rayfan_enemy_wire_energy, Color(0.3, 2.2, 2.5), 0.8)
 
@@ -2209,12 +2340,12 @@ func _adjust_rayfan_lava_albedo_heat(delta: float) -> void:
 	_update_rayfan_hud()
 	_show_banner("RAY-FAN LAVA ALBEDO HEAT: %.2f" % current_lava_albedo_heat, Color(0.3, 2.2, 2.5), 0.8)
 
-func _apply_enemy_rayfan_visual_state_to_all(panel_attenuation: float, wire_energy: float) -> void:
+func _apply_enemy_rayfan_visual_state_to_all(panel_attenuation: float, wire_energy: float, wire_color_override = null) -> void:
 	if not targets_root:
 		return
 	for child in targets_root.get_children():
 		if child is GreyboxTarget:
-			child.set_rayfan_visual_state(panel_attenuation, wire_energy)
+			child.set_rayfan_visual_state(panel_attenuation, wire_energy, wire_color_override)
 
 func _apply_enemy_energy_attenuation_to_all(attenuation: float) -> void:
 	_apply_enemy_rayfan_visual_state_to_all(attenuation, 1.0 + (4.5 - 1.0) * attenuation)

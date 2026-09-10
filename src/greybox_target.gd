@@ -274,13 +274,18 @@ func _ready() -> void:
 
 var rayfan_enemy_energy_attenuation: float = 1.0
 var rayfan_enemy_wire_energy: float = 4.5
+# RAY-FAN CORRECTIVE MICRO-CUT: null = normal archetype color (RETINA/OFF).
+# A Color here temporarily overrides the dominant VectorContours color
+# (used by TARGET_VISION for bright white/blue-white sensor contacts).
+var rayfan_enemy_wire_color_override = null
 
-func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float) -> void:
+func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float, wire_color_override = null) -> void:
 	rayfan_enemy_energy_attenuation = clampf(panel_attenuation, 0.0, 1.0)
 	rayfan_enemy_wire_energy = clampf(wire_energy, 1.0, 4.5)
+	rayfan_enemy_wire_color_override = wire_color_override
 	if current_visual and is_instance_valid(current_visual):
 		if current_visual.has_method("set_rayfan_visual_state"):
-			current_visual.set_rayfan_visual_state(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+			current_visual.set_rayfan_visual_state(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, wire_color_override)
 		elif current_visual.has_method("set_glow_attenuation"):
 			current_visual.set_glow_attenuation(rayfan_enemy_energy_attenuation)
 
@@ -309,11 +314,12 @@ func _setup_visual() -> void:
 		# Apply current arena Ray-Fan state if active
 		var arena = get_tree().get_first_node_in_group("arena")
 		if arena and "rayfan_enemy_energy_attenuation" in arena and "rayfan_enemy_wire_energy" in arena:
-			set_rayfan_visual_state(arena.rayfan_enemy_energy_attenuation, arena.rayfan_enemy_wire_energy)
+			var arena_color_override = arena.rayfan_enemy_wire_color_override if "rayfan_enemy_wire_color_override" in arena else null
+			set_rayfan_visual_state(arena.rayfan_enemy_energy_attenuation, arena.rayfan_enemy_wire_energy, arena_color_override)
 		elif arena and "rayfan_enemy_energy_attenuation" in arena:
 			set_rayfan_energy_attenuation(arena.rayfan_enemy_energy_attenuation)
 		elif rayfan_enemy_energy_attenuation != 1.0 or rayfan_enemy_wire_energy != 4.5:
-			set_rayfan_visual_state(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+			set_rayfan_visual_state(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
 
 func _setup_materials() -> void:
 	normal_mat = StandardMaterial3D.new()
