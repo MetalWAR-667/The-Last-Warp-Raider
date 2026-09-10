@@ -7,6 +7,12 @@ uniform vec4 horizon_glow : source_color = vec4(0.55, 0.12, 0.65, 0.25);
 uniform float speed : hint_range(0.1, 2.0) = 0.45;
 uniform float grid_density : hint_range(5.0, 40.0) = 22.0;
 
+// HIGH SCORE / CREDITS RECOMPOSITION: opt-in horizontal edge fade (fraction
+// of local UV width faded at each side). 0.0 = fully opaque edges, the exact
+// existing behavior -- every other user of this shader (Main Menu) leaves
+// this at its default and is completely unaffected.
+uniform float edge_fade_width : hint_range(0.0, 0.5) = 0.0;
+
 // MAIN MENU BACKGROUND II: scrolling vector mountains near the horizon.
 uniform vec4 mountain_color : source_color = vec4(0.15, 0.55, 0.95, 0.85);
 uniform float mountain_intensity : hint_range(0.0, 2.0) = 1.0;
@@ -178,5 +184,16 @@ void fragment() {
     float vig = 1.0 - dot(p * 0.65, p * 0.65);
     col *= clamp(vig, 0.35, 1.0);
 
-    COLOR = vec4(col, 1.0);
+    // Optional horizontal edge fade -- opt-in only (default 0.0 preserves the
+    // exact existing fully-opaque behavior everywhere this shader is already
+    // used, e.g. Main Menu). High Score/Credits uses a nonzero value on its
+    // own ShaderMaterial instance so its widened background can fade to
+    // transparent at the outer edges instead of hard-cutting, letting the
+    // decorative showcase ships remain visible there.
+    float edge_alpha = 1.0;
+    if (edge_fade_width > 0.0) {
+        edge_alpha = smoothstep(0.0, edge_fade_width, uv.x) * smoothstep(0.0, edge_fade_width, 1.0 - uv.x);
+    }
+
+    COLOR = vec4(col, edge_alpha);
 }

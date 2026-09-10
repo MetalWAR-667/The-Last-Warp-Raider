@@ -52,7 +52,7 @@ var showcase_right_state: Dictionary = {}
 @onready var left_mount: Node3D = $ShowcaseLeftMount
 @onready var right_mount: Node3D = $ShowcaseRightMount
 @onready var ui: CanvasLayer = $UI
-@onready var top10_list: Label = $UI/Layout/Top10Panel/Top10List
+@onready var top10_grid: GridContainer = $UI/Layout/Top10Panel/Top10Grid
 @onready var credits_clip: Control = $UI/Layout/CreditsPanel/CreditsClip
 @onready var credits_content: Label = $UI/Layout/CreditsPanel/CreditsClip/CreditsContent
 @onready var name_entry_overlay: Control = $UI/NameEntryOverlay
@@ -130,17 +130,54 @@ func _show_result(entries: Array) -> void:
 	set_process(true)
 	_start_showcases()
 
+const TOP10_FONT: FontFile = preload("res://assets/fonts/Ikaruga/Ikaruga.ttf")
+const TOP10_NAME_COLOR: Color = Color(0.85, 1.9, 2.2, 1.0)
+const TOP10_DOTS_COLOR: Color = Color(0.4, 0.75, 0.9, 0.55) # secondary -- readable but never competes with name/score
+const TOP10_SCORE_COLOR: Color = Color(0.85, 1.9, 2.2, 1.0)
+const TOP10_OUTLINE_COLOR: Color = Color(0, 0, 0, 0.9)
+
+# Real column layout via GridContainer (rank+name / dotted leader / score) --
+# NOT manual space-padding. Each row is 3 Labels; the GridContainer sizes
+# columns 1 and 3 to their widest cell across all rows, so every score
+# terminates at the same X regardless of name length (e.g. JACKBURTON never
+# shifts the score column).
 func _populate_top10(entries: Array) -> void:
-	if not top10_list:
+	if not top10_grid:
 		return
-	var lines: Array = []
+	for child in top10_grid.get_children():
+		child.queue_free()
+
 	for i in range(entries.size()):
 		var entry = entries[i]
 		var name_str: String = entry["name"]
 		var score_str = "%06d" % int(entry["score"])
-		var dots_len = clampi(24 - name_str.length(), 3, 24)
-		lines.append("%2d. %s %s %s" % [i + 1, name_str, ".".repeat(dots_len), score_str])
-	top10_list.text = "\n".join(lines)
+
+		var name_label = Label.new()
+		name_label.text = "%2d. %s" % [i + 1, name_str]
+		_style_top10_label(name_label, TOP10_NAME_COLOR, HORIZONTAL_ALIGNMENT_LEFT)
+		top10_grid.add_child(name_label)
+
+		var dots_label = Label.new()
+		dots_label.text = ".".repeat(80)
+		dots_label.clip_text = true
+		dots_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_top10_label(dots_label, TOP10_DOTS_COLOR, HORIZONTAL_ALIGNMENT_LEFT)
+		top10_grid.add_child(dots_label)
+
+		var score_label = Label.new()
+		score_label.text = score_str
+		score_label.custom_minimum_size = Vector2(90, 0)
+		_style_top10_label(score_label, TOP10_SCORE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+		top10_grid.add_child(score_label)
+
+func _style_top10_label(label: Label, color: Color, alignment: HorizontalAlignment) -> void:
+	label.add_theme_font_override("font", TOP10_FONT)
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", TOP10_OUTLINE_COLOR)
+	label.add_theme_constant_override("outline_size", 3)
+	label.horizontal_alignment = alignment
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 # --- Name entry input ---------------------------------------------------------
 

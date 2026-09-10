@@ -21,6 +21,16 @@ func _char(c: String) -> InputEventKey:
 	ev.unicode = c.unicode_at(0)
 	return ev
 
+# HIGH SCORE VISUAL RECOMPOSITION: Top10 rows are now real per-row Labels in
+# a GridContainer (rank+name / dots / score columns), not one big multi-line
+# Label -- concatenate all cell texts for the same content-level assertions
+# the tests already made against the old single Top10List.text.
+func _top10_combined_text(hsc) -> String:
+	var parts: Array = []
+	for child in hsc.top10_grid.get_children():
+		parts.append(child.text)
+	return " ".join(parts)
+
 func _init() -> void:
 	print("[TEST] Starting High Score / Credits Test...")
 	_delete_save_file()
@@ -63,7 +73,7 @@ func _init() -> void:
 	# TEST 2: TOP10 LIST IS POPULATED FROM REAL LEADERBOARD DATA
 	# =========================================================================
 	print("\n--- TEST 2: TOP10 POPULATED FROM LEADERBOARD ---")
-	if not hsc.top10_list.text.contains("MINTER"):
+	if not _top10_combined_text(hsc).contains("MINTER"):
 		push_error("[TEST FAIL] Top10 list should display the factory-default leader (MINTER)")
 		quit(1)
 		return
@@ -225,10 +235,10 @@ func _init() -> void:
 	print("\n--- TEST 11: TOP10 STATIC WHILE CREDITS SCROLL ---")
 	hsc.open_view_only()
 	await process_frame
-	var top10_text_before = hsc.top10_list.text
+	var top10_text_before = _top10_combined_text(hsc)
 	var credits_y_before = hsc.credits_content.position.y
 	hsc._process(1.0) # simulate 1 second of frame time directly
-	if hsc.top10_list.text != top10_text_before:
+	if _top10_combined_text(hsc) != top10_text_before:
 		push_error("[TEST FAIL] Top10 list text must never change while the screen is open")
 		quit(1)
 		return
