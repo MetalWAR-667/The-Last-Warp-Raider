@@ -1,12 +1,18 @@
 # THE LAST WARP RAIDER --- Current State
 
-**Status date:** 2026-09-06\
+**Status date:** 2026-09-10\
 **Project:** Warp Arcade Jam 2026 entry\
-**Phase:** PRE-PRODUCTION / THREE-STAGE ARCADE FLOW VALIDATION\
-**Current cut:** THREE-STAGE MULTI-WAVE COMBAT FLOW → FORTRESS RUN\
+**Phase:** PRODUCTION POLISH / PRESENTATION & BOOT-FLOW INTEGRATION\
+**Current cut:** BOOT FLOW (Splash → Main Menu → Story Intro → Run Intro) + STAGE 3 VORTEX STABILIZATION + RAY-FAN VISUAL TOOL\
 **Renderer target:** Godot 4 Forward+\
 **Primary delivery:** Desktop\
 **Web/HTML5:** Optional feasibility target, not a design constraint
+
+> The three-stage combat campaign (Cut 6 and sub-cuts) is validated and
+> closed. Work since has been boot-flow presentation (splash/menu/story
+> intro), stage-transition/HUD polish, Stage 3 vortex stabilization, and an
+> experimental RAY-FAN visual filter. **Fortress Run remains BONUS SCOPE**
+> and has not been started — see "Immediate Next Focus" below.
 
 ## Design Status
 
@@ -469,32 +475,79 @@ Superseded the rejected sky-shader conversion and removed player-anchored struct
   - Continuous wave approach progression (W1 $\rightarrow$ W4): W1 ($0.360$, speed $0.55$, swirl $2.20$, ring $0.65$, dist $0.030$) $\rightarrow$ W2 ($0.560$, speed $0.85$, swirl $3.00$, ring $0.60$, dist $0.050$) $\rightarrow$ W3 ($0.860$, speed $1.25$, swirl $4.10$, ring $0.52$, dist $0.080$) $\rightarrow$ W4 ($1.250$, speed $1.75$, swirl $5.40$, ring $0.45$, dist $0.120$) with smooth 1.80s cosine interpolation (`ApproachDuration = 1.80`).
 - **Status:** Integrated, automated test verified with exit code 0 (`test_stage3_production.gd`), ready for Metal's manual playtest.
 
+### Stage 3 Vortex Stabilization & Validated Approach Profile
+
+Two follow-up fixes (`b9c2cac`, `6d41a01`) stabilized the vortex/planet handoff described above and **supersede the static W1 planet numbers frozen in the entry above**. Current production values in `src/stage3_visuals.gd`:
+- **Vortex motion parameters are unchanged and re-validated**: `speed`/`swirl`/`ring_radius`/`lens_distortion` per wave remain W1 (0.55, 2.20, 0.65, 0.030) → W2 (0.85, 3.00, 0.60, 0.050) → W3 (1.25, 4.10, 0.52, 0.080) → W4 (1.75, 5.40, 0.45, 0.120), interpolated over `APPROACH_DURATION = 1.75s`.
+- **Planet scale/UV is now dynamically resolved at the Stage 2→3 handoff instead of purely static**: `_resolve_handoff_from_stage2()` reprojects Stage 2's actual final W4 planet state into Stage 3's screen-space UV domain (clamped `scale ∈ [1.50, 2.00]`, `uv_x ∈ [0.60, 0.75]`, `uv_y ∈ [-0.25, -0.15]`) so the planet does not pop at the transition. The `WAVE_CONFIGS` table's static fallback planet values are now `planet_scale` 1.778 → 2.150 → 2.650 → 3.200 and `planet_uv` (0.679,-0.216) → (0.520,-0.160) → (0.350,-0.100) → (0.150,-0.040) for W1→W4 — larger than the originally-frozen 0.360→1.250 scale range documented above, which is now historical/superseded.
+- **New PRE-W1 candidate vortex profile**: `speed 0.25, swirl 1.20, ring_radius 0.74, lens_distortion 0.010`, cosine-interpolated into W1 over `pre_w1_duration = 1.80s`.
+- Structural opacity/intensity constants (`VORTEX_OPACITY 0.70`, `BODY_OPACITY 1.40`, `RING_OPACITY 0.95`, `SPARK_OPACITY 1.00`, `RING_INTENSITY 2.40`, `PLANET_INSIDE_BRIGHTNESS 0.40`, `PLANET_INSIDE_OPACITY 0.15`, `VORTEX_OVER_PLANET 1.10`) unchanged.
+- Production shader remains `art_tests/stage3_metal_shader.gdshader` (shared/authoritative; the `art_tests/stage3_metal_shader_lab.gd`/`.tscn` controller is still lab-only and not loaded by `greybox_arena.tscn`). Legacy physical-star `MultiMesh` remains hidden for all W1-W4 vortex waves, only transiently visible during the PRE-W1 handoff.
+- **Verification:** `test_stage3_production.gd` asserts all values above (structural constants, PRE-W1 and W1 settled vortex params, wave transition deltas, Stage1/2/3 activation exclusivity).
+
+### Boot Flow: MetalLabs Splash → Main Menu → Story Intro → Run Intro
+
+Full pre-gameplay presentation chain implemented and integration-tested end to end (`test_main_menu.gd`, `test_story_intro.gd`):
+- **Sequence:** MetalLabs Splash → Main Menu → Story Intro (6 static arcade panels) → Run Intro (pre-existing 13s cinematic) → Stage 1 Wave 1. Each stage is independently disable-able via `greybox_arena.gd` exported flags `main_menu_enabled`, `story_intro_enabled`, `intro_enabled`.
+- **MetalLabs Splash + Main Menu (`src/main_menu.gd`/`.tscn`):** logo fade/hold/fade (5.0s, skippable) into a 3-option arcade menu (`KICK IT TO START!`, `- FULL SCREEN / WINDOW -`, `- SEE YA, IN THA SCENE! -`) navigable by keyboard (↑↓/W/S + Enter/Space) or mouse (hover + click). Confirm/toggle-window/exit actions get a short perceptual delay (0.18s) after their glitch/click feedback before firing.
+- **Animated vector-space Main Menu backdrop (`src/main_menu_background.gdshader`):** procedural (no textures) 1980s-arcade scene — perspective floor grid + horizon glow, scrolling analytic mountain ridgelines, a slowly-rotating wireframe "globe" planet (foreshadowing the enemy homeworld), sparse twinkling starfield, and occasional wireframe comets.
+- **Focus/confirm glitch + UI audio (`src/main_menu.gd`):** changing the selected option (keyboard nav or hovering a *different* option) plays `focus.mp3` + a short horizontal jitter tween; confirming plays `click.mp3` + a stronger jitter. Selected option "breathes" (purple, faster) vs unselected (blue, subtler) via the same font-shadow-glow technique used on the Stage HUD.
+- **Arcade Story Intro (`src/story_intro.gd`/`.tscn`):** 6 static full-image panels with authored text, per-panel typewriter reveal (`text_chars_per_second`, now `@export_range(10.0, 50.0)`, default 32.0), fade-in/hold/fade-out per panel. Skip (`ESC`) and confirm/advance (`SPACE`/`ENTER`/left click) both supported; confirm is context-sensitive (completes fade → starts typing → reveals full line → advances panel, matching current state).
+- **Deterministic intro→gameplay mouse handoff:** `Input.mouse_mode` is `MOUSE_MODE_CAPTURED` for the duration of Story Intro + Run Intro (so an arbitrary desktop cursor position can't leak into gameplay) and restored to `MOUSE_MODE_VISIBLE` exactly when Stage 1 unlocks input; the reticle/aim is explicitly initialized to a canonical viewport position (horizontally centered, over the ship, below the Stage 1 title) via `_init_canonical_aim()` in `src/greybox_arena.gd`, rather than inheriting whatever the OS cursor happened to be doing during the intro. Covered by `test_story_intro.gd`'s "DETERMINISTIC STAGE 1 AIM HANDOFF" integration section. This is a polish/fix, not a new input subsystem — targeting, firing, movement, and reticle behavior after handoff are unmodified.
+- **Shared CRT/scanline presentation overlay (`src/arcade_display_overlay.gdshader`):** applied as a topmost `ArcadeOverlay` `ColorRect` on both Main Menu and Story Intro — fine scanlines, a cheap fake-bloom boost on already-bright pixels, and a subtle sinusoidal flicker, each scene with independently tuned intensity (Story Intro more restrained than Main Menu).
+- **Stage Announcements Polish:** new arcade pixel fonts (Ikaruga, BoldPixels); Stage title banners now voice-tied one-shot per stage entry (Stage 1 → `give_back_my_beer.wav`, Stage 2 → `where_is_my_beer.wav`, Stage 3 → `heres_sam.wav`); Stage/Wave/Banner labels use a shared breathing-glow presentation (`_apply_structural_glow()`). `lights_out.wav` was added as an asset but is not currently referenced anywhere in `src/` (unused).
+- **WAVE progress bar restyle:** re-skinned to a purple/magenta neon `StyleBoxFlat` (background near-black purple, fill bright HDR-punched magenta) with a white-flash "change-punch" (`_punch_wave_bar()`) whenever its value changes. Re-skin of the existing bar, not a new HUD element.
+- **Verification:** `test_main_menu.gd`, `test_main_menu_polish.gd`, `test_main_menu_background.gd`, `test_story_intro.gd`, `test_stage_announcements.gd`, `test_arcade_display_overlay.gd` all pass headless.
+
+### RAY-FAN Visual Filter — Production Scene Integration (Dev-Toggle Tool, Not Yet Gameplay-Wired)
+
+A retina-protection / stylization visual filter for Stage 3's high-intensity vortex, implemented directly in the production scene/script (`src/greybox_arena.gd`, `src/greybox_target.gd`) but **currently reachable only via a manual debug key (`V`) — it is not called from Hero Moment 2 or any other scripted gameplay trigger.** Document accordingly: implemented, not yet integrated into the run.
+- **Toggle:** `V` key flips `RayFanMode { OFF, ON }` (the earlier multi-profile variant was purged; only OFF/ON remain).
+- **ON profile (current code values, `RAYFAN_PROFILE` + related consts in `src/greybox_arena.gd`):** Enemy Panel Attenuation fixed at **0.25** when ON; Enemy Wire Energy starts tuned at **1.00** (range 1.00–4.50, live-adjustable via Numpad `-`/`*`, dev-only); Lens Opacity starts at **0.40** (range 0.40–1.00, Numpad `4`/`5`, dev-only); Frame Opacity **fixed at 1.00** (not tunable); Lava Emissive starts at **0.00** (range 0.00–1.00, Numpad `1`/`2`, dev-only); Lava Albedo Heat starts at **0.00** (range 0.00–1.00, Numpad `7`/`8`, dev-only); Atmosphere **fixed at 1.00** (no control exists to change it).
+- **Lens/Frame split:** `assets/Textures/ray-fan_lens.png` (translucent, tunable opacity) renders beneath `assets/Textures/ray-fan_frame.png` (fixed opaque while ON) — both `TextureRect` nodes under the arena's `CanvasLayer`, draw order verified by `test_rayfan_playtest.gd`.
+- **Per-enemy wiring:** `GreyboxTarget.set_rayfan_visual_state()`/`set_rayfan_energy_attenuation()` sync each enemy's wire energy/panel attenuation from the arena's current RAY-FAN state on spawn and on toggle.
+- **Temporary tuning instrumentation (dev-only, NOT player-facing):** the Numpad tuning keys above, an on-screen debug HUD label (`RayFanHUDLabel`) printing live values + key legend, and on-screen debug banners on every adjustment. None of this is shipped player UI.
+- **Baked-lava selectivity: DEFERRED / not currently wired.** `lava_selectivity` exists only as a fixed shader uniform (`art_tests/stage3_metal_shader.gdshader`, default 1.6) with no exported control anywhere. `Stage3Visuals` gained lava setter methods (`set_planet_lava_emissive_factor()` etc.) in this cut, but no call site in `greybox_arena.gd` currently invokes them — the arena tracks `current_lava_emissive`/`current_lava_albedo_heat` locally without demonstrably pushing them into `Stage3Visuals`. **See Inconsistencies — this wiring looks incomplete and should be verified/fixed in a future cut, not assumed connected.**
+- **Verification:** `test_rayfan_lab.gd` covers the separate experimental `art_tests/rayfan_visual_lab.tscn` mask-tuning tool (lab-only). `test_rayfan_playtest.gd` exercises the real `greybox_arena.tscn` V-toggle path and asserts the ON-state values above.
+
+### FIX — Deterministic Intro Aim Handoff
+
+Small polish cut (present in the working tree; see boot-flow entry above for the full description) making the reticle/aim state deterministic at the exact moment Stage 1 becomes player-controlled, instead of inheriting whatever the real OS mouse position was during Story Intro/Run Intro. No targeting, firing, movement, or reticle-lock behavior was changed.
 
 ## ACTIVE
 
-### PRE-STAGE 7 INTEGRATION / COMBAT FLOW AUDIT
+### PRESENTATION COMPLETION PASS
 
-- All core visual, audio, and gameplay foundations (Enemy fleet v1, Player Ship v1, Shield v1, Enemy Destruction v1, Basic Audio Pass I) integrated into production.
+- Core three-stage combat campaign (Cut 6 and sub-cuts) and all core visual/audio/gameplay foundations (Enemy fleet v1, Player Ship v1, Shield v1, Enemy Destruction v1, Basic Audio Pass I) are integrated and closed.
+- Boot flow (Splash → Main Menu → Story Intro → Run Intro), Stage 3 vortex stabilization, and the RAY-FAN visual filter (dev-toggle tool) are implemented — see DONE above.
+- Remaining work is closing out presentation/UX gaps before Fortress Run (bonus scope) is considered. Do not reopen combat/wave/archetype/POWER/Shield-Hull architecture for this pass — it is closed.
 
 ## PENDING
 
-After Cut 6 validation:
+1.  **Hero Moment 2 modification/presentation to introduce RAY-FAN** — currently RAY-FAN is a dev-toggle-only tool (`V` key); it needs a real scripted trigger tied to the Stage 2→3 transition. Also verify/fix the dangling lava-emissive/albedo-heat wiring noted under RAY-FAN above.
+2.  **Final Stage 3 transition / arrival moment** — the vortex/planet approach is stabilized, but the "arrival at destination" beat referenced in older design notes is not confirmed implemented; verify before building on top of it.
+3.  Minimal Pause Menu.
+4.  Credits screen.
+5.  Scoring system.
+6.  Local High Score table (see Inconsistencies — likely the same feature as the "TOP 10 / record display" deferred items below; reconcile naming before implementing).
+7.  Optional Web/Compatibility feasibility check.
+8.  Visual and audio polish pass.
+9.  Optional arcade extras.
 
-1.  Optional Web/Compatibility feasibility check.
-2.  Fortress Run (Structures, Obstacles, Trench Navigation, Fixed Defenses).
-3.  Destructible Fortress Core / Win / Loss / Restart loop.
-4.  Visual and audio polish.
-5.  Optional arcade extras.
+**Fortress Run is BONUS SCOPE, planned but not started.** Do not treat it as the immediate next cut — see "Immediate Next Focus" below.
 
 ## DEFERRED / CANDIDATE MECHANICS
 
 -   Web/HTML5 submission.
--   TOP 10.
--   record display.
 -   attract screen.
 -   INSERT COIN presentation.
 -   additional voice lines.
 -   additional enemy variants beyond what the three-wave flow needs.
+-   Stage 3 baked-lava selectivity tuning (`lava_selectivity` shader uniform exists but is not exposed as a control anywhere — deferred).
+
+## BONUS SCOPE (PLANNED, NOT CURRENT)
+
+-   **Fortress Run** — Structures, Obstacles, Trench Navigation, Fixed Defenses, Destructible Fortress Core, Win/Loss/Restart loop. Recombines established flight/aiming/dodging/barrel-roll/POWER mechanics per `GAME_DESIGN.md`/`SCOPE.md`/`JACK.md`. Design notes for this exist in those documents and remain valid design intent, but no Fortress implementation exists in the current codebase. Do not begin before the PENDING presentation items above are closed.
 
 ## OUT OF SCOPE
 
@@ -533,15 +586,20 @@ Forward+ presentation may not translate cleanly to Web/Compatibility.
 **Disposition:** accepted. Web is optional and may be cut rather than
 degrading the desktop visual target.
 
-## Immediate Next Cut
+## Immediate Next Focus
 
-# CUT 7: FORTRESS RUN & CORE
+Presentation completion, in the order listed under PENDING above:
 
-Goal:
+1. Wire RAY-FAN into a real Hero Moment 2 trigger (and verify/fix its lava-parameter wiring into `Stage3Visuals`).
+2. Confirm/implement the final Stage 3 arrival moment.
+3. Minimal Pause Menu, Credits screen, scoring, local High Score table.
+
+**Do not reopen** combat/wave/archetype/POWER/Shield-Hull/targeting architecture during this pass — that is closed (see DONE, Cut 6 and sub-cuts).
+
+**Do not start Fortress Run** until the items above are closed. When it is time to start it, the exit criteria below (from prior design authority, still valid) apply:
 
 > Recombine established flight, aiming, dodging, barrel roll, and weapon power mechanics inside a high-speed approaching structure with environmental obstacles, fixed defenses, and a destructible Core climax.
 
-Exit criteria:
 - Approaching trench / fortress structure geometry.
 - Fixed turrets and mobile defensive obstacles.
 - Destructible Core target with hitstop and climax feedback.
