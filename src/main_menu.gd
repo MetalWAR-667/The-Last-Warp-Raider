@@ -152,6 +152,7 @@ func _connect_mouse_signals() -> void:
 
 func start_menu_sequence() -> void:
 	visible = true
+	ArcadeCursor.enable()
 	elapsed_time = 0.0
 	state_timer = 0.0
 	selected_option = MenuOption.START_GAME
@@ -498,6 +499,7 @@ func _finish_menu_and_start_game() -> void:
 		return
 	current_state = MenuState.COMPLETED
 	visible = false
+	ArcadeCursor.disable() # hand off to the existing gameplay reticle/aiming system
 	if music_player:
 		music_player.stop()
 	start_game_requested.emit()

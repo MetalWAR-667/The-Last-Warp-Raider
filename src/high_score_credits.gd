@@ -98,6 +98,7 @@ func close() -> void:
 
 func _show_name_entry() -> void:
 	state = ScreenState.NAME_ENTRY
+	ArcadeCursor.enable()
 	entered_name = ""
 	_update_name_display()
 	is_open = true
@@ -116,6 +117,7 @@ func _confirm_name_entry() -> void:
 
 func _show_result(entries: Array) -> void:
 	state = ScreenState.RESULT
+	ArcadeCursor.enable()
 	_populate_top10(entries)
 	if credits_content:
 		credits_content.position.y = 0.0
