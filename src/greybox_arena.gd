@@ -44,6 +44,10 @@ enum StageID {
 @export var hm1_streak_time: float = 2.4
 @export var hm1_settle_time: float = 3.5
 
+@export_group("Hero Moment 2 Timing")
+@export var hero_moment_2_duration: float = 8.0
+const HERO_MOMENT_2_MUSIC_HIT_TIME: float = 8.0
+
 var is_hero_moment_1_active: bool = false
 var hero_moment_1_elapsed: float = 0.0
 
@@ -80,7 +84,73 @@ var intro_elapsed_time: float = 0.0
 @onready var story_intro: StoryIntro = $StoryIntro if has_node("StoryIntro") else null
 @onready var main_menu: MainMenu = $MainMenu if has_node("MainMenu") else null
 
+# RAY-FAN PRODUCTION: Frozen Winning Profile (HORROSTYLE Split: Lens + Frame)
+@onready var rayfan_filter_rect: ColorRect = $CanvasLayer/RayFanRetinaFilter if has_node("CanvasLayer/RayFanRetinaFilter") else null
+@onready var rayfan_lens_rect: TextureRect = $CanvasLayer/RayFanLens if has_node("CanvasLayer/RayFanLens") else null
+@onready var rayfan_frame_rect: TextureRect = $CanvasLayer/RayFanFrame if has_node("CanvasLayer/RayFanFrame") else null
+@onready var rayfan_hud_label: Label = $CanvasLayer/RayFanHUDLabel if has_node("CanvasLayer/RayFanHUDLabel") else null
+
+enum RayFanMode {
+	OFF,
+	ON
+}
+
+const RAYFAN_LENS_PATH: String = "res://assets/Textures/ray-fan_lens.png"
+const RAYFAN_FRAME_PATH: String = "res://assets/Textures/ray-fan_frame.png"
+
+const RAYFAN_PROFILE = {
+	"exposure": 0.96,
+	"highlight_compression": 0.00,
+	"tint_strength": 0.00,
+	"glow_attenuation": 1.00,
+	"mask_scale": 1.34,
+	"mask_offset_y": 10.0,
+	"enemy_glow_attenuation": 0.25
+}
+
+var current_rayfan_mode: RayFanMode = RayFanMode.OFF
+var rayfan_enemy_energy_attenuation: float = 1.0
+var rayfan_enemy_wire_energy: float = 4.5
+
+# A. ENEMY WIRE ENERGY (1.0 -> 4.5, step 0.25, initial 1.00)
+const RAYFAN_INITIAL_WIRE_ENERGY: float = 1.00
+const RAYFAN_MIN_WIRE_ENERGY: float = 1.00
+const RAYFAN_MAX_WIRE_ENERGY: float = 4.50
+const RAYFAN_STEP_WIRE_ENERGY: float = 0.25
+var rayfan_tuned_wire_energy: float = RAYFAN_INITIAL_WIRE_ENERGY
+
+# B. RAY-FAN LENS OPACITY (0.40 -> 1.00, step 0.05, initial 0.40)
+const RAYFAN_INITIAL_LENS_OPACITY: float = 0.40
+const RAYFAN_MIN_LENS_OPACITY: float = 0.40
+const RAYFAN_MAX_LENS_OPACITY: float = 1.00
+const RAYFAN_STEP_LENS_OPACITY: float = 0.05
+var rayfan_tuned_lens_opacity: float = RAYFAN_INITIAL_LENS_OPACITY
+
+# C. STAGE 3 PLANET LAVA EMISSIVE CONTRIBUTION (0.00 -> 1.00, step 0.10, initial 0.00)
+const RAYFAN_INITIAL_LAVA_EMISSIVE: float = 0.00
+const RAYFAN_MIN_LAVA_EMISSIVE: float = 0.00
+const RAYFAN_MAX_LAVA_EMISSIVE: float = 1.00
+const RAYFAN_STEP_LAVA_EMISSIVE: float = 0.10
+var rayfan_tuned_lava_emissive: float = RAYFAN_INITIAL_LAVA_EMISSIVE
+var current_lava_emissive: float = 1.00
+
+# D. STAGE 3 PLANET LAVA ALBEDO HEAT (0.00 -> 1.00, step 0.10, initial 0.00)
+const RAYFAN_INITIAL_LAVA_ALBEDO_HEAT: float = 0.00
+const RAYFAN_MIN_LAVA_ALBEDO_HEAT: float = 0.00
+const RAYFAN_MAX_LAVA_ALBEDO_HEAT: float = 1.00
+const RAYFAN_STEP_LAVA_ALBEDO_HEAT: float = 0.10
+var rayfan_tuned_lava_albedo_heat: float = RAYFAN_INITIAL_LAVA_ALBEDO_HEAT
+var current_lava_albedo_heat: float = 1.00
+
+# E. STAGE 3 PLANET ATMOSPHERE / HALO (Fixed at 1.00)
+const RAYFAN_FIXED_ATMO_EMISSIVE: float = 1.00
+var current_atmo_emissive: float = RAYFAN_FIXED_ATMO_EMISSIVE
+
+var tex_rayfan_lens: Texture2D = null
+var tex_rayfan_frame: Texture2D = null
+
 var music_stage_1 = preload("res://assets/sound/music/Wireframe Overdrive.ogg")
+var music_stage_3 = preload("res://assets/sound/music/Wireframe Ascension.ogg")
 
 var target_scene = preload("res://src/greybox_target.tscn")
 var sound_approaching = preload("res://assets/sound/voice/enemy_forces_approaching.wav")
@@ -131,6 +201,11 @@ func _ready() -> void:
 	add_to_group("arena")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	
+	if music_stage_1 is AudioStreamOggVorbis:
+		music_stage_1.loop = true
+	if music_stage_3 is AudioStreamOggVorbis:
+		music_stage_3.loop = true
+
 	if not music_player:
 		music_player = AudioStreamPlayer.new()
 		music_player.name = "MusicPlayer"
@@ -149,6 +224,8 @@ func _ready() -> void:
 	_apply_structural_glow(stage_label)
 	_apply_structural_glow(wave_label)
 	_apply_structural_glow(banner_label)
+	
+	_init_rayfan_playtest()
 	
 	if player:
 		if not player.player_damaged.is_connected(_on_player_damaged):
@@ -248,6 +325,7 @@ func _start_stage(new_stage: StageID) -> void:
 			if intro_enabled:
 				_start_run_intro()
 			else:
+				_play_music(music_stage_1)
 				_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
 				_start_wave(0)
 
@@ -267,6 +345,10 @@ func _start_stage(new_stage: StageID) -> void:
 				stage2_visuals.set_wave(0, true)
 			if celestial_body:
 				celestial_body.visible = false # Handled by stage2_visuals impostor
+			# Stage 2 shares Stage 1 music (Wireframe Overdrive.ogg) seamlessly.
+			# If entering Stage 2 directly without running Stage 1, start music.
+			if not music_player or music_player.stream != music_stage_1 or not music_player.playing:
+				_play_music(music_stage_1)
 			_play_stage2_voice_sequence()
 			_show_banner("STAGE 2\nAPPROACH TO GEOMETRIC BASTARDS H.Q.", STRUCTURAL_PURPLE, 3.0)
 			_start_wave(0)
@@ -280,8 +362,15 @@ func _start_stage(new_stage: StageID) -> void:
 				starfield.set_stage_1_active(false)
 			if stage3_visuals:
 				stage3_visuals.set_stage_active(true)
+				stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
+				stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
+				stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
 			if celestial_body:
 				celestial_body.visible = false
+			# Stage 3 continues music_stage_3 started at Hero Moment 2.
+			# If entering Stage 3 directly without HM2, start music.
+			if not music_player or music_player.stream != music_stage_3 or not music_player.playing:
+				_play_music(music_stage_3)
 			_play_voice(sound_heres_sam)
 			_show_banner("STAGE 3\nKNOCK KNOCK", STRUCTURAL_PURPLE, 3.0)
 			_start_wave(0)
@@ -536,6 +625,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_P:
 			# Formation Experiment: 3 RAIDERs following RaiderPath_Arc with offset
 			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 3)
+		elif event.keycode == KEY_V:
+			_toggle_rayfan_mode()
+		elif event.keycode == KEY_KP_SUBTRACT:
+			_adjust_rayfan_wire_energy(-RAYFAN_STEP_WIRE_ENERGY)
+		elif event.keycode == KEY_KP_MULTIPLY:
+			_adjust_rayfan_wire_energy(RAYFAN_STEP_WIRE_ENERGY)
+		elif event.keycode == KEY_KP_4:
+			_adjust_rayfan_lens_opacity(-RAYFAN_STEP_LENS_OPACITY)
+		elif event.keycode == KEY_KP_5:
+			_adjust_rayfan_lens_opacity(RAYFAN_STEP_LENS_OPACITY)
+		elif event.keycode == KEY_KP_1:
+			_adjust_rayfan_lava_emissive(-RAYFAN_STEP_LAVA_EMISSIVE)
+		elif event.keycode == KEY_KP_2:
+			_adjust_rayfan_lava_emissive(RAYFAN_STEP_LAVA_EMISSIVE)
+		elif event.keycode == KEY_KP_7:
+			_adjust_rayfan_lava_albedo_heat(-RAYFAN_STEP_LAVA_ALBEDO_HEAT)
+		elif event.keycode == KEY_KP_8:
+			_adjust_rayfan_lava_albedo_heat(RAYFAN_STEP_LAVA_ALBEDO_HEAT)
 		elif event.keycode == KEY_0:
 			_start_stage(StageID.STAGE_1_DEEP_SPACE)
 
@@ -1551,7 +1658,8 @@ func _on_stage_completed() -> void:
 				
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			current_stage = StageID.HERO_MOMENT_2_WARP_ENTRY
-			hero_moment_timer = 4.5
+			hero_moment_timer = hero_moment_2_duration
+			_play_music(music_stage_3)
 			_play_voice(sound_approaching)
 			_show_banner("STAGE 2 CLEAR >>> WARP ACCELERATION", Color(0.3, 2.5, 3.0), 4.0)
 			# Rapid speed ramp & FOV kick
@@ -1808,3 +1916,186 @@ func _check_target_lock(from_pos: Vector3, to_pos: Vector3) -> bool:
 				if closest_point.distance_to(target_pos) < 2.2:
 					return true
 	return false
+
+# ==============================================================================
+# RAY-FAN PRODUCTION PLAYTEST I CONTROLLER
+# ==============================================================================
+# RAY-FAN PRODUCTION CONTROLLER
+# ==============================================================================
+
+func _init_rayfan_playtest() -> void:
+	# Preload approved Lens texture safely
+	if ResourceLoader.exists(RAYFAN_LENS_PATH):
+		tex_rayfan_lens = load(RAYFAN_LENS_PATH)
+	else:
+		var global_p = ProjectSettings.globalize_path(RAYFAN_LENS_PATH)
+		var img = Image.load_from_file(global_p)
+		if img:
+			tex_rayfan_lens = ImageTexture.create_from_image(img)
+
+	# Preload approved Frame texture safely
+	if ResourceLoader.exists(RAYFAN_FRAME_PATH):
+		tex_rayfan_frame = load(RAYFAN_FRAME_PATH)
+	else:
+		var global_p = ProjectSettings.globalize_path(RAYFAN_FRAME_PATH)
+		var img = Image.load_from_file(global_p)
+		if img:
+			tex_rayfan_frame = ImageTexture.create_from_image(img)
+
+	# Ensure initial state is OFF with 100% clean baseline
+	_set_rayfan_mode(RayFanMode.OFF, false)
+
+func _toggle_rayfan_mode() -> void:
+	if current_rayfan_mode == RayFanMode.OFF:
+		_set_rayfan_mode(RayFanMode.ON)
+	else:
+		_set_rayfan_mode(RayFanMode.OFF)
+
+func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
+	current_rayfan_mode = new_mode
+	
+	if current_rayfan_mode == RayFanMode.OFF:
+		rayfan_enemy_energy_attenuation = 1.0
+		rayfan_enemy_wire_energy = 4.5
+		current_lava_emissive = 1.00
+		current_lava_albedo_heat = 1.00
+		current_atmo_emissive = 1.00
+		
+		# Completely disable filter, lens, and frame (100% clean baseline, 0 residual state)
+		if rayfan_filter_rect:
+			rayfan_filter_rect.visible = false
+			if rayfan_filter_rect.material is ShaderMaterial:
+				(rayfan_filter_rect.material as ShaderMaterial).set_shader_parameter("filter_enabled", false)
+		if rayfan_lens_rect:
+			rayfan_lens_rect.visible = false
+			rayfan_lens_rect.modulate.a = 0.0
+		if rayfan_frame_rect:
+			rayfan_frame_rect.visible = false
+			rayfan_frame_rect.modulate.a = 0.0
+		
+		# In OFF mode, enemies restore full unattenuated 100% panels and 4.5 HDR wire
+		_apply_enemy_rayfan_visual_state_to_all(1.0, 4.5)
+		
+		# In OFF mode, Stage 3 planet restores full 1.00 neutral baseline on lava emissive, lava albedo heat, and atmosphere
+		if stage3_visuals and is_instance_valid(stage3_visuals):
+			stage3_visuals.set_planet_lava_emissive_factor(1.00)
+			stage3_visuals.set_planet_lava_albedo_heat_factor(1.00)
+			stage3_visuals.set_planet_atmosphere_emissive_factor(1.00)
+		
+		if show_feedback:
+			_show_banner("RAY-FAN: OFF", Color(3.0, 0.4, 0.3), 1.2)
+	else:
+		rayfan_enemy_energy_attenuation = RAYFAN_PROFILE["enemy_glow_attenuation"] # Fixed at 0.25
+		rayfan_enemy_wire_energy = rayfan_tuned_wire_energy # Retain tuned wire energy (initial 1.00)
+		current_lava_emissive = rayfan_tuned_lava_emissive # Retain tuned lava emissive (initial 0.00)
+		current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat # Retain tuned lava albedo heat (initial 0.00)
+		current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE # Fixed at 1.00
+		
+		# Apply Filter Shader Parameters
+		if rayfan_filter_rect:
+			rayfan_filter_rect.visible = true
+			if rayfan_filter_rect.material is ShaderMaterial:
+				var sm = rayfan_filter_rect.material as ShaderMaterial
+				sm.set_shader_parameter("filter_enabled", true)
+				sm.set_shader_parameter("exposure", RAYFAN_PROFILE["exposure"])
+				sm.set_shader_parameter("highlight_compression", RAYFAN_PROFILE["highlight_compression"])
+				sm.set_shader_parameter("tint_strength", RAYFAN_PROFILE["tint_strength"])
+				sm.set_shader_parameter("glow_attenuation", RAYFAN_PROFILE["glow_attenuation"])
+		
+		var s = RAYFAN_PROFILE["mask_scale"]
+		var off_y = RAYFAN_PROFILE["mask_offset_y"]
+		
+		# Apply Lens Texture, Transform, and Tuned Opacity (0.40)
+		if rayfan_lens_rect:
+			rayfan_lens_rect.texture = tex_rayfan_lens
+			rayfan_lens_rect.visible = true
+			rayfan_lens_rect.modulate.a = rayfan_tuned_lens_opacity
+			rayfan_lens_rect.scale = Vector2(s, s)
+			rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
+			rayfan_lens_rect.position.y = off_y
+		
+		# Apply Frame Texture, Transform, and Fixed Full Opacity (1.00)
+		if rayfan_frame_rect:
+			rayfan_frame_rect.texture = tex_rayfan_frame
+			rayfan_frame_rect.visible = true
+			rayfan_frame_rect.modulate.a = 1.00
+			rayfan_frame_rect.scale = Vector2(s, s)
+			rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
+			rayfan_frame_rect.position.y = off_y
+		
+		# Apply fixed 25% panels and current tuned wire energy to active enemies
+		_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+		
+		# Apply tuned lava emissive, lava albedo heat, and fixed atmosphere factors to Stage 3 if active
+		if stage3_visuals and is_instance_valid(stage3_visuals):
+			stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
+			stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
+			stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
+		
+		if show_feedback:
+			_show_banner("RAY-FAN: ON [WIRE: %.2f | LENS: %.2f | LAVA E: %.2f | LAVA A: %.2f | ATMO: %.2f]" % [rayfan_enemy_wire_energy, rayfan_tuned_lens_opacity, current_lava_emissive, current_lava_albedo_heat, current_atmo_emissive], Color(0.3, 2.0, 2.5), 1.2)
+
+	_update_rayfan_hud()
+
+func _adjust_rayfan_wire_energy(delta: float) -> void:
+	if current_rayfan_mode != RayFanMode.ON:
+		return
+	rayfan_tuned_wire_energy = clampf(snappedf(rayfan_tuned_wire_energy + delta, 0.01), RAYFAN_MIN_WIRE_ENERGY, RAYFAN_MAX_WIRE_ENERGY)
+	rayfan_enemy_wire_energy = rayfan_tuned_wire_energy
+	_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+	_update_rayfan_hud()
+	_show_banner("RAY-FAN WIRE: %.2f" % rayfan_enemy_wire_energy, Color(0.3, 2.2, 2.5), 0.8)
+
+func _adjust_rayfan_lens_opacity(delta: float) -> void:
+	if current_rayfan_mode != RayFanMode.ON:
+		return
+	rayfan_tuned_lens_opacity = clampf(snappedf(rayfan_tuned_lens_opacity + delta, 0.01), RAYFAN_MIN_LENS_OPACITY, RAYFAN_MAX_LENS_OPACITY)
+	if rayfan_lens_rect:
+		rayfan_lens_rect.modulate.a = rayfan_tuned_lens_opacity
+	_update_rayfan_hud()
+	_show_banner("RAY-FAN LENS: %.2f" % rayfan_tuned_lens_opacity, Color(0.3, 2.2, 2.5), 0.8)
+
+func _adjust_rayfan_lava_emissive(delta: float) -> void:
+	if current_rayfan_mode != RayFanMode.ON:
+		return
+	rayfan_tuned_lava_emissive = clampf(snappedf(rayfan_tuned_lava_emissive + delta, 0.01), RAYFAN_MIN_LAVA_EMISSIVE, RAYFAN_MAX_LAVA_EMISSIVE)
+	current_lava_emissive = rayfan_tuned_lava_emissive
+	if stage3_visuals and is_instance_valid(stage3_visuals):
+		stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
+	_update_rayfan_hud()
+	_show_banner("RAY-FAN LAVA EMISSIVE: %.2f" % current_lava_emissive, Color(0.3, 2.2, 2.5), 0.8)
+
+func _adjust_rayfan_lava_albedo_heat(delta: float) -> void:
+	if current_rayfan_mode != RayFanMode.ON:
+		return
+	rayfan_tuned_lava_albedo_heat = clampf(snappedf(rayfan_tuned_lava_albedo_heat + delta, 0.01), RAYFAN_MIN_LAVA_ALBEDO_HEAT, RAYFAN_MAX_LAVA_ALBEDO_HEAT)
+	current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat
+	if stage3_visuals and is_instance_valid(stage3_visuals):
+		stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
+	_update_rayfan_hud()
+	_show_banner("RAY-FAN LAVA ALBEDO HEAT: %.2f" % current_lava_albedo_heat, Color(0.3, 2.2, 2.5), 0.8)
+
+func _apply_enemy_rayfan_visual_state_to_all(panel_attenuation: float, wire_energy: float) -> void:
+	if not targets_root:
+		return
+	for child in targets_root.get_children():
+		if child is GreyboxTarget:
+			child.set_rayfan_visual_state(panel_attenuation, wire_energy)
+
+func _apply_enemy_energy_attenuation_to_all(attenuation: float) -> void:
+	_apply_enemy_rayfan_visual_state_to_all(attenuation, 1.0 + (4.5 - 1.0) * attenuation)
+
+func _update_rayfan_hud() -> void:
+	if not rayfan_hud_label:
+		return
+	if current_rayfan_mode == RayFanMode.OFF:
+		rayfan_hud_label.visible = false
+	else:
+		rayfan_hud_label.text = "RAY-FAN: ON\nPANELS: 25%%\nWIRE:   %.2f [NUM - / *]\nLENS:   %.2f [NUM 4 / 5]\nLAVA E: %.2f [NUM 1 / 2]\nLAVA A: %.2f [NUM 7 / 8]\nATMO:   %.2f\n[ V: TOGGLE ]" % [
+			rayfan_enemy_wire_energy,
+			rayfan_tuned_lens_opacity,
+			current_lava_emissive,
+			current_lava_albedo_heat,
+			current_atmo_emissive
+		]
+		rayfan_hud_label.visible = true

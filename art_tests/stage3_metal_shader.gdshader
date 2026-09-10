@@ -63,6 +63,9 @@ uniform float lava_emission_base : hint_range(0.0, 4.0) = 1.4;
 uniform float lava_pulse_amount : hint_range(0.0, 0.50) = 0.25;
 uniform float lava_pulse_speed : hint_range(0.05, 2.0) = 0.55;
 uniform float lava_selectivity : hint_range(0.5, 3.0) = 1.6;
+uniform float planet_lava_emissive_factor : hint_range(0.0, 1.0) = 1.0;
+uniform float planet_lava_albedo_heat_factor : hint_range(0.0, 1.0) = 1.0;
+uniform float planet_atmosphere_emissive_factor : hint_range(0.0, 1.0) = 1.0;
 
 // Noise & FBM Utilities
 float hash(vec2 p) {
@@ -145,7 +148,7 @@ vec4 evaluate_planet(vec2 uv, float time_val) {
 		}
 		float halo_factor = smoothstep(max_halo, 1.0, r);
 		halo_factor = pow(halo_factor, 1.0 / max(halo_softness, 0.01));
-		vec3 halo_rgb = halo_color.rgb * halo_factor * effective_halo_intensity * rim_intensity;
+		vec3 halo_rgb = halo_color.rgb * halo_factor * effective_halo_intensity * rim_intensity * planet_atmosphere_emissive_factor;
 		float halo_a = halo_factor * halo_color.a * effective_halo_intensity * planet_opacity;
 		return vec4(halo_rgb, clamp(halo_a, 0.0, 1.0));
 	} else {
@@ -163,6 +166,13 @@ vec4 evaluate_planet(vec2 uv, float time_val) {
 		float lava_intensity_raw = pow(warm_diff * tex_color.r, lava_selectivity);
 		float lava_mask = clamp(lava_intensity_raw, 0.0, 1.0) * tex_color.a;
 		
+		// Selective Baked-Lava Heat Suppression (RAY-FAN Optical Filter)
+		// When planet_lava_albedo_heat_factor = 1.00: exact sampled albedo.
+		// When < 1.00: hot baked lava regions selectively cool toward dark solidified crust.
+		float lava_luma = dot(tex_color.rgb, vec3(0.299, 0.587, 0.114));
+		vec3 cooled_lava_rgb = vec3(lava_luma * 0.22); // Solidified volcanic crust/basalt
+		vec3 base_albedo = mix(tex_color.rgb, mix(cooled_lava_rgb, tex_color.rgb, planet_lava_albedo_heat_factor), lava_mask);
+		
 		float disc_edge = smoothstep(1.0, 1.0 - max(0.005, edge_fade), r);
 		float final_alpha = disc_edge * tex_color.a * planet_opacity;
 		
@@ -171,16 +181,16 @@ vec4 evaluate_planet(vec2 uv, float time_val) {
 		float illumination = mix(night_ambient, 1.0, day_factor);
 		
 		float fresnel = pow(1.0 - norm.z, rim_power);
-		vec3 atmo_rim = atmo_rim_color.rgb * fresnel * rim_intensity * (0.3 + 0.7 * day_factor);
+		vec3 atmo_rim = atmo_rim_color.rgb * fresnel * rim_intensity * (0.3 + 0.7 * day_factor) * planet_atmosphere_emissive_factor;
 		
 		float lava_osc1 = sin(time_val * lava_pulse_speed * 6.28318 + 1.8);
 		float lava_osc2 = sin(time_val * lava_pulse_speed * 13.1947 + disc_p.x * 2.5) * 0.25;
 		float lava_pulse = 1.0 + (lava_osc1 + lava_osc2) * lava_pulse_amount;
 		
-		float total_lava_boost = lava_emission_base * effective_glow_intensity * lava_pulse;
+		float total_lava_boost = lava_emission_base * effective_glow_intensity * lava_pulse * planet_lava_emissive_factor;
 		vec3 lava_emission = lava_glow_color.rgb * lava_mask * total_lava_boost;
 		
-		vec3 surface_rgb = tex_color.rgb * illumination + lava_emission + atmo_rim;
+		vec3 surface_rgb = base_albedo * illumination + lava_emission + atmo_rim;
 		return vec4(surface_rgb, final_alpha);
 	}
 }

@@ -179,6 +179,33 @@ func _setup_materials() -> void:
 		vortex_material.set_shader_parameter("planet_inside_brightness", PLANET_INSIDE_BRIGHTNESS)
 		vortex_material.set_shader_parameter("planet_inside_opacity", PLANET_INSIDE_OPACITY)
 		vortex_material.set_shader_parameter("vortex_over_planet", VORTEX_OVER_PLANET)
+		vortex_material.set_shader_parameter("planet_lava_emissive_factor", current_planet_lava_emissive_factor)
+		vortex_material.set_shader_parameter("planet_lava_albedo_heat_factor", current_planet_lava_albedo_heat_factor)
+		vortex_material.set_shader_parameter("planet_atmosphere_emissive_factor", current_planet_atmosphere_emissive_factor)
+
+var current_planet_lava_emissive_factor: float = 1.0
+var current_planet_lava_albedo_heat_factor: float = 1.0
+var current_planet_atmosphere_emissive_factor: float = 1.0
+
+func set_planet_lava_emissive_factor(factor: float) -> void:
+	current_planet_lava_emissive_factor = clampf(factor, 0.0, 1.0)
+	if vortex_material:
+		vortex_material.set_shader_parameter("planet_lava_emissive_factor", current_planet_lava_emissive_factor)
+
+func set_planet_lava_albedo_heat_factor(factor: float) -> void:
+	current_planet_lava_albedo_heat_factor = clampf(factor, 0.0, 1.0)
+	if vortex_material:
+		vortex_material.set_shader_parameter("planet_lava_albedo_heat_factor", current_planet_lava_albedo_heat_factor)
+
+func set_planet_atmosphere_emissive_factor(factor: float) -> void:
+	current_planet_atmosphere_emissive_factor = clampf(factor, 0.0, 1.0)
+	if vortex_material:
+		vortex_material.set_shader_parameter("planet_atmosphere_emissive_factor", current_planet_atmosphere_emissive_factor)
+
+func set_planet_emissive_factor(factor: float) -> void:
+	set_planet_lava_emissive_factor(factor)
+	set_planet_lava_albedo_heat_factor(factor)
+	set_planet_atmosphere_emissive_factor(factor)
 
 func set_stage_active(active: bool) -> void:
 	is_active = active
@@ -196,6 +223,11 @@ func set_stage_active(active: bool) -> void:
 			env.background_mode = Environment.BG_CANVAS
 			env.sky = null
 			env.glow_enabled = true
+		
+		if vortex_material:
+			vortex_material.set_shader_parameter("planet_lava_emissive_factor", current_planet_lava_emissive_factor)
+			vortex_material.set_shader_parameter("planet_lava_albedo_heat_factor", current_planet_lava_albedo_heat_factor)
+			vortex_material.set_shader_parameter("planet_atmosphere_emissive_factor", current_planet_atmosphere_emissive_factor)
 		
 		_start_pre_w1_handoff()
 	else:

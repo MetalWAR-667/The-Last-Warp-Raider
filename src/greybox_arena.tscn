@@ -11,6 +11,16 @@
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="9_y2shs"]
 [ext_resource type="PackedScene" uid="uid://sutycsk0ipf2" path="res://src/story_intro.tscn" id="10_story_intro"]
 [ext_resource type="PackedScene" uid="uid://bxejvqg8u1q2f" path="res://src/main_menu.tscn" id="11_main_menu"]
+[ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="12_filtersh"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rayfan_filter"]
+shader = ExtResource("12_filtersh")
+shader_parameter/filter_enabled = false
+shader_parameter/exposure = 1.0
+shader_parameter/highlight_compression = 0.0
+shader_parameter/tint_color = Color(0.12, 0.22, 0.32, 1)
+shader_parameter/tint_strength = 0.0
+shader_parameter/glow_attenuation = 1.0
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -191,6 +201,16 @@ curve = SubResource("Curve3D_interceptor_cross_mirror")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1070682254]
 
+[node name="RayFanRetinaFilter" type="ColorRect" parent="CanvasLayer" unique_id=1849201948]
+visible = false
+material = SubResource("ShaderMaterial_rayfan_filter")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="ScreenHitFlash" type="ColorRect" parent="CanvasLayer" unique_id=354280386]
 anchors_preset = 15
 anchor_right = 1.0
@@ -290,6 +310,44 @@ theme_override_fonts/font = ExtResource("9_y2shs")
 text = "STAGE 1
 GIVE BACK MY BEER"
 horizontal_alignment = 1
+
+[node name="RayFanLens" type="TextureRect" parent="CanvasLayer" unique_id=1498102941]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RayFanFrame" type="TextureRect" parent="CanvasLayer" unique_id=1498102942]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RayFanHUDLabel" type="Label" parent="CanvasLayer" unique_id=1629401823]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 15.0
+offset_right = -15.0
+offset_bottom = 65.0
+grow_horizontal = 0
+theme_override_fonts/font = ExtResource("9_y2shs")
+theme_override_colors/font_color = Color(0.2, 2.5, 1.2, 1.0)
+text = "RAY-FAN: OFF
+ENEMY GLOW: 100%"
+horizontal_alignment = 2
 
 [node name="StoryIntro" parent="." unique_id=1187903863 instance=ExtResource("10_story_intro")]
 

@@ -272,6 +272,21 @@ func _ready() -> void:
 	_setup_debug_label()
 	_setup_visual()
 
+var rayfan_enemy_energy_attenuation: float = 1.0
+var rayfan_enemy_wire_energy: float = 4.5
+
+func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float) -> void:
+	rayfan_enemy_energy_attenuation = clampf(panel_attenuation, 0.0, 1.0)
+	rayfan_enemy_wire_energy = clampf(wire_energy, 1.0, 4.5)
+	if current_visual and is_instance_valid(current_visual):
+		if current_visual.has_method("set_rayfan_visual_state"):
+			current_visual.set_rayfan_visual_state(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+		elif current_visual.has_method("set_glow_attenuation"):
+			current_visual.set_glow_attenuation(rayfan_enemy_energy_attenuation)
+
+func set_rayfan_energy_attenuation(attenuation: float) -> void:
+	set_rayfan_visual_state(attenuation, 1.0 + (4.5 - 1.0) * attenuation)
+
 func _setup_visual() -> void:
 	if not visual_root:
 		return
@@ -290,6 +305,15 @@ func _setup_visual() -> void:
 			visual_node.rotation = Vector3.ZERO
 		visual_root.add_child(visual_node)
 		current_visual = visual_node
+		
+		# Apply current arena Ray-Fan state if active
+		var arena = get_tree().get_first_node_in_group("arena")
+		if arena and "rayfan_enemy_energy_attenuation" in arena and "rayfan_enemy_wire_energy" in arena:
+			set_rayfan_visual_state(arena.rayfan_enemy_energy_attenuation, arena.rayfan_enemy_wire_energy)
+		elif arena and "rayfan_enemy_energy_attenuation" in arena:
+			set_rayfan_energy_attenuation(arena.rayfan_enemy_energy_attenuation)
+		elif rayfan_enemy_energy_attenuation != 1.0 or rayfan_enemy_wire_energy != 4.5:
+			set_rayfan_visual_state(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
 
 func _setup_materials() -> void:
 	normal_mat = StandardMaterial3D.new()

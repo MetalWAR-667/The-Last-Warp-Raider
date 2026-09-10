@@ -106,6 +106,24 @@ func _update_materials() -> void:
 	if wire_mesh_inst:
 		wire_mesh_inst.material_override = wire_mat
 
+var current_glow_attenuation: float = 1.0
+var current_wire_energy: float = 4.5
+
+func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float) -> void:
+	current_glow_attenuation = clampf(panel_attenuation, 0.0, 1.0)
+	current_wire_energy = clampf(wire_energy, 1.0, 4.5)
+	emission_energy_multiplier = 3.5 * current_glow_attenuation
+	wire_energy_multiplier = current_wire_energy
+	if wire_mat:
+		wire_mat.albedo_color = wire_emission_color * wire_energy_multiplier
+	if emission_mat:
+		emission_mat.emission_energy_multiplier = emission_energy_multiplier
+	if wire_mesh_inst and wire_mesh_inst.material_override == wire_mat:
+		wire_mesh_inst.material_override = wire_mat
+
+func set_glow_attenuation(factor: float) -> void:
+	set_rayfan_visual_state(factor, 1.0 + (4.5 - 1.0) * factor)
+
 func apply_material_override(mat: Material) -> void:
 	if body_mesh_inst:
 		body_mesh_inst.material_override = mat
@@ -115,7 +133,12 @@ func apply_material_override(mat: Material) -> void:
 		wire_mesh_inst.material_override = mat
 
 func restore_normal_materials() -> void:
-	_update_materials()
+	if body_mesh_inst:
+		body_mesh_inst.material_override = body_mat
+	if emission_mesh_inst:
+		emission_mesh_inst.material_override = emission_mat
+	if wire_mesh_inst:
+		wire_mesh_inst.material_override = wire_mat
 
 func _build_geometry() -> void:
 	# Clear any previous generated children if rebuilding
