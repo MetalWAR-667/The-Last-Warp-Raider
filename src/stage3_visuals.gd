@@ -207,23 +207,38 @@ func set_planet_emissive_factor(factor: float) -> void:
 	set_planet_lava_albedo_heat_factor(factor)
 	set_planet_atmosphere_emissive_factor(factor)
 
-func set_stage_active(active: bool) -> void:
+# Ensures the primary 3D WorldEnvironment uses BG_CANVAS so this CanvasLayer
+# becomes the true background (clean Forward+ glow over the vortex). Split
+# out from set_stage_active() so the Hero Moment 2 warp formation transition
+# can activate/preview this vortex as a foreground overlay first (Stage 2's
+# sky stays authoritative) and take over the real background exactly once,
+# later, without re-triggering the PRE-W1 vortex interpolation a second time.
+func apply_background_takeover() -> void:
+	_find_world_environment()
+	if world_environment_ref and world_environment_ref.environment:
+		var env = world_environment_ref.environment
+		env.background_mode = Environment.BG_CANVAS
+		env.sky = null
+		env.glow_enabled = true
+
+func set_stage_active(active: bool, affect_background: bool = true) -> void:
 	is_active = active
 	visible = active
-	
+
 	if active:
 		elapsed_time = 0.0
 		_resolve_handoff_from_stage2()
 		_find_world_environment()
 		_find_starfield()
-		
-		# Ensure primary 3D WorldEnvironment uses BG_CANVAS for clean Forward+ Glow over CanvasLayer
-		if world_environment_ref and world_environment_ref.environment:
-			var env = world_environment_ref.environment
-			env.background_mode = Environment.BG_CANVAS
-			env.sky = null
-			env.glow_enabled = true
-		
+
+		# HERO MOMENT 2 CUT: affect_background=false lets the warp formation
+		# transition activate/preview this vortex as a foreground overlay
+		# while Stage 2's own sky background stays authoritative underneath.
+		# The real Stage 3 handoff calls apply_background_takeover() once,
+		# separately, when the transition aperture reaches full coverage.
+		if affect_background:
+			apply_background_takeover()
+
 		if vortex_material:
 			vortex_material.set_shader_parameter("planet_lava_emissive_factor", current_planet_lava_emissive_factor)
 			vortex_material.set_shader_parameter("planet_lava_albedo_heat_factor", current_planet_lava_albedo_heat_factor)

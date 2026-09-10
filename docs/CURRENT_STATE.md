@@ -3,7 +3,7 @@
 **Status date:** 2026-09-10\
 **Project:** Warp Arcade Jam 2026 entry\
 **Phase:** PRODUCTION POLISH / PRESENTATION & BOOT-FLOW INTEGRATION\
-**Current cut:** BOOT FLOW (Splash → Main Menu → Story Intro → Run Intro) + STAGE 3 VORTEX STABILIZATION + RAY-FAN 3-STATE VISION SYSTEM (INTRODUCED VIA HERO MOMENT 1)\
+**Current cut:** BOOT FLOW (Splash → Main Menu → Story Intro → Run Intro) + STAGE 3 VORTEX STABILIZATION + RAY-FAN 3-STATE VISION SYSTEM (INTRODUCED VIA HERO MOMENT 1) + HERO MOMENT 2 WARP FORMATION (STAGE 2 → STAGE 3)\
 **Renderer target:** Godot 4 Forward+\
 **Primary delivery:** Desktop\
 **Web/HTML5:** Optional feasibility target, not a design constraint
@@ -514,6 +514,15 @@ A synthetic-vision system for the player, implemented directly in the production
 - **Baked-lava selectivity: still DEFERRED / not currently wired.** `lava_selectivity` exists only as a fixed shader uniform (`art_tests/stage3_metal_shader.gdshader`, default 1.6) with no exported control anywhere; `Stage3Visuals` has lava setter methods (`set_planet_lava_emissive_factor()` etc.) but their wiring back into the shader has not been independently re-verified in this pass. TARGET_VISION reuses the exact same RETINA_PROTECTION lava/atmosphere suppression call, not a new wiring path — see Inconsistencies.
 - **Verification:** `test_rayfan_lab.gd` (separate experimental `art_tests/rayfan_visual_lab.tscn` mask-tuning tool, lab-only), `test_rayfan_playtest.gd` (full 3-state cycle, RETINA_PROTECTION exact values, TARGET_VISION white-contact profile across all 5 archetypes, color restoration, repeated-cycle stability, Stage 3 lava/heat/atmo overrides), `test_hero_moment_1_rayfan.gd` (the Hero Moment 1 tutorial sequence end-to-end) all pass headless.
 
+### Hero Moment 2 — Stage 2 → Stage 3 Warp Formation
+
+The existing ~8s Hero Moment 2 (Stage 2 W4 clear → Stage 3) is now a deliberate warp-formation spectacle instead of a hard cut, choreographed entirely inside the existing 8s window / existing `Wireframe Ascension.ogg` timing (`src/greybox_arena.gd`, `src/stage3_visuals.gd`, `art_tests/stage3_metal_shader.gdshader`) — no second shader, no SubViewport, no new render stack.
+- **RAY-FAN forced disengage:** at Hero Moment 2 entry, RAY-FAN is forced directly to `OFF` through the existing `_set_rayfan_mode()` authority (not a simulated `V` cycle). If it was active, `RayFanLens`/`RayFanFrame` animate sliding up off-screen (~0.5s) and `change_rayfan_view.wav` plays exactly once (sequenced after the existing `sound_approaching` SAM line so neither cuts the other off, since both share the single `HeroAudioPlayer`); if already `OFF`, no extra sound plays. `V` is locked (no mode change, no audio) for the duration of Hero Moment 2 and restored the instant Stage 3 begins.
+- **Warp aperture (the reveal trick):** rather than trying to make Stage 2's sky (`Environment.background_mode = BG_SKY`) and Stage 3's vortex CanvasLayer (`BG_CANVAS`) coexist as two simultaneous "true backgrounds" (mutually exclusive on one `Environment`), `Stage3Visuals` is temporarily rendered as a **foreground overlay** (`layer = 0`, above the 3D scene/Stage 2 sky, below the HUD at `layer = 1`) starting ~2s into Hero Moment 2, and its existing shader gained a small growing-circle alpha mask (`transition_aperture_enabled/radius/feather` uniforms in `stage3_metal_shader.gdshader`, default `false`/`0.0` — zero behavior change for normal Stage 3 gameplay). Outside the aperture the shader outputs alpha 0, so Stage 2 shows through untouched; inside it, the existing vortex (already running its own existing PRE-W1 intensity ramp) is fully visible. `Stage3Visuals.set_stage_active()` gained an `affect_background` parameter (default `true`) so this early preview activation does **not** flip `Environment.background_mode` prematurely — a new `apply_background_takeover()` method does that once, separately, at the real handoff.
+- **Choreography:** aperture radius grows `~2.0s→6.5s` (quadratic ease-in, small anomaly → dominant portal, Stage 2 still visible around it) then `~6.5s→7.7s` ENGULF (cubic ease-in, aggressive accelerating expansion to full-screen coverage) using only the existing vortex content — no second portal graphic. At the existing 8s trigger, the real Stage 3 handoff runs exactly as before (`_start_stage(StageID.STAGE_3_HYPERSPACE)`, unmodified duration/trigger/music timing) and additionally: `Stage3Visuals.layer` restored to `-10`, `apply_background_takeover()` called (background swap without re-triggering PRE-W1 a second time), `transition_aperture_enabled` set back to `false`. Stage 3 receives the exact existing W1 production profile (speed 0.55 / swirl 2.20 / ring 0.65 / lens 0.030) and `STAGE 3 / KNOCK KNOCK` unchanged.
+- **No new dialogue:** the existing `sound_approaching` SAM line is the only voice line in Hero Moment 2, exactly as before (just re-sequenced when a disengage sound also needs to play first).
+- **Verification:** `test_hero_moment_2_warp.gd` (forced disengage + single/no audio, V-lock + restore, small→monotonic→full aperture growth, Stage 2 visibility during formation, exact W1 handoff, no leaked transition state) and `test_audio_flow.gd` (Wireframe Ascension.ogg timing/continuity across Stage 2 → Hero Moment 2 → Stage 3, unmodified) both pass headless.
+
 ### FIX — Deterministic Intro Aim Handoff
 
 Small polish cut (present in the working tree; see boot-flow entry above for the full description) making the reticle/aim state deterministic at the exact moment Stage 1 becomes player-controlled, instead of inheriting whatever the real OS mouse position was during Story Intro/Run Intro. No targeting, firing, movement, or reticle-lock behavior was changed.
@@ -528,15 +537,16 @@ Small polish cut (present in the working tree; see boot-flow entry above for the
 
 ## PENDING
 
-1.  **TARGET_VISION visual tuning** — the sensor-mode fullscreen filter (world darkness/blue-cyan/scanline/noise values) and white-contact enemy profile are functional prototype values pending Metal's manual visual pass in Stage 3. Also verify/fix the dangling lava-emissive/albedo-heat wiring noted under RAY-FAN above. (RAY-FAN's in-run introduction, previously planned for Hero Moment 2, shipped instead via Hero Moment 1 — see DONE above; Hero Moment 2, Stage 2→3, is unaffected by RAY-FAN.)
-2.  **Final Stage 3 transition / arrival moment** — the vortex/planet approach is stabilized, but the "arrival at destination" beat referenced in older design notes is not confirmed implemented; verify before building on top of it.
-3.  Minimal Pause Menu.
-4.  Credits screen.
-5.  Scoring system.
-6.  Local High Score table (see Inconsistencies — likely the same feature as the "TOP 10 / record display" deferred items below; reconcile naming before implementing).
-7.  Optional Web/Compatibility feasibility check.
-8.  Visual and audio polish pass.
-9.  Optional arcade extras.
+1.  **TARGET_VISION visual tuning** — the sensor-mode fullscreen filter (world darkness/blue-cyan/scanline/noise values) and white-contact enemy profile are functional prototype values pending Metal's manual visual pass in Stage 3. Also verify/fix the dangling lava-emissive/albedo-heat wiring noted under RAY-FAN above. (RAY-FAN's in-run introduction, previously planned for Hero Moment 2, shipped instead via Hero Moment 1 — see DONE above. Hero Moment 2 does now force RAY-FAN OFF at entry as a presentation-only side effect, so the Stage 2→3 warp spectacle isn't shot through the visor — see "Hero Moment 2 — Stage 2 → Stage 3 Warp Formation" in DONE.)
+2.  **Warp formation visual tuning** — the aperture growth timings/curves and the transition-preview overlay compositing (Stage 3 vortex without its normal Forward+ glow pass, since `background_mode` isn't switched until full coverage) are initial choreography values pending Metal's manual playtest in-run.
+3.  **Final Stage 3 transition / arrival moment** — the vortex/planet approach is stabilized, but the "arrival at destination" beat referenced in older design notes is not confirmed implemented; verify before building on top of it.
+4.  Minimal Pause Menu.
+5.  Credits screen.
+6.  Scoring system.
+7.  Local High Score table (see Inconsistencies — likely the same feature as the "TOP 10 / record display" deferred items below; reconcile naming before implementing).
+8.  Optional Web/Compatibility feasibility check.
+9.  Visual and audio polish pass.
+10. Optional arcade extras.
 
 **Fortress Run is BONUS SCOPE, planned but not started.** Do not treat it as the immediate next cut — see "Immediate Next Focus" below.
 

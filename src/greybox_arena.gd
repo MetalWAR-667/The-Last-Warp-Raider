@@ -62,6 +62,34 @@ var hm1_rayfan_activated_hold_total: float = 0.0
 const HM1_RAYFAN_VISOR_ENTRANCE_DURATION: float = 0.5
 const HM1_RAYFAN_ACTIVATED_HOLD_DURATION: float = 0.8
 
+# HERO MOMENT 2 CUT: warp formation choreography inside the existing 8s
+# Hero Moment 2 window. Timings are elapsed-time targets (t = hero_moment_2_duration
+# - hero_moment_timer), not a rewrite of the existing countdown/trigger.
+var is_rayfan_locked_for_hero_moment_2: bool = false
+var hm2_stage3_preview_started: bool = false
+const HM2_VISOR_EXIT_DURATION: float = 0.5
+const HM2_ANOMALY_START_TIME: float = 2.0
+const HM2_FORMATION_END_TIME: float = 6.5
+const HM2_ENGULF_END_TIME: float = 7.7
+const HM2_APERTURE_MAX_RADIUS: float = 1.7
+const HM2_APERTURE_FEATHER: float = 0.35
+
+# HERO MOMENT 2 POLISH CUT: SAM visual continuity. The growing warp aperture
+# overlay is opaque and centered on screen; SAM's canonical position sits
+# close enough to screen-center that it gets painted over early, reading as
+# an abrupt disappearance. Fix: a temporary PRESENTATION-ONLY offset applied
+# to PlayerShip.visual_root (a purely cosmetic child transform -- it does not
+# move the ship root used by movement/firing/hitbox/camera-relative aim), so
+# SAM is pulled toward the lower-right, staying visible far longer, and
+# recovers smoothly before the Stage 3 handoff. Never touches canonical_position.
+const HM2_SAM_PULL_END_TIME: float = 0.8
+const HM2_SAM_RECOVER_START_TIME: float = 7.0
+const HM2_SAM_OFFSET: Vector3 = Vector3(3.4, -2.4, 0.0)
+const HM2_SAM_ROLL_DEG: float = 14.0
+const HM2_SAM_SCALE: float = 0.95
+const HM2_SAM_DRIFT_AMOUNT: float = 0.06
+const HM2_SAM_DRIFT_SPEED: float = 1.3
+
 var is_intro_active: bool = false
 var intro_elapsed_time: float = 0.0
 
@@ -404,12 +432,31 @@ func _start_stage(new_stage: StageID) -> void:
 		StageID.STAGE_3_HYPERSPACE:
 			max_waves_in_stage = 4
 			target_fov = 76.0
+			is_rayfan_locked_for_hero_moment_2 = false
+			# HERO MOMENT 2 POLISH CUT: guarantee the temporary SAM presentation
+			# offset is fully cleared, regardless of exact recovery-curve timing.
+			if player and player.visual_root:
+				player.visual_root.position = Vector3.ZERO
+				player.visual_root.rotation = Vector3.ZERO
+				player.visual_root.scale = Vector3.ONE
 			if stage2_visuals:
 				stage2_visuals.set_stage_active(false)
 			if starfield:
 				starfield.set_stage_1_active(false)
 			if stage3_visuals:
-				stage3_visuals.set_stage_active(true)
+				# HERO MOMENT 2 CUT: restore normal production layering/state.
+				# If the warp formation transition already activated Stage 3
+				# (as an overlay), avoid re-triggering set_stage_active(true)
+				# a second time -- that would restart its PRE-W1 vortex
+				# interpolation and glitch the handoff. Entering Stage 3
+				# directly (no Hero Moment 2) still activates it normally.
+				stage3_visuals.layer = -10
+				if not stage3_visuals.is_stage_active:
+					stage3_visuals.set_stage_active(true)
+				else:
+					stage3_visuals.apply_background_takeover()
+				if stage3_visuals.vortex_material:
+					stage3_visuals.vortex_material.set_shader_parameter("transition_aperture_enabled", false)
 				stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
 				stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
 				stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
@@ -725,7 +772,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Formation Experiment: 3 RAIDERs following RaiderPath_Arc with offset
 			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 3)
 		elif event.keycode == KEY_V:
-			_toggle_rayfan_mode()
+			# HERO MOMENT 2 CUT: RAY-FAN is temporarily owned by the warp
+			# formation spectacle -- V is a no-op (no mode change, no audio)
+			# for the duration of Hero Moment 2, restored immediately after.
+			if not is_rayfan_locked_for_hero_moment_2:
+				_toggle_rayfan_mode()
 		elif event.keycode == KEY_KP_SUBTRACT:
 			_adjust_rayfan_wire_energy(-RAYFAN_STEP_WIRE_ENERGY)
 		elif event.keycode == KEY_KP_MULTIPLY:
@@ -1585,6 +1636,9 @@ func _process_stage_and_wave_flow(delta: float) -> void:
 					
 		StageID.HERO_MOMENT_2_WARP_ENTRY:
 			hero_moment_timer -= delta
+			var hm2_t = hero_moment_2_duration - hero_moment_timer
+			_process_hero_moment_2_warp_formation(hm2_t)
+			_process_hero_moment_2_sam_choreography(hm2_t)
 			if hero_moment_timer <= 0.0:
 				_start_stage(StageID.STAGE_3_HYPERSPACE)
 				
@@ -1860,8 +1914,20 @@ func _on_stage_completed() -> void:
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			current_stage = StageID.HERO_MOMENT_2_WARP_ENTRY
 			hero_moment_timer = hero_moment_2_duration
+			hm2_stage3_preview_started = false
+			# The forced RAY-FAN disengage and the existing sound_approaching
+			# line share the same single HeroAudioPlayer -- sequence them so
+			# one doesn't cut the other off. If RAY-FAN was already OFF, no
+			# disengage sound plays and timing is unchanged from before.
+			var rayfan_was_active_before_hm2 = current_rayfan_mode != RayFanMode.OFF
+			_force_rayfan_disengage_for_hero_moment_2()
 			_play_music(music_stage_3)
-			_play_voice(sound_approaching)
+			if rayfan_was_active_before_hm2:
+				get_tree().create_timer(sound_rayfan_view_change.get_length() + 0.1).timeout.connect(
+					func(): _play_voice(sound_approaching)
+				)
+			else:
+				_play_voice(sound_approaching)
 			_show_banner("STAGE 2 CLEAR >>> WARP ACCELERATION", Color(0.3, 2.5, 3.0), 4.0)
 			# Rapid speed ramp & FOV kick
 			if starfield:
@@ -2145,6 +2211,125 @@ func _init_rayfan_playtest() -> void:
 
 	# Ensure initial state is OFF with 100% clean baseline
 	_set_rayfan_mode(RayFanMode.OFF, false)
+
+# HERO MOMENT 2 CUT: force RAY-FAN to OFF at the start of Hero Moment 2,
+# through the existing state authority (not a simulated V press / cycle),
+# so the warp spectacle is experienced at full intensity. If the visor was
+# physically visible, animate it sliding up and off-screen instead of
+# popping away; if RAY-FAN was already OFF, this is a silent no-op beyond
+# the lock flag (existing _set_rayfan_mode(OFF) audio logic already skips
+# the disengage sound when there is no actual mode change).
+func _force_rayfan_disengage_for_hero_moment_2() -> void:
+	var lens_was_visible = rayfan_lens_rect and rayfan_lens_rect.visible
+	var frame_was_visible = rayfan_frame_rect and rayfan_frame_rect.visible
+	var lens_y = rayfan_lens_rect.position.y if rayfan_lens_rect else 0.0
+	var frame_y = rayfan_frame_rect.position.y if rayfan_frame_rect else 0.0
+	var lens_alpha = rayfan_lens_rect.modulate.a if rayfan_lens_rect else 0.0
+
+	# Direct semantic OFF transition: restores filter/enemy/Stage3 baseline
+	# and plays change_rayfan_view.wav exactly once via the existing audio
+	# authority IF a real mode change occurred (RETINA/TARGET -> OFF).
+	_set_rayfan_mode(RayFanMode.OFF, true)
+	is_rayfan_locked_for_hero_moment_2 = true
+
+	# _set_rayfan_mode(OFF) already hid the visor instantly. If it was
+	# actually visible a moment ago, briefly re-show it so it can slide
+	# physically up and off-screen instead of just popping away.
+	if lens_was_visible and rayfan_lens_rect:
+		rayfan_lens_rect.visible = true
+		rayfan_lens_rect.modulate.a = lens_alpha
+		rayfan_lens_rect.position.y = lens_y
+		var lens_exit_tween = create_tween()
+		lens_exit_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		lens_exit_tween.tween_property(rayfan_lens_rect, "position:y", lens_y - 700.0, HM2_VISOR_EXIT_DURATION)
+		lens_exit_tween.finished.connect(func():
+			rayfan_lens_rect.visible = false
+		)
+	if frame_was_visible and rayfan_frame_rect:
+		rayfan_frame_rect.visible = true
+		rayfan_frame_rect.modulate.a = 1.0
+		rayfan_frame_rect.position.y = frame_y
+		var frame_exit_tween = create_tween()
+		frame_exit_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		frame_exit_tween.tween_property(rayfan_frame_rect, "position:y", frame_y - 700.0, HM2_VISOR_EXIT_DURATION)
+		frame_exit_tween.finished.connect(func():
+			rayfan_frame_rect.visible = false
+		)
+
+# HERO MOMENT 2 CUT: warp formation choreography. Reuses the existing Stage 3
+# vortex shader/CanvasLayer entirely -- no second shader, no SubViewport.
+# Stage3Visuals is temporarily drawn as a foreground overlay (CanvasLayer
+# layer 0, above the 3D scene + Stage 2 sky, below the HUD at layer 1) and
+# its own shader is given a growing circular alpha aperture so Stage 2
+# remains visible outside it while the existing vortex forms/grows inside.
+func _process_hero_moment_2_warp_formation(t: float) -> void:
+	if t < HM2_ANOMALY_START_TIME:
+		return
+
+	if not hm2_stage3_preview_started:
+		hm2_stage3_preview_started = true
+		if stage3_visuals:
+			stage3_visuals.layer = 0
+			stage3_visuals.set_stage_active(true, false) # preview only -- Stage 2's sky stays authoritative
+			if stage3_visuals.vortex_material:
+				stage3_visuals.vortex_material.set_shader_parameter("transition_aperture_enabled", true)
+				stage3_visuals.vortex_material.set_shader_parameter("transition_aperture_radius", 0.0)
+				stage3_visuals.vortex_material.set_shader_parameter("transition_aperture_feather", HM2_APERTURE_FEATHER)
+
+	if not stage3_visuals or not stage3_visuals.vortex_material:
+		return
+
+	var radius: float
+	if t < HM2_FORMATION_END_TIME:
+		# ~2.0s -> 6.5s: a small anomaly grows into a dominant but still
+		# bounded portal; Stage 2 stays clearly visible around it.
+		var p = clampf((t - HM2_ANOMALY_START_TIME) / (HM2_FORMATION_END_TIME - HM2_ANOMALY_START_TIME), 0.0, 1.0)
+		var ease_p = p * p
+		radius = lerpf(0.02, 0.95, ease_p)
+	elif t < HM2_ENGULF_END_TIME:
+		# ~6.5s -> 7.7s: ENGULF -- aggressive accelerating expansion to full coverage.
+		var p = clampf((t - HM2_FORMATION_END_TIME) / (HM2_ENGULF_END_TIME - HM2_FORMATION_END_TIME), 0.0, 1.0)
+		var ease_p = p * p * p
+		radius = lerpf(0.95, HM2_APERTURE_MAX_RADIUS, ease_p)
+	else:
+		radius = HM2_APERTURE_MAX_RADIUS
+
+	stage3_visuals.vortex_material.set_shader_parameter("transition_aperture_radius", radius)
+
+# HERO MOMENT 2 POLISH CUT: SAM continuity choreography. Drives ONLY
+# PlayerShip.visual_root (a purely presentational child transform) -- the
+# ship root position/rotation used by movement, firing, hitbox, and
+# camera-relative aiming is completely untouched, so this never fights live
+# player input (Hero Moment 2 does not lock movement, same as before this cut).
+func _process_hero_moment_2_sam_choreography(t: float) -> void:
+	if not player or not player.visual_root:
+		return
+	var vr = player.visual_root
+
+	if t < HM2_SAM_PULL_END_TIME:
+		# ~0.0s -> 0.8s: pulled/destabilized toward the lower-right.
+		var p = clampf(t / HM2_SAM_PULL_END_TIME, 0.0, 1.0)
+		var ease_p = ease(p, 2.2)
+		vr.position = HM2_SAM_OFFSET * ease_p
+		vr.rotation = Vector3(0.0, 0.0, -deg_to_rad(HM2_SAM_ROLL_DEG) * ease_p)
+		vr.scale = Vector3.ONE.lerp(Vector3.ONE * HM2_SAM_SCALE, ease_p)
+	elif t < HM2_SAM_RECOVER_START_TIME:
+		# ~0.8s -> 7.0s: held displaced, with a very subtle drift.
+		var drift = sin(t * HM2_SAM_DRIFT_SPEED) * HM2_SAM_DRIFT_AMOUNT
+		vr.position = HM2_SAM_OFFSET + Vector3(drift, 0.0, 0.0)
+		vr.rotation = Vector3(0.0, 0.0, -deg_to_rad(HM2_SAM_ROLL_DEG))
+		vr.scale = Vector3.ONE * HM2_SAM_SCALE
+	elif t < hero_moment_2_duration:
+		# ~7.0s -> 8.0s: smooth recovery to canonical pose before Stage 3.
+		var p = clampf((t - HM2_SAM_RECOVER_START_TIME) / (hero_moment_2_duration - HM2_SAM_RECOVER_START_TIME), 0.0, 1.0)
+		var ease_p = (1.0 - cos(p * PI)) * 0.5
+		vr.position = HM2_SAM_OFFSET.lerp(Vector3.ZERO, ease_p)
+		vr.rotation = Vector3(0.0, 0.0, -deg_to_rad(HM2_SAM_ROLL_DEG) * (1.0 - ease_p))
+		vr.scale = Vector3.ONE * lerpf(HM2_SAM_SCALE, 1.0, ease_p)
+	else:
+		vr.position = Vector3.ZERO
+		vr.rotation = Vector3.ZERO
+		vr.scale = Vector3.ONE
 
 func _toggle_rayfan_mode() -> void:
 	match current_rayfan_mode:

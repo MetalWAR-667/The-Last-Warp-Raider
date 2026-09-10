@@ -67,6 +67,13 @@ uniform float planet_lava_emissive_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float planet_lava_albedo_heat_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float planet_atmosphere_emissive_factor : hint_range(0.0, 1.0) = 1.0;
 
+// HERO MOMENT 2 CUT: growing radial reveal aperture for the Stage 2 -> Stage 3
+// warp formation transition. When disabled (normal Stage 3 gameplay), output
+// alpha is always 1.0 -- zero behavior change from before this cut.
+uniform bool transition_aperture_enabled = false;
+uniform float transition_aperture_radius : hint_range(0.0, 2.0) = 0.0;
+uniform float transition_aperture_feather : hint_range(0.01, 1.0) = 0.25;
+
 // Noise & FBM Utilities
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -304,6 +311,14 @@ void fragment() {
 	// Subtle dynamic contrast preserving intentional HDR overexposure on ring/sparks
 	final_color = max(vec3(0.0), final_color);
 
-	COLOR = vec4(final_color, 1.0);
+	float out_alpha = 1.0;
+	if (transition_aperture_enabled) {
+		// r is already the same centered/aspect-corrected radial distance
+		// used throughout this shader -- the aperture is centered on the
+		// same point the vortex itself is built around.
+		out_alpha = 1.0 - smoothstep(transition_aperture_radius - transition_aperture_feather, transition_aperture_radius + transition_aperture_feather, r);
+	}
+
+	COLOR = vec4(final_color, out_alpha);
 }
 
