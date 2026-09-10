@@ -90,14 +90,18 @@ var intro_elapsed_time: float = 0.0
 @onready var rayfan_frame_rect: TextureRect = $CanvasLayer/RayFanFrame if has_node("CanvasLayer/RayFanFrame") else null
 @onready var rayfan_hud_label: Label = $CanvasLayer/RayFanHUDLabel if has_node("CanvasLayer/RayFanHUDLabel") else null
 
+# RAY-FAN MICRO-CUT: 3-state vision cycle (was a binary OFF/ON toggle).
 enum RayFanMode {
 	OFF,
-	ON
+	RETINA_PROTECTION,
+	TARGET_VISION
 }
 
 const RAYFAN_LENS_PATH: String = "res://assets/Textures/ray-fan_lens.png"
 const RAYFAN_FRAME_PATH: String = "res://assets/Textures/ray-fan_frame.png"
 
+# RETINA_PROTECTION: current accepted/frozen RAY-FAN visual profile (values
+# unchanged from the previous binary ON mode).
 const RAYFAN_PROFILE = {
 	"exposure": 0.96,
 	"highlight_compression": 0.00,
@@ -106,6 +110,20 @@ const RAYFAN_PROFILE = {
 	"mask_scale": 1.34,
 	"mask_offset_y": 10.0,
 	"enemy_glow_attenuation": 0.25
+}
+
+# TARGET_VISION: initial prototype profile (Terminator/Predator-debug-like
+# combat sensor view). Not frozen -- Metal tunes further after playtest.
+const RAYFAN_TARGET_VISION_PROFILE = {
+	"exposure": 0.50,
+	"highlight_compression": 0.65,
+	"tint_strength": 0.00,
+	"glow_attenuation": 0.60,
+	"enemy_panel_attenuation": 0.15,
+	"enemy_wire_energy": 2.00,
+	"target_mono_strength": 0.85,
+	"target_scanline_intensity": 0.35,
+	"target_noise_strength": 0.04
 }
 
 var current_rayfan_mode: RayFanMode = RayFanMode.OFF
@@ -148,6 +166,11 @@ var current_atmo_emissive: float = RAYFAN_FIXED_ATMO_EMISSIVE
 
 var tex_rayfan_lens: Texture2D = null
 var tex_rayfan_frame: Texture2D = null
+
+# RAY-FAN MICRO-CUT: vision-cycle audio (these_lights_are_killing_me.wav is
+# reserved for the upcoming Hero Moment cut -- not wired here).
+var sound_rayfan_visor_on = preload("res://assets/sound/fx/Rayfan_visor_on.wav")
+var sound_rayfan_view_change = preload("res://assets/sound/fx/change_rayfan_view.wav")
 
 var music_stage_1 = preload("res://assets/sound/music/Wireframe Overdrive.ogg")
 var music_stage_3 = preload("res://assets/sound/music/Wireframe Ascension.ogg")
@@ -2002,99 +2025,154 @@ func _init_rayfan_playtest() -> void:
 	_set_rayfan_mode(RayFanMode.OFF, false)
 
 func _toggle_rayfan_mode() -> void:
-	if current_rayfan_mode == RayFanMode.OFF:
-		_set_rayfan_mode(RayFanMode.ON)
-	else:
-		_set_rayfan_mode(RayFanMode.OFF)
+	match current_rayfan_mode:
+		RayFanMode.OFF:
+			_set_rayfan_mode(RayFanMode.RETINA_PROTECTION)
+		RayFanMode.RETINA_PROTECTION:
+			_set_rayfan_mode(RayFanMode.TARGET_VISION)
+		RayFanMode.TARGET_VISION:
+			_set_rayfan_mode(RayFanMode.OFF)
 
 func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
+	var previous_mode = current_rayfan_mode
 	current_rayfan_mode = new_mode
-	
-	if current_rayfan_mode == RayFanMode.OFF:
-		rayfan_enemy_energy_attenuation = 1.0
-		rayfan_enemy_wire_energy = 4.5
-		current_lava_emissive = 1.00
-		current_lava_albedo_heat = 1.00
-		current_atmo_emissive = 1.00
-		
-		# Completely disable filter, lens, and frame (100% clean baseline, 0 residual state)
-		if rayfan_filter_rect:
-			rayfan_filter_rect.visible = false
-			if rayfan_filter_rect.material is ShaderMaterial:
-				(rayfan_filter_rect.material as ShaderMaterial).set_shader_parameter("filter_enabled", false)
-		if rayfan_lens_rect:
-			rayfan_lens_rect.visible = false
-			rayfan_lens_rect.modulate.a = 0.0
-		if rayfan_frame_rect:
-			rayfan_frame_rect.visible = false
-			rayfan_frame_rect.modulate.a = 0.0
-		
-		# In OFF mode, enemies restore full unattenuated 100% panels and 4.5 HDR wire
-		_apply_enemy_rayfan_visual_state_to_all(1.0, 4.5)
-		
-		# In OFF mode, Stage 3 planet restores full 1.00 neutral baseline on lava emissive, lava albedo heat, and atmosphere
-		if stage3_visuals and is_instance_valid(stage3_visuals):
-			stage3_visuals.set_planet_lava_emissive_factor(1.00)
-			stage3_visuals.set_planet_lava_albedo_heat_factor(1.00)
-			stage3_visuals.set_planet_atmosphere_emissive_factor(1.00)
-		
-		if show_feedback:
-			_show_banner("RAY-FAN: OFF", Color(3.0, 0.4, 0.3), 1.2)
-	else:
-		rayfan_enemy_energy_attenuation = RAYFAN_PROFILE["enemy_glow_attenuation"] # Fixed at 0.25
-		rayfan_enemy_wire_energy = rayfan_tuned_wire_energy # Retain tuned wire energy (initial 1.00)
-		current_lava_emissive = rayfan_tuned_lava_emissive # Retain tuned lava emissive (initial 0.00)
-		current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat # Retain tuned lava albedo heat (initial 0.00)
-		current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE # Fixed at 1.00
-		
-		# Apply Filter Shader Parameters
-		if rayfan_filter_rect:
-			rayfan_filter_rect.visible = true
-			if rayfan_filter_rect.material is ShaderMaterial:
-				var sm = rayfan_filter_rect.material as ShaderMaterial
-				sm.set_shader_parameter("filter_enabled", true)
-				sm.set_shader_parameter("exposure", RAYFAN_PROFILE["exposure"])
-				sm.set_shader_parameter("highlight_compression", RAYFAN_PROFILE["highlight_compression"])
-				sm.set_shader_parameter("tint_strength", RAYFAN_PROFILE["tint_strength"])
-				sm.set_shader_parameter("glow_attenuation", RAYFAN_PROFILE["glow_attenuation"])
-		
-		var s = RAYFAN_PROFILE["mask_scale"]
-		var off_y = RAYFAN_PROFILE["mask_offset_y"]
-		
-		# Apply Lens Texture, Transform, and Tuned Opacity (0.40)
-		if rayfan_lens_rect:
-			rayfan_lens_rect.texture = tex_rayfan_lens
-			rayfan_lens_rect.visible = true
-			rayfan_lens_rect.modulate.a = rayfan_tuned_lens_opacity
-			rayfan_lens_rect.scale = Vector2(s, s)
-			rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
-			rayfan_lens_rect.position.y = off_y
-		
-		# Apply Frame Texture, Transform, and Fixed Full Opacity (1.00)
-		if rayfan_frame_rect:
-			rayfan_frame_rect.texture = tex_rayfan_frame
-			rayfan_frame_rect.visible = true
-			rayfan_frame_rect.modulate.a = 1.00
-			rayfan_frame_rect.scale = Vector2(s, s)
-			rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
-			rayfan_frame_rect.position.y = off_y
-		
-		# Apply fixed 25% panels and current tuned wire energy to active enemies
-		_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
-		
-		# Apply tuned lava emissive, lava albedo heat, and fixed atmosphere factors to Stage 3 if active
-		if stage3_visuals and is_instance_valid(stage3_visuals):
-			stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
-			stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
-			stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
-		
-		if show_feedback:
-			_show_banner("RAY-FAN: ON [WIRE: %.2f | LENS: %.2f | LAVA E: %.2f | LAVA A: %.2f | ATMO: %.2f]" % [rayfan_enemy_wire_energy, rayfan_tuned_lens_opacity, current_lava_emissive, current_lava_albedo_heat, current_atmo_emissive], Color(0.3, 2.0, 2.5), 1.2)
+
+	match current_rayfan_mode:
+		RayFanMode.OFF:
+			rayfan_enemy_energy_attenuation = 1.0
+			rayfan_enemy_wire_energy = 4.5
+			current_lava_emissive = 1.00
+			current_lava_albedo_heat = 1.00
+			current_atmo_emissive = 1.00
+
+			# Completely disable filter, lens, and frame (100% clean baseline, 0 residual state)
+			if rayfan_filter_rect:
+				rayfan_filter_rect.visible = false
+				if rayfan_filter_rect.material is ShaderMaterial:
+					var sm = rayfan_filter_rect.material as ShaderMaterial
+					sm.set_shader_parameter("filter_enabled", false)
+					sm.set_shader_parameter("target_vision_enabled", false)
+			if rayfan_lens_rect:
+				rayfan_lens_rect.visible = false
+				rayfan_lens_rect.modulate.a = 0.0
+			if rayfan_frame_rect:
+				rayfan_frame_rect.visible = false
+				rayfan_frame_rect.modulate.a = 0.0
+
+			# In OFF mode, enemies restore full unattenuated 100% panels and 4.5 HDR wire
+			_apply_enemy_rayfan_visual_state_to_all(1.0, 4.5)
+
+			# In OFF mode, Stage 3 planet restores full 1.00 neutral baseline on lava emissive, lava albedo heat, and atmosphere
+			if stage3_visuals and is_instance_valid(stage3_visuals):
+				stage3_visuals.set_planet_lava_emissive_factor(1.00)
+				stage3_visuals.set_planet_lava_albedo_heat_factor(1.00)
+				stage3_visuals.set_planet_atmosphere_emissive_factor(1.00)
+
+			if show_feedback:
+				_show_banner("RAY-FAN: OFF", Color(3.0, 0.4, 0.3), 1.2)
+
+		RayFanMode.RETINA_PROTECTION:
+			rayfan_enemy_energy_attenuation = RAYFAN_PROFILE["enemy_glow_attenuation"] # Fixed at 0.25
+			rayfan_enemy_wire_energy = rayfan_tuned_wire_energy # Retain tuned wire energy (initial 1.00)
+			current_lava_emissive = rayfan_tuned_lava_emissive # Retain tuned lava emissive (initial 0.00)
+			current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat # Retain tuned lava albedo heat (initial 0.00)
+			current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE # Fixed at 1.00
+
+			# Apply Filter Shader Parameters
+			if rayfan_filter_rect:
+				rayfan_filter_rect.visible = true
+				if rayfan_filter_rect.material is ShaderMaterial:
+					var sm = rayfan_filter_rect.material as ShaderMaterial
+					sm.set_shader_parameter("filter_enabled", true)
+					sm.set_shader_parameter("target_vision_enabled", false)
+					sm.set_shader_parameter("exposure", RAYFAN_PROFILE["exposure"])
+					sm.set_shader_parameter("highlight_compression", RAYFAN_PROFILE["highlight_compression"])
+					sm.set_shader_parameter("tint_strength", RAYFAN_PROFILE["tint_strength"])
+					sm.set_shader_parameter("glow_attenuation", RAYFAN_PROFILE["glow_attenuation"])
+
+			_apply_rayfan_visor_transform(RAYFAN_PROFILE["mask_scale"], RAYFAN_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity)
+
+			# Apply fixed 25% panels and current tuned wire energy to active enemies
+			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+
+			# Apply tuned lava emissive, lava albedo heat, and fixed atmosphere factors to Stage 3 if active
+			if stage3_visuals and is_instance_valid(stage3_visuals):
+				stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
+				stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
+				stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
+
+			if show_feedback:
+				_show_banner("RAY-FAN: RETINA [WIRE: %.2f | LENS: %.2f | LAVA E: %.2f | LAVA A: %.2f | ATMO: %.2f]" % [rayfan_enemy_wire_energy, rayfan_tuned_lens_opacity, current_lava_emissive, current_lava_albedo_heat, current_atmo_emissive], Color(0.3, 2.0, 2.5), 1.2)
+
+		RayFanMode.TARGET_VISION:
+			# Target-vision enemy profile is a fixed prototype value, not tied
+			# to the RETINA_PROTECTION tuning variables (kept scope-isolated
+			# per RAY-FAN MICRO-CUT -- Numpad tuning stays RETINA-only).
+			rayfan_enemy_energy_attenuation = RAYFAN_TARGET_VISION_PROFILE["enemy_panel_attenuation"]
+			rayfan_enemy_wire_energy = RAYFAN_TARGET_VISION_PROFILE["enemy_wire_energy"]
+			# Same lava/atmosphere suppression as RETINA_PROTECTION -- keeps
+			# the volcanic planet from dominating the sensor view too.
+			current_lava_emissive = rayfan_tuned_lava_emissive
+			current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat
+			current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE
+
+			if rayfan_filter_rect:
+				rayfan_filter_rect.visible = true
+				if rayfan_filter_rect.material is ShaderMaterial:
+					var sm = rayfan_filter_rect.material as ShaderMaterial
+					sm.set_shader_parameter("filter_enabled", true)
+					sm.set_shader_parameter("target_vision_enabled", true)
+					sm.set_shader_parameter("exposure", RAYFAN_TARGET_VISION_PROFILE["exposure"])
+					sm.set_shader_parameter("highlight_compression", RAYFAN_TARGET_VISION_PROFILE["highlight_compression"])
+					sm.set_shader_parameter("tint_strength", RAYFAN_TARGET_VISION_PROFILE["tint_strength"])
+					sm.set_shader_parameter("glow_attenuation", RAYFAN_TARGET_VISION_PROFILE["glow_attenuation"])
+					sm.set_shader_parameter("target_mono_strength", RAYFAN_TARGET_VISION_PROFILE["target_mono_strength"])
+					sm.set_shader_parameter("target_scanline_intensity", RAYFAN_TARGET_VISION_PROFILE["target_scanline_intensity"])
+					sm.set_shader_parameter("target_noise_strength", RAYFAN_TARGET_VISION_PROFILE["target_noise_strength"])
+
+			# Same visor mask/lens opacity as RETINA_PROTECTION (Section 8:
+			# no independent TARGET lens tuning yet).
+			_apply_rayfan_visor_transform(RAYFAN_PROFILE["mask_scale"], RAYFAN_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity)
+
+			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy)
+
+			if stage3_visuals and is_instance_valid(stage3_visuals):
+				stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
+				stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
+				stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
+
+			if show_feedback:
+				_show_banner("RAY-FAN: TARGET VISION [WIRE: %.2f | LENS: %.2f]" % [rayfan_enemy_wire_energy, rayfan_tuned_lens_opacity], Color(0.3, 1.6, 2.6), 1.2)
+
+	if show_feedback and previous_mode != current_rayfan_mode:
+		if previous_mode == RayFanMode.OFF and current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
+			_play_voice(sound_rayfan_visor_on)
+		else:
+			_play_voice(sound_rayfan_view_change)
 
 	_update_rayfan_hud()
 
+# Shared visor Lens/Frame transform + opacity application (RETINA_PROTECTION
+# and TARGET_VISION currently use the same mask scale/offset and lens opacity).
+func _apply_rayfan_visor_transform(mask_scale: float, mask_offset_y: float, lens_opacity: float) -> void:
+	if rayfan_lens_rect:
+		rayfan_lens_rect.texture = tex_rayfan_lens
+		rayfan_lens_rect.visible = true
+		rayfan_lens_rect.modulate.a = lens_opacity
+		rayfan_lens_rect.scale = Vector2(mask_scale, mask_scale)
+		rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
+		rayfan_lens_rect.position.y = mask_offset_y
+
+	if rayfan_frame_rect:
+		rayfan_frame_rect.texture = tex_rayfan_frame
+		rayfan_frame_rect.visible = true
+		rayfan_frame_rect.modulate.a = 1.00
+		rayfan_frame_rect.scale = Vector2(mask_scale, mask_scale)
+		rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
+		rayfan_frame_rect.position.y = mask_offset_y
+
 func _adjust_rayfan_wire_energy(delta: float) -> void:
-	if current_rayfan_mode != RayFanMode.ON:
+	if current_rayfan_mode != RayFanMode.RETINA_PROTECTION:
 		return
 	rayfan_tuned_wire_energy = clampf(snappedf(rayfan_tuned_wire_energy + delta, 0.01), RAYFAN_MIN_WIRE_ENERGY, RAYFAN_MAX_WIRE_ENERGY)
 	rayfan_enemy_wire_energy = rayfan_tuned_wire_energy
@@ -2103,7 +2181,7 @@ func _adjust_rayfan_wire_energy(delta: float) -> void:
 	_show_banner("RAY-FAN WIRE: %.2f" % rayfan_enemy_wire_energy, Color(0.3, 2.2, 2.5), 0.8)
 
 func _adjust_rayfan_lens_opacity(delta: float) -> void:
-	if current_rayfan_mode != RayFanMode.ON:
+	if current_rayfan_mode != RayFanMode.RETINA_PROTECTION:
 		return
 	rayfan_tuned_lens_opacity = clampf(snappedf(rayfan_tuned_lens_opacity + delta, 0.01), RAYFAN_MIN_LENS_OPACITY, RAYFAN_MAX_LENS_OPACITY)
 	if rayfan_lens_rect:
@@ -2112,7 +2190,7 @@ func _adjust_rayfan_lens_opacity(delta: float) -> void:
 	_show_banner("RAY-FAN LENS: %.2f" % rayfan_tuned_lens_opacity, Color(0.3, 2.2, 2.5), 0.8)
 
 func _adjust_rayfan_lava_emissive(delta: float) -> void:
-	if current_rayfan_mode != RayFanMode.ON:
+	if current_rayfan_mode != RayFanMode.RETINA_PROTECTION:
 		return
 	rayfan_tuned_lava_emissive = clampf(snappedf(rayfan_tuned_lava_emissive + delta, 0.01), RAYFAN_MIN_LAVA_EMISSIVE, RAYFAN_MAX_LAVA_EMISSIVE)
 	current_lava_emissive = rayfan_tuned_lava_emissive
@@ -2122,7 +2200,7 @@ func _adjust_rayfan_lava_emissive(delta: float) -> void:
 	_show_banner("RAY-FAN LAVA EMISSIVE: %.2f" % current_lava_emissive, Color(0.3, 2.2, 2.5), 0.8)
 
 func _adjust_rayfan_lava_albedo_heat(delta: float) -> void:
-	if current_rayfan_mode != RayFanMode.ON:
+	if current_rayfan_mode != RayFanMode.RETINA_PROTECTION:
 		return
 	rayfan_tuned_lava_albedo_heat = clampf(snappedf(rayfan_tuned_lava_albedo_heat + delta, 0.01), RAYFAN_MIN_LAVA_ALBEDO_HEAT, RAYFAN_MAX_LAVA_ALBEDO_HEAT)
 	current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat
@@ -2144,14 +2222,24 @@ func _apply_enemy_energy_attenuation_to_all(attenuation: float) -> void:
 func _update_rayfan_hud() -> void:
 	if not rayfan_hud_label:
 		return
-	if current_rayfan_mode == RayFanMode.OFF:
-		rayfan_hud_label.visible = false
-	else:
-		rayfan_hud_label.text = "RAY-FAN: ON\nPANELS: 25%%\nWIRE:   %.2f [NUM - / *]\nLENS:   %.2f [NUM 4 / 5]\nLAVA E: %.2f [NUM 1 / 2]\nLAVA A: %.2f [NUM 7 / 8]\nATMO:   %.2f\n[ V: TOGGLE ]" % [
-			rayfan_enemy_wire_energy,
-			rayfan_tuned_lens_opacity,
-			current_lava_emissive,
-			current_lava_albedo_heat,
-			current_atmo_emissive
-		]
-		rayfan_hud_label.visible = true
+	match current_rayfan_mode:
+		RayFanMode.OFF:
+			rayfan_hud_label.visible = false
+		RayFanMode.RETINA_PROTECTION:
+			rayfan_hud_label.text = "RAY-FAN: RETINA\nPANELS: 25%%\nWIRE:   %.2f [NUM - / *]\nLENS:   %.2f [NUM 4 / 5]\nLAVA E: %.2f [NUM 1 / 2]\nLAVA A: %.2f [NUM 7 / 8]\nATMO:   %.2f\n[ V: CYCLE ]" % [
+				rayfan_enemy_wire_energy,
+				rayfan_tuned_lens_opacity,
+				current_lava_emissive,
+				current_lava_albedo_heat,
+				current_atmo_emissive
+			]
+			rayfan_hud_label.visible = true
+		RayFanMode.TARGET_VISION:
+			rayfan_hud_label.text = "RAY-FAN: TARGET\nPANELS: %.0f%%\nWIRE:   %.2f\nLENS:   %.2f [NUM 4 / 5]\nMONO:   %.2f\nSCAN:   %.2f\n[ V: CYCLE ]" % [
+				RAYFAN_TARGET_VISION_PROFILE["enemy_panel_attenuation"] * 100.0,
+				rayfan_enemy_wire_energy,
+				rayfan_tuned_lens_opacity,
+				RAYFAN_TARGET_VISION_PROFILE["target_mono_strength"],
+				RAYFAN_TARGET_VISION_PROFILE["target_scanline_intensity"]
+			]
+			rayfan_hud_label.visible = true
