@@ -66,6 +66,12 @@ var hm1_rayfan_activated_hold_total: float = 0.0
 const HM1_RAYFAN_VISOR_ENTRANCE_DURATION: float = 0.5
 const HM1_RAYFAN_ACTIVATED_HOLD_DURATION: float = 0.8
 
+# RAY-FAN DROP REUSE CUT: tracks the single in-flight visor drop-in tween
+# (shared by Hero Moment 1's one-shot entrance and every normal V-driven
+# activation) so a rapid repeated V press cleanly interrupts/replaces it
+# instead of stacking a second tween on the same properties.
+var rayfan_visor_drop_tween: Tween = null
+
 # HERO MOMENT 2 CUT: warp formation choreography inside the existing 8s
 # Hero Moment 2 window. Timings are elapsed-time targets (t = hero_moment_2_duration
 # - hero_moment_timer), not a rewrite of the existing countdown/trigger.
@@ -644,6 +650,10 @@ func _start_stage(new_stage: StageID) -> void:
 			else:
 				_init_canonical_aim()
 				_play_music(music_stage_1)
+				# No Run Intro entrance to play -- gameplay begins immediately,
+				# so the ship's entrance is effectively "now".
+				if player:
+					player.begin_engine_entrance()
 				_begin_stage_1_wave_0()
 
 		StageID.STAGE_2_PLANETARY_APPROACH:
@@ -734,12 +744,17 @@ func _start_run_intro() -> void:
 		player.set_intro_locked(true)
 		player.position = intro_ship_start_pos
 		player.rotation = Vector3(deg_to_rad(12.0), 0.0, 0.0)
-	
+		# SAM ENGINE PARTICLE ENTRY CUT: this is SAM's actual visible entrance
+		# beginning -- engine exhaust turns on here, not at ship creation, so
+		# it never emits at the canonical/visible position during Main
+		# Menu/Story Intro's opaque presentation beforehand.
+		player.begin_engine_entrance()
+
 	if camera:
 		camera.position = intro_cam_start_pos
 		camera.rotation = Vector3(deg_to_rad(intro_cam_start_rot_x), 0.0, 0.0)
 		camera.fov = intro_cam_start_fov
-	
+
 	# Start Stage 1 Music synchronized with intro at t = 0
 	_play_music(music_stage_1)
 
@@ -2222,32 +2237,13 @@ func _start_hm1_rayfan_visor_entrance() -> void:
 	hm1_rayfan_phase = HM1RayFanPhase.VISOR_ENTRANCE
 	hm1_rayfan_phase_elapsed = 0.0
 
-	var final_y = RAYFAN_PROFILE["mask_offset_y"]
-	var final_scale = RAYFAN_PROFILE["mask_scale"]
-	var start_y = final_y - 700.0
-
-	if rayfan_lens_rect:
-		rayfan_lens_rect.texture = tex_rayfan_lens
-		rayfan_lens_rect.visible = true
-		rayfan_lens_rect.modulate.a = rayfan_tuned_lens_opacity
-		rayfan_lens_rect.scale = Vector2(final_scale, final_scale)
-		rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
-		rayfan_lens_rect.position.y = start_y
-	if rayfan_frame_rect:
-		rayfan_frame_rect.texture = tex_rayfan_frame
-		rayfan_frame_rect.visible = true
-		rayfan_frame_rect.modulate.a = 1.00
-		rayfan_frame_rect.scale = Vector2(final_scale, final_scale)
-		rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
-		rayfan_frame_rect.position.y = start_y
-
-	var tween = create_tween()
-	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if rayfan_lens_rect:
-		tween.tween_property(rayfan_lens_rect, "position:y", final_y, HM1_RAYFAN_VISOR_ENTRANCE_DURATION)
-	if rayfan_frame_rect:
-		tween.parallel().tween_property(rayfan_frame_rect, "position:y", final_y, HM1_RAYFAN_VISOR_ENTRANCE_DURATION)
-	tween.finished.connect(_on_hm1_rayfan_visor_settled)
+	_animate_rayfan_visor_drop_in(
+		RAYFAN_PROFILE["mask_scale"],
+		RAYFAN_PROFILE["mask_offset_y"],
+		rayfan_tuned_lens_opacity,
+		HM1_RAYFAN_VISOR_ENTRANCE_DURATION,
+		_on_hm1_rayfan_visor_settled
+	)
 
 func _on_hm1_rayfan_visor_settled() -> void:
 	hm1_rayfan_phase = HM1RayFanPhase.WAITING_FOR_V
@@ -2819,6 +2815,12 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			current_atmo_emissive = 1.00
 
 			# Completely disable filter, lens, and frame (100% clean baseline, 0 residual state)
+			# RAY-FAN DROP REUSE CUT: kill any in-flight visor drop-in tween so
+			# a rapid V press landing on OFF can never leave a stale tween
+			# fighting the instant hide below (existing OFF/removal behavior
+			# is otherwise completely unchanged -- no drop-out animation).
+			if rayfan_visor_drop_tween and rayfan_visor_drop_tween.is_valid():
+				rayfan_visor_drop_tween.kill()
 			if rayfan_filter_rect:
 				rayfan_filter_rect.visible = false
 				if rayfan_filter_rect.material is ShaderMaterial:
@@ -2936,22 +2938,51 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 
 # Shared visor Lens/Frame transform + opacity application (RETINA_PROTECTION
 # and TARGET_VISION currently use the same mask scale/offset and lens opacity).
+# RAY-FAN DROP REUSE CUT: now reuses the same drop-from-above entrance
+# language Hero Moment 1 introduced, instead of popping the visor into place
+# instantly, for every normal V-driven activation.
 func _apply_rayfan_visor_transform(mask_scale: float, mask_offset_y: float, lens_opacity: float) -> void:
+	_animate_rayfan_visor_drop_in(mask_scale, mask_offset_y, lens_opacity)
+
+# RAY-FAN DROP REUSE CUT: the single shared "visor drops from above and
+# settles" animation -- reused as-is by both Hero Moment 1's one-shot
+# narrative entrance and every normal V-driven RETINA_PROTECTION/
+# TARGET_VISION activation, so there is exactly one implementation instead of
+# two that could drift. Always computes its start position relative to the
+# given canonical mask_offset_y, so the visor can never accumulate offset
+# across repeated activations -- it always resolves to the authored final
+# transform. Kills any in-flight drop tween first so rapid repeated V presses
+# never stack tweens on the same properties.
+func _animate_rayfan_visor_drop_in(mask_scale: float, mask_offset_y: float, lens_opacity: float, duration: float = HM1_RAYFAN_VISOR_ENTRANCE_DURATION, on_finished: Callable = Callable()) -> void:
+	if rayfan_visor_drop_tween and rayfan_visor_drop_tween.is_valid():
+		rayfan_visor_drop_tween.kill()
+
+	var start_y = mask_offset_y - 700.0
+
 	if rayfan_lens_rect:
 		rayfan_lens_rect.texture = tex_rayfan_lens
 		rayfan_lens_rect.visible = true
 		rayfan_lens_rect.modulate.a = lens_opacity
 		rayfan_lens_rect.scale = Vector2(mask_scale, mask_scale)
 		rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
-		rayfan_lens_rect.position.y = mask_offset_y
-
+		rayfan_lens_rect.position.y = start_y
 	if rayfan_frame_rect:
 		rayfan_frame_rect.texture = tex_rayfan_frame
 		rayfan_frame_rect.visible = true
 		rayfan_frame_rect.modulate.a = 1.00
 		rayfan_frame_rect.scale = Vector2(mask_scale, mask_scale)
 		rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
-		rayfan_frame_rect.position.y = mask_offset_y
+		rayfan_frame_rect.position.y = start_y
+
+	var tween = create_tween()
+	rayfan_visor_drop_tween = tween
+	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if rayfan_lens_rect:
+		tween.tween_property(rayfan_lens_rect, "position:y", mask_offset_y, duration)
+	if rayfan_frame_rect:
+		tween.parallel().tween_property(rayfan_frame_rect, "position:y", mask_offset_y, duration)
+	if on_finished.is_valid():
+		tween.finished.connect(on_finished)
 
 func _adjust_rayfan_wire_energy(delta: float) -> void:
 	if current_rayfan_mode != RayFanMode.RETINA_PROTECTION:

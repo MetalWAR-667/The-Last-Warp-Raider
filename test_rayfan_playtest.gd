@@ -107,6 +107,13 @@ func _init() -> void:
 		quit(1)
 		return
 
+	# RAY-FAN DROP REUSE CUT: the visor now drops in from above and settles
+	# over HM1_RAYFAN_VISOR_ENTRANCE_DURATION instead of popping to its final
+	# position instantly -- scale/opacity/visibility are still set immediately
+	# (checked above), only the Y position animates. Wait for it to settle
+	# before asserting the canonical final transform.
+	await arena.get_tree().create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.1).timeout
+
 	if absf(lens_rect.scale.x - 1.34) > 0.01 or absf(lens_rect.position.y - 10.0) > 0.1 or absf(lens_rect.modulate.a - 0.40) > 0.01:
 		push_error("[TEST FAIL] RETINA lens transform/opacity mismatch: scale=%s, pos=%s, a=%s" % [lens_rect.scale, lens_rect.position, lens_rect.modulate.a])
 		quit(1)

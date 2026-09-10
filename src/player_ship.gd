@@ -143,9 +143,22 @@ func reset_for_new_run() -> void:
 		current_visual.restore_normal_materials()
 	if current_shield_visual:
 		current_shield_visual.set_shield_active(true)
+	# SAM ENGINE PARTICLE ENTRY CUT: a fresh run must go through the same
+	# OFF -> begin_engine_entrance() -> ON lifecycle as the very first run,
+	# not carry over an already-ON state from the previous run.
+	if current_visual and "particles_enabled" in current_visual:
+		current_visual.particles_enabled = false
 	_emit_survival_state()
 	_emit_power_state()
 	_emit_roll_state()
+
+# SAM ENGINE PARTICLE ENTRY CUT: the single authoritative trigger for turning
+# engine exhaust on -- called exactly where SAM's actual visible entrance
+# begins (Run Intro's start), or immediately if Run Intro is disabled and
+# gameplay begins directly. Never a timer.
+func begin_engine_entrance() -> void:
+	if current_visual and "particles_enabled" in current_visual:
+		current_visual.particles_enabled = true
 
 # PLAYABLE METAL TUTORIAL CUT: stages a controlled shield-down precondition
 # for the SHIELD lesson using the exact same state fields take_damage()'s
@@ -211,6 +224,14 @@ func _setup_visual() -> void:
 	
 	if current_shield_visual:
 		current_shield_visual.set_shield_active(is_shield_active)
+
+	# SAM ENGINE PARTICLE ENTRY CUT: engine exhaust must stay OFF until the
+	# actual ship-entry authority (Run Intro's start, or immediate gameplay
+	# start when Run Intro is disabled) explicitly begins it -- see
+	# begin_engine_entrance() -- instead of emitting the instant this visual
+	# is created, regardless of whether the ship is on-screen yet.
+	if current_visual and "particles_enabled" in current_visual:
+		current_visual.particles_enabled = false
 
 func set_aim_target(target_3d: Vector3) -> void:
 	aim_world_pos = target_3d
