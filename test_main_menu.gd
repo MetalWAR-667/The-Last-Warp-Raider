@@ -105,6 +105,10 @@ func _init() -> void:
 		push_error("[TEST FAIL] Start option text mismatch: %s" % main_menu.start_option_label.text)
 		quit(1)
 		return
+	if main_menu.high_score_option_label.text != "- HIGH SCORE -":
+		push_error("[TEST FAIL] High Score option text mismatch: %s" % main_menu.high_score_option_label.text)
+		quit(1)
+		return
 	if main_menu.window_option_label.text != "- FULL SCREEN / WINDOW -":
 		push_error("[TEST FAIL] Window option text mismatch: %s" % main_menu.window_option_label.text)
 		quit(1)
@@ -117,17 +121,22 @@ func _init() -> void:
 		push_error("[TEST FAIL] Default selected option should be START_GAME (0), got %d" % main_menu.selected_option)
 		quit(1)
 		return
-	print("[TEST PASS] All 3 authoritative menu options verified, default is KICK IT TO START!.")
-	
-	# 8. Test Navigation (DOWN -> TOGGLE_WINDOW -> EXIT -> START_GAME)
+	print("[TEST PASS] All 4 authoritative menu options verified (incl. HIGH SCORE cut), default is KICK IT TO START!.")
+
+	# 8. Test Navigation (DOWN -> HIGH_SCORE -> TOGGLE_WINDOW -> EXIT -> START_GAME)
+	main_menu._navigate_option(1)
+	if main_menu.selected_option != main_menu.MenuOption.HIGH_SCORE:
+		push_error("[TEST FAIL] Navigate DOWN expected HIGH_SCORE (1), got %d" % main_menu.selected_option)
+		quit(1)
+		return
 	main_menu._navigate_option(1)
 	if main_menu.selected_option != main_menu.MenuOption.TOGGLE_WINDOW:
-		push_error("[TEST FAIL] Navigate DOWN expected TOGGLE_WINDOW (1), got %d" % main_menu.selected_option)
+		push_error("[TEST FAIL] Navigate DOWN expected TOGGLE_WINDOW (2), got %d" % main_menu.selected_option)
 		quit(1)
 		return
 	main_menu._navigate_option(1)
 	if main_menu.selected_option != main_menu.MenuOption.EXIT:
-		push_error("[TEST FAIL] Navigate DOWN expected EXIT (2), got %d" % main_menu.selected_option)
+		push_error("[TEST FAIL] Navigate DOWN expected EXIT (3), got %d" % main_menu.selected_option)
 		quit(1)
 		return
 	main_menu._navigate_option(1)
@@ -137,10 +146,10 @@ func _init() -> void:
 		return
 	main_menu._navigate_option(-1)
 	if main_menu.selected_option != main_menu.MenuOption.EXIT:
-		push_error("[TEST FAIL] Navigate UP expected EXIT (2), got %d" % main_menu.selected_option)
+		push_error("[TEST FAIL] Navigate UP expected EXIT (3), got %d" % main_menu.selected_option)
 		quit(1)
 		return
-	print("[TEST PASS] UP/DOWN and wrap-around navigation verified.")
+	print("[TEST PASS] UP/DOWN and wrap-around navigation verified across all 4 options.")
 	
 	# 9. Test Splash Skip Behavior
 	main_menu.start_menu_sequence()

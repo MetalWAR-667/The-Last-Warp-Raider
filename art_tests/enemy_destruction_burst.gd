@@ -22,7 +22,8 @@ const ARCHETYPE_COLORS = {
 	"raider": Color(0.15, 1.0, 0.35, 1.0),       # GREEN
 	"rammer": Color(1.0, 0.58, 0.08, 1.0),       # ORANGE
 	"weaver": Color(0.88, 0.22, 1.0, 1.0),       # PURPLE
-	"interceptor": Color(0.18, 0.70, 1.0, 1.0)   # BLUE
+	"interceptor": Color(0.18, 0.70, 1.0, 1.0),  # BLUE
+	"player": Color(0.25, 0.95, 1.0, 1.0)        # CYAN -- matches ToroidFighter engine identity
 }
 
 const BODY_DARK_COLOR = Color(0.03, 0.035, 0.045, 1.0)

@@ -1,0 +1,220 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="1_font"]
+[ext_resource type="Script" path="res://src/high_score_credits.gd" id="2_script"]
+[ext_resource type="Shader" uid="uid://raojc038lvcc" path="res://src/main_menu_background.gdshader" id="3_bg_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hsc_bg"]
+shader = ExtResource("3_bg_shader")
+shader_parameter/bg_color = Color(0, 0, 0, 1)
+shader_parameter/grid_color = Color(0.08, 0.35, 0.65, 0.30)
+shader_parameter/horizon_glow = Color(0.55, 0.12, 0.65, 0.25)
+shader_parameter/speed = 0.3
+shader_parameter/grid_density = 22.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hsc_panel"]
+bg_color = Color(0.02, 0.01, 0.05, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.2, 1.0, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 24.0
+content_margin_top = 16.0
+content_margin_right = 24.0
+content_margin_bottom = 16.0
+
+[node name="HighScoreCredits" type="Node3D"]
+script = ExtResource("2_script")
+
+[node name="ShowcaseCamera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 11)
+current = false
+fov = 55.0
+
+[node name="ShowcaseLeftMount" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.0, 0.2, -2.0)
+
+[node name="ShowcaseRightMount" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.0, 0.2, -2.0)
+
+[node name="UI" type="CanvasLayer" parent="."]
+layer = 65
+
+[node name="Background" type="ColorRect" parent="UI"]
+material = SubResource("ShaderMaterial_hsc_bg")
+anchors_preset = 15
+anchor_left = 0.3
+anchor_right = 0.7
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Layout" type="Control" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="UI/Layout"]
+anchors_preset = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 24.0
+offset_right = 260.0
+offset_bottom = 64.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1.6, 0.4, 3.0, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 28
+text = "TOP 10 RAIDERS"
+horizontal_alignment = 1
+
+[node name="Top10Panel" type="PanelContainer" parent="UI/Layout"]
+anchors_preset = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 78.0
+offset_right = 280.0
+offset_bottom = 340.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hsc_panel")
+
+[node name="Top10List" type="Label" parent="UI/Layout/Top10Panel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 1.6, 1.9, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 16
+theme_override_constants/line_spacing = 6
+text = "1. -------------------- 000000"
+horizontal_alignment = 0
+
+[node name="CreditsPanel" type="PanelContainer" parent="UI/Layout"]
+anchors_preset = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 356.0
+offset_right = 280.0
+offset_bottom = 560.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hsc_panel")
+
+[node name="CreditsClip" type="Control" parent="UI/Layout/CreditsPanel"]
+layout_mode = 2
+clip_contents = true
+mouse_filter = 2
+
+[node name="CreditsContent" type="Label" parent="UI/Layout/CreditsPanel/CreditsClip"]
+anchors_preset = 0
+offset_left = 0.0
+offset_right = 232.0
+offset_top = 0.0
+theme_override_colors/font_color = Color(0.85, 0.95, 1.0, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 14
+theme_override_constants/line_spacing = 4
+autowrap_mode = 2
+horizontal_alignment = 1
+text = "..."
+
+[node name="BackHintLabel" type="Label" parent="UI/Layout"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -34.0
+offset_right = -16.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.55, 1.0, 1.9, 0.9)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 14
+text = "[ESC] MAIN MENU"
+horizontal_alignment = 2
+
+[node name="NameEntryOverlay" type="Control" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Backdrop" type="ColorRect" parent="UI/NameEntryOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="UI/NameEntryOverlay"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -90.0
+offset_right = 220.0
+offset_bottom = 90.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hsc_panel")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/NameEntryOverlay/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="PromptLabel" type="Label" parent="UI/NameEntryOverlay/Panel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1.6, 0.4, 3.0, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 20
+text = "NEW HIGH SCORE!"
+horizontal_alignment = 1
+
+[node name="SubPromptLabel" type="Label" parent="UI/NameEntryOverlay/Panel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1.0, 1.9, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 16
+text = "ENTER YOUR NAME"
+horizontal_alignment = 1
+
+[node name="NameDisplay" type="Label" parent="UI/NameEntryOverlay/Panel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1.3, 0.55, 2.3, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 22
+text = "_"
+horizontal_alignment = 1

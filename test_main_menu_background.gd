@@ -145,7 +145,7 @@ func _init() -> void:
 		quit(1)
 		return
 	menu._navigate_option(1)
-	if menu.selected_option != menu.MenuOption.TOGGLE_WINDOW:
+	if menu.selected_option != menu.MenuOption.HIGH_SCORE:
 		push_error("[TEST FAIL] Menu navigation regressed")
 		quit(1)
 		return

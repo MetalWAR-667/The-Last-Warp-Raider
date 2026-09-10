@@ -99,6 +99,7 @@ var intro_elapsed_time: float = 0.0
 @onready var debug_label: Label = $CanvasLayer/DebugLabel
 @onready var stage_label: Label = $CanvasLayer/StageLabel
 @onready var wave_label: Label = $CanvasLayer/WaveLabel
+@onready var score_label: Label = $CanvasLayer/ScoreLabel if has_node("CanvasLayer/ScoreLabel") else null
 @onready var wave_progress_bar: ProgressBar = $CanvasLayer/WaveProgressBar
 @onready var power_label: Label = $CanvasLayer/PowerLabel
 @onready var power_bar: ProgressBar = $CanvasLayer/PowerBar
@@ -122,6 +123,13 @@ var intro_elapsed_time: float = 0.0
 @onready var music_player: AudioStreamPlayer = $MusicPlayer if has_node("MusicPlayer") else null
 @onready var story_intro: StoryIntro = $StoryIntro if has_node("StoryIntro") else null
 @onready var main_menu: MainMenu = $MainMenu if has_node("MainMenu") else null
+@onready var pause_menu: PauseMenu = $PauseMenu if has_node("PauseMenu") else null
+@onready var high_score_credits: HighScoreCredits = $HighScoreCredits if has_node("HighScoreCredits") else null
+
+# PAUSE MENU CUT: mouse mode is restored exactly as it was before pausing
+# (Stage 1/2/3 gameplay already runs with MOUSE_MODE_VISIBLE, but this stays
+# correct even if that ever changes).
+var mouse_mode_before_pause: int = Input.MOUSE_MODE_VISIBLE
 
 # RAY-FAN PRODUCTION: Frozen Winning Profile (HORROSTYLE Split: Lens + Frame)
 @onready var rayfan_filter_rect: ColorRect = $CanvasLayer/RayFanRetinaFilter if has_node("CanvasLayer/RayFanRetinaFilter") else null
@@ -307,6 +315,8 @@ func _ready() -> void:
 			player.power_upgraded.connect(_on_power_upgraded)
 		if not player.barrel_roll_state_changed.is_connected(_on_barrel_roll_state_changed):
 			player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
+		if not player.player_lethal_condition.is_connected(_on_player_lethal_condition):
+			player.player_lethal_condition.connect(_on_player_lethal_condition)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
 	
 	if main_menu:
@@ -316,6 +326,19 @@ func _ready() -> void:
 	if story_intro:
 		if not story_intro.intro_completed.is_connected(_on_story_intro_completed):
 			story_intro.intro_completed.connect(_on_story_intro_completed)
+
+	if pause_menu:
+		if not pause_menu.resume_requested.is_connected(_on_pause_resume_requested):
+			pause_menu.resume_requested.connect(_on_pause_resume_requested)
+		if not pause_menu.main_menu_requested.is_connected(_on_pause_main_menu_requested):
+			pause_menu.main_menu_requested.connect(_on_pause_main_menu_requested)
+
+	if high_score_credits:
+		if not high_score_credits.back_to_main_menu_requested.is_connected(_on_high_score_back_to_main_menu):
+			high_score_credits.back_to_main_menu_requested.connect(_on_high_score_back_to_main_menu)
+	if main_menu:
+		if not main_menu.high_score_requested.is_connected(_on_main_menu_high_score_requested):
+			main_menu.high_score_requested.connect(_on_main_menu_high_score_requested)
 	
 	# Initial Startup Flow: Main Menu (Splash + Title) -> Story Intro -> Stage 1
 	if main_menu_enabled and main_menu:
@@ -338,6 +361,176 @@ func _on_main_menu_start_game() -> void:
 		_start_story_intro()
 	else:
 		_start_stage(StageID.STAGE_1_DEEP_SPACE)
+
+# =========================================================================
+# PAUSE MENU CUT: minimal ESC pause (RESUME / MAIN MENU). Uses real
+# get_tree().paused semantics -- no per-subsystem freezing -- so RAY-FAN
+# mode, Hero Moment phase/timers, wave timers, POWER, Shield/Hull, and
+# enemy state are all preserved automatically simply by being frozen in
+# place, with zero extra bookkeeping.
+# =========================================================================
+
+func _can_open_pause_menu() -> bool:
+	if not pause_menu or pause_menu.visible:
+		return false
+	if main_menu and main_menu.visible:
+		return false
+	if story_intro and story_intro.visible:
+		return false
+	if is_intro_active: # Run Intro
+		return false
+	if player and player.is_lethal_disabled: # avoid conflicting with a future Game Over state
+		return false
+	if high_score_credits and high_score_credits.is_open:
+		return false
+	return true
+
+func _open_pause_menu() -> void:
+	mouse_mode_before_pause = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+	pause_menu.open()
+
+func _on_pause_resume_requested() -> void:
+	pause_menu.close()
+	get_tree().paused = false
+	Input.mouse_mode = mouse_mode_before_pause
+
+func _on_pause_main_menu_requested() -> void:
+	pause_menu.close()
+	get_tree().paused = false
+	# Reuses the exact existing boot-flow authority (same function called at
+	# _ready()) -- no scene-transition rewrite, no manual boot reconstruction.
+	_start_main_menu()
+
+# =========================================================================
+# HIGH SCORE + CREDITS CUT
+# =========================================================================
+
+# Called once the existing 5.0s "WARP COLLAPSE >>> FORTRESS ARRIVAL" arrival
+# banner (Stage 3 W4 completion) has played out. Fortress is bonus scope and
+# does not exist yet, so this IS the current run's real completion point.
+# Main Menu's opaque artwork and the live gameplay HUD/starfield would
+# otherwise sit between the 3D world and the High Score screen's own UI
+# layer, hiding its decorative showcase models -- hide them for the
+# duration of the screen; _show_arena_ambient_layer() restores them.
+var _ambient_env_saved_mode: int = -1
+var _ambient_env_saved_color: Color = Color.BLACK
+
+func _hide_arena_ambient_layer() -> void:
+	if main_menu:
+		main_menu.visible = false
+	var hud = get_node_or_null("CanvasLayer")
+	if hud:
+		hud.visible = false
+	if starfield:
+		starfield.visible = false
+	if celestial_body:
+		celestial_body.visible = false
+	# The Stage 1 sky (WorldEnvironment.environment.background_mode = BG_SKY)
+	# renders behind everything regardless of the Starfield node's own
+	# visibility -- swap it to a plain dark backdrop so it doesn't compete
+	# with the showcase models; restored exactly in _show_arena_ambient_layer().
+	if world_environment and world_environment.environment and _ambient_env_saved_mode == -1:
+		var env = world_environment.environment
+		_ambient_env_saved_mode = env.background_mode
+		_ambient_env_saved_color = env.background_color
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.01, 0.01, 0.03)
+
+func _show_arena_ambient_layer() -> void:
+	if world_environment and world_environment.environment and _ambient_env_saved_mode != -1:
+		world_environment.environment.background_mode = _ambient_env_saved_mode
+		world_environment.environment.background_color = _ambient_env_saved_color
+		_ambient_env_saved_mode = -1
+	var hud = get_node_or_null("CanvasLayer")
+	if hud:
+		hud.visible = true
+	if starfield:
+		starfield.visible = true
+	if celestial_body:
+		celestial_body.visible = true
+
+func _on_run_complete() -> void:
+	if current_stage != StageID.STAGE_3_ARRIVAL_REVEAL:
+		return # defensive guard in case a restart happened before this fired
+	_finalize_run(current_score)
+
+# PLAYER DEATH / RUN FAILURE CUT: the single convergence point for BOTH a
+# successful Stage 3 completion and a player death -- both paths snapshot a
+# final score and hand off to the exact same leaderboard/High Score screen
+# authority. Runs at most once per run (guarded by _run_finalized).
+func _finalize_run(final_score: int) -> void:
+	if _run_finalized:
+		return
+	if not high_score_credits:
+		return
+	_run_finalized = true
+	if get_tree().paused:
+		get_tree().paused = false
+	_hide_arena_ambient_layer()
+	high_score_credits.open_for_completion(final_score)
+
+func _on_main_menu_high_score_requested() -> void:
+	if high_score_credits:
+		_hide_arena_ambient_layer()
+		high_score_credits.open_view_only()
+
+func _on_high_score_back_to_main_menu() -> void:
+	_show_arena_ambient_layer()
+	if high_score_credits:
+		high_score_credits.close()
+	_start_main_menu()
+
+# =========================================================================
+# PLAYER DEATH / RUN FAILURE CUT
+# Hull reaches 0 -> PlayerShip.player_lethal_condition fires (existing
+# signal, previously unconnected) -> a brief destruction presentation
+# reusing the existing Bastard geometric-disassembly burst authority ->
+# converges into the exact same _finalize_run() path as a successful Stage
+# 3 completion.
+# =========================================================================
+func _on_player_lethal_condition() -> void:
+	if _death_sequence_active or _run_finalized:
+		return # exactly-once: take_damage() itself only fires this once per run,
+			   # but guard defensively against any overlap with run completion.
+	_death_sequence_active = true
+	_play_player_death_sequence(current_score)
+
+func _play_player_death_sequence(run_final_score: int) -> void:
+	# Freeze all live gameplay (enemy movement/spawning, wave timers, HUD) the
+	# exact same way the existing Pause Menu does -- zero per-subsystem
+	# bookkeeping. The destruction burst and the delay timer below both run
+	# regardless of pause (process_always / PROCESS_MODE_ALWAYS).
+	get_tree().paused = true
+
+	if player and player.visual_root:
+		player.visual_root.visible = false
+
+	# Reuse the existing geometric enemy-destruction burst authority (same
+	# visual language as a Bastard kill: kill flash, faceted fragments flung
+	# radially, energy sparks) at the player's own position/identity, instead
+	# of building a new destruction framework.
+	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst = burst_script.new()
+	add_child(burst)
+	burst.process_mode = Node.PROCESS_MODE_ALWAYS
+	var burst_xform = player.visual_root.global_transform if player and player.visual_root else global_transform
+	burst.init_burst("player", burst_xform, Vector3.ZERO)
+
+	_show_banner("SAM DOWN\nFINAL SCORE %06d" % run_final_score, Color(3.0, 0.4, 0.4), 2.0)
+
+	await get_tree().create_timer(2.0, true).timeout
+
+	# Clear the death banner explicitly -- _process() (which normally counts
+	# banner_timer down) was frozen for the whole sequence above.
+	if banner_label:
+		banner_label.visible = false
+	banner_timer = 0.0
+
+	get_tree().paused = false
+	_death_sequence_active = false
+	_finalize_run(run_final_score)
 
 func _start_story_intro() -> void:
 	if player:
@@ -384,6 +577,16 @@ func _start_stage(new_stage: StageID) -> void:
 		StageID.STAGE_1_DEEP_SPACE:
 			max_waves_in_stage = 4
 			target_fov = 65.0
+			# HIGH SCORE CUT: new run begins here -- reset current run score.
+			# The persisted Top 10 leaderboard is never touched by this.
+			current_score = 0
+			# PLAYER DEATH CUT: also clear any death/finalization state and
+			# restore PlayerShip's Hull/Shield/visual state -- it is a single
+			# persistent node across the whole session, never re-instantiated.
+			_run_finalized = false
+			_death_sequence_active = false
+			if player:
+				player.reset_for_new_run()
 			_cancel_hero_moment_1()
 			if stage2_visuals:
 				stage2_visuals.set_stage_active(false)
@@ -723,6 +926,22 @@ var pressure_spawn_interval: float = 3.5
 var total_kills: int = 0
 var total_escapes: int = 0
 
+# HIGH SCORE CUT: minimal arcade score. Enemy destroyed -> points. Nothing
+# else awards score (no hits/spawns/escapes/despawns/victory cleanup).
+const ENEMY_POINT_VALUES: Dictionary = {
+	GreyboxTarget.Archetype.STINGER: 100,
+	GreyboxTarget.Archetype.RAIDER: 150,
+	GreyboxTarget.Archetype.RAMMER: 200,
+	GreyboxTarget.Archetype.WEAVER: 250,
+	GreyboxTarget.Archetype.INTERCEPTOR: 300,
+}
+var current_score: int = 0
+
+# PLAYER DEATH / RUN FAILURE CUT: guards so the death sequence and the shared
+# run-finalization path each execute exactly once per run.
+var _death_sequence_active: bool = false
+var _run_finalized: bool = false
+
 # Wave End Presentation Gate (Destruction Completion)
 var active_destruction_bursts: Array[Node] = []
 var is_gameplay_wave_completed: bool = false
@@ -732,8 +951,27 @@ const PRESENTATION_GATE_SAFETY_TIMEOUT: float = 1.2
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F3:
+		if event.keycode == KEY_ESCAPE:
+			# Only reachable while NOT already paused (this whole node uses
+			# the default pausable process mode, so it simply stops
+			# receiving input once get_tree().paused is true -- PauseMenu's
+			# own PROCESS_MODE_WHEN_PAUSED subtree handles ESC-to-resume).
+			if _can_open_pause_menu():
+				get_viewport().set_input_as_handled()
+				_open_pause_menu()
+		elif event.keycode == KEY_F3:
 			GreyboxTarget.debug_overlay_visible = not GreyboxTarget.debug_overlay_visible
+		elif event.keycode == KEY_F5:
+			# DEBUG-ONLY (same convention as F3 above): add score for quick testing.
+			current_score += 1000
+		elif event.keycode == KEY_F6:
+			# DEBUG-ONLY: simulate a qualifying run-complete score and jump
+			# straight to the High Score/Credits name-entry flow.
+			if high_score_credits:
+				high_score_credits.open_for_completion(current_score + 50000)
+		elif event.keycode == KEY_F7:
+			# DEBUG-ONLY: reset the local Top 10 leaderboard to factory defaults.
+			Leaderboard.reset_to_factory_defaults()
 		elif event.keycode == KEY_1:
 			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
 		elif event.keycode == KEY_2:
@@ -1474,8 +1712,11 @@ func _process_edge_camp_detection(delta: float) -> void:
 		edge_camp_region = "NONE"
 
 func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
+	if _run_finalized or _death_sequence_active:
+		return # run already finalized (death/completion) -- no further score/wave bookkeeping
 	total_kills += 1
-	
+	current_score += ENEMY_POINT_VALUES.get(enemy.archetype, 0)
+
 	if enemy.is_required_target:
 		required_targets_remaining -= 1
 		if required_targets_remaining <= 0:
@@ -1503,6 +1744,8 @@ func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 			_check_and_trigger_wave_completion()
 
 func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
+	if _run_finalized or _death_sequence_active:
+		return # run already finalized (death/completion) -- no further wave bookkeeping
 	total_escapes += 1
 	# Escaped pressure enemies NEVER contribute to kills or Wave progress
 	# CUT 6I: Cancel pending STINGER replenishment immediately if no non-STINGER combat remains
@@ -1941,6 +2184,12 @@ func _on_stage_completed() -> void:
 			if starfield:
 				starfield.set_warp_speed(20.0, 2.0)
 			target_fov = 65.0
+			# HIGH SCORE CUT: the run genuinely completes here (Fortress is
+			# bonus scope, not implemented yet). Let the existing 5.0s
+			# arrival banner play out, then hand off to the score/leaderboard
+			# completion flow through the existing timer-scheduling pattern
+			# already used elsewhere in this file.
+			get_tree().create_timer(5.0).timeout.connect(_on_run_complete)
 
 func _play_voice(stream: AudioStream) -> void:
 	if audio_player and stream:
@@ -2081,6 +2330,9 @@ func _process_hud_text() -> void:
 			StageID.STAGE_3_ARRIVAL_REVEAL:
 				stage_label.text = "STAGE 3 COMPLETE >>> ARRIVAL"
 	
+	if score_label:
+		score_label.text = "SCORE %06d" % current_score
+
 	if wave_label:
 		wave_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
 		wave_label.add_theme_color_override("font_shadow_color", glow_color)

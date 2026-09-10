@@ -118,9 +118,7 @@ signal power_upgraded(new_level: int)
 signal barrel_roll_state_changed(is_rolling: bool, cooldown_left: float, cooldown_max: float)
 signal player_lethal_condition()
 
-func _ready() -> void:
-	add_to_group("player")
-	position = canonical_position
+func _reset_survival_and_combat_state() -> void:
 	is_shield_active = true
 	current_shield = 1
 	current_hull = max_hull
@@ -128,7 +126,32 @@ func _ready() -> void:
 	is_lethal_disabled = false
 	power_level = 1
 	power_charge = 0.0
-	
+	invulnerability_timer = 0.0
+	hit_flash_timer = 0.0
+
+# PLAYER DEATH / RUN FAILURE CUT: PlayerShip is a single persistent node
+# across the whole session (never re-instantiated), so a genuine new run
+# must explicitly restore everything a death sequence changed -- otherwise
+# the ship would stay dead/invisible after a restart.
+func reset_for_new_run() -> void:
+	_reset_survival_and_combat_state()
+	reset_to_canonical_pose()
+	if visual_root:
+		visual_root.visible = true
+		visual_root.scale = Vector3.ONE
+	if current_visual and current_visual.has_method("restore_normal_materials"):
+		current_visual.restore_normal_materials()
+	if current_shield_visual:
+		current_shield_visual.set_shield_active(true)
+	_emit_survival_state()
+	_emit_power_state()
+	_emit_roll_state()
+
+func _ready() -> void:
+	add_to_group("player")
+	position = canonical_position
+	_reset_survival_and_combat_state()
+
 	sam_audio_player = AudioStreamPlayer.new()
 	sam_audio_player.name = "SAMPlayer"
 	sam_audio_player.volume_db = 0.0

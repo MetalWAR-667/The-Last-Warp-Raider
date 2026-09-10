@@ -62,19 +62,19 @@ func _init() -> void:
 	# =========================================================================
 	print("\n--- TEST 3: KEYBOARD NAVIGATION FOCUS FEEDBACK ---")
 	menu.focus_audio_player.stop()
-	var window_label: Label = menu.window_option_label
-	var base_x = window_label.position.x
+	var nav_target_label: Label = menu.high_score_option_label
+	var base_x = nav_target_label.position.x
 
-	menu._navigate_option(1) # START_GAME -> TOGGLE_WINDOW
-	if menu.selected_option != menu.MenuOption.TOGGLE_WINDOW:
-		push_error("[TEST FAIL] Navigation did not select TOGGLE_WINDOW")
+	menu._navigate_option(1) # START_GAME -> HIGH_SCORE
+	if menu.selected_option != menu.MenuOption.HIGH_SCORE:
+		push_error("[TEST FAIL] Navigation did not select HIGH_SCORE")
 		quit(1)
 		return
 	if not menu.focus_audio_player.playing:
 		push_error("[TEST FAIL] Navigating to a new option did not play focus.mp3")
 		quit(1)
 		return
-	if not window_label.has_meta("glitch_tween"):
+	if not nav_target_label.has_meta("glitch_tween"):
 		push_error("[TEST FAIL] Navigating to a new option did not trigger a focus glitch")
 		quit(1)
 		return

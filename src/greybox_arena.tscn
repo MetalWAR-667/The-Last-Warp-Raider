@@ -12,6 +12,8 @@
 [ext_resource type="PackedScene" uid="uid://sutycsk0ipf2" path="res://src/story_intro.tscn" id="10_story_intro"]
 [ext_resource type="PackedScene" uid="uid://bxejvqg8u1q2f" path="res://src/main_menu.tscn" id="11_main_menu"]
 [ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="12_filtersh"]
+[ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="13_pause_menu"]
+[ext_resource type="PackedScene" path="res://src/high_score_credits.tscn" id="14_high_score_credits"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_rayfan_filter"]
 shader = ExtResource("12_filtersh")
@@ -256,6 +258,19 @@ offset_bottom = 40.0
 theme_override_fonts/font = ExtResource("9_y2shs")
 text = "WAVE 1 / 4"
 
+[node name="ScoreLabel" type="Label" parent="CanvasLayer" unique_id=2088314507]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -253.0
+offset_top = 15.0
+offset_right = -13.0
+offset_bottom = 40.0
+grow_horizontal = 0
+theme_override_fonts/font = ExtResource("9_y2shs")
+text = "SCORE 000000"
+horizontal_alignment = 2
+
 [node name="WaveProgressBar" type="ProgressBar" parent="CanvasLayer" unique_id=1742713542]
 offset_left = 13.0
 offset_top = 42.0
@@ -352,3 +367,7 @@ horizontal_alignment = 2
 [node name="StoryIntro" parent="." unique_id=1187903863 instance=ExtResource("10_story_intro")]
 
 [node name="MainMenu" parent="." unique_id=886908836 instance=ExtResource("11_main_menu")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("13_pause_menu")]
+
+[node name="HighScoreCredits" parent="." instance=ExtResource("14_high_score_credits")]

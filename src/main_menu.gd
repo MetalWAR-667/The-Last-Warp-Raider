@@ -2,6 +2,7 @@ extends CanvasLayer
 class_name MainMenu
 
 signal start_game_requested
+signal high_score_requested
 
 # ==============================================================================
 # MAIN MENU & METALLABS SPLASH CONTROLLER
@@ -42,8 +43,9 @@ const CONFIRM_ACTION_DELAY: float = 0.18
 # Menu Option Indices
 enum MenuOption {
 	START_GAME = 0,
-	TOGGLE_WINDOW = 1,
-	EXIT = 2
+	HIGH_SCORE = 1,
+	TOGGLE_WINDOW = 2,
+	EXIT = 3
 }
 
 # State Machine
@@ -82,6 +84,7 @@ var authored_main_art_scale: Vector2 = Vector2.ONE
 @onready var main_artwork: TextureRect = $MainArtworkContainer/MainArtwork
 @onready var menu_container: VBoxContainer = $MenuContainer
 @onready var start_option_label: Label = $MenuContainer/StartOption
+@onready var high_score_option_label: Label = $MenuContainer/HighScoreOption
 @onready var window_option_label: Label = $MenuContainer/WindowOption
 @onready var exit_option_label: Label = $MenuContainer/ExitOption
 @onready var music_player: AudioStreamPlayer = $MusicPlayer
@@ -116,6 +119,7 @@ func _ready() -> void:
 		music_player.volume_db = initial_music_volume_db
 
 	_apply_menu_glow_base(start_option_label)
+	_apply_menu_glow_base(high_score_option_label)
 	_apply_menu_glow_base(window_option_label)
 	_apply_menu_glow_base(exit_option_label)
 
@@ -136,6 +140,9 @@ func _connect_mouse_signals() -> void:
 	if start_option_label:
 		start_option_label.mouse_entered.connect(func(): _on_option_mouse_hover(MenuOption.START_GAME))
 		start_option_label.gui_input.connect(func(event): _on_option_gui_input(event, MenuOption.START_GAME))
+	if high_score_option_label:
+		high_score_option_label.mouse_entered.connect(func(): _on_option_mouse_hover(MenuOption.HIGH_SCORE))
+		high_score_option_label.gui_input.connect(func(event): _on_option_gui_input(event, MenuOption.HIGH_SCORE))
 	if window_option_label:
 		window_option_label.mouse_entered.connect(func(): _on_option_mouse_hover(MenuOption.TOGGLE_WINDOW))
 		window_option_label.gui_input.connect(func(event): _on_option_gui_input(event, MenuOption.TOGGLE_WINDOW))
@@ -318,9 +325,9 @@ func skip_splash() -> void:
 func _navigate_option(dir: int) -> void:
 	if is_starting_game:
 		return
-	var new_option = (selected_option + dir) % 3
+	var new_option = (selected_option + dir) % 4
 	if new_option < 0:
-		new_option += 3
+		new_option += 4
 	_set_selected_option(new_option)
 
 func _on_option_mouse_hover(option: int) -> void:
@@ -352,6 +359,8 @@ func _label_for_option(option: int) -> Label:
 	match option:
 		MenuOption.START_GAME:
 			return start_option_label
+		MenuOption.HIGH_SCORE:
+			return high_score_option_label
 		MenuOption.TOGGLE_WINDOW:
 			return window_option_label
 		MenuOption.EXIT:
@@ -360,6 +369,7 @@ func _label_for_option(option: int) -> Label:
 
 func _update_menu_visuals() -> void:
 	_update_option_visual(start_option_label, selected_option == MenuOption.START_GAME)
+	_update_option_visual(high_score_option_label, selected_option == MenuOption.HIGH_SCORE)
 	_update_option_visual(window_option_label, selected_option == MenuOption.TOGGLE_WINDOW)
 	_update_option_visual(exit_option_label, selected_option == MenuOption.EXIT)
 
@@ -397,6 +407,8 @@ func _activate_selected_option() -> void:
 			# glitch, so no extra delay is needed here; is_starting_game
 			# itself blocks any re-entry from a held/repeated ENTER.
 			_start_game_flow()
+		MenuOption.HIGH_SCORE:
+			high_score_requested.emit()
 		MenuOption.TOGGLE_WINDOW:
 			is_confirming = true
 			get_tree().create_timer(CONFIRM_ACTION_DELAY).timeout.connect(func():
