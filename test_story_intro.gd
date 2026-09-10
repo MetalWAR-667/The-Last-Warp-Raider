@@ -268,6 +268,117 @@ func _init() -> void:
 		return
 	print("[TEST PASS] Run Intro hands off cleanly to Stage 1 gameplay.")
 	
+	# =========================================================================
+	# 11. DETERMINISTIC INITIAL AIM / MOUSE-MODE HANDOFF (INTRO CURSOR POLISH)
+	# =========================================================================
+	print("\n--- INTEGRATION TEST: DETERMINISTIC STAGE 1 AIM HANDOFF ---")
+
+	var arena2_scene = load("res://src/greybox_arena.tscn")
+	var arena2 = arena2_scene.instantiate()
+	arena2.main_menu_enabled = false
+	arena2.story_intro_enabled = true
+	arena2.intro_enabled = true
+	root.add_child(arena2)
+	await process_frame
+	await process_frame
+
+	var arena2_story_intro = arena2.get_node_or_null("StoryIntro")
+	if not arena2_story_intro:
+		push_error("[TEST FAIL] StoryIntro node missing in greybox_arena (aim handoff test)")
+		quit(1)
+		return
+
+	# The headless "Dummy" DisplayServer used to run this test from the
+	# command line has no real cursor and silently ignores mouse_mode changes
+	# (always reports VISIBLE). Only assert the CAPTURED state on backends
+	# that actually support it; the deterministic-aim assertions below are
+	# independent of DisplayServer capability and always run.
+	var supports_mouse_capture = DisplayServer.get_name() != "headless"
+
+	if supports_mouse_capture and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		push_error("[TEST FAIL] Mouse should be CAPTURED while Story Intro is active, got mode %d" % Input.mouse_mode)
+		quit(1)
+		return
+	print("[TEST PASS] Mouse is CAPTURED during Story Intro." if supports_mouse_capture else "[TEST SKIP] Mouse capture check (headless DisplayServer has no real cursor).")
+
+	# Simulate an arbitrary desktop mouse position that would otherwise leak
+	# into Stage 1's initial aim -- this is exactly what the capture + explicit
+	# canonical init must guard against.
+	Input.warp_mouse(Vector2(1900.0, 40.0))
+
+	arena2_story_intro.skip_intro()
+	await process_frame
+
+	if not arena2.is_intro_active:
+		push_error("[TEST FAIL] Run intro failed to activate after StoryIntro completed (aim handoff test)")
+		quit(1)
+		return
+	if supports_mouse_capture and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		push_error("[TEST FAIL] Mouse should remain CAPTURED during Run Intro, got mode %d" % Input.mouse_mode)
+		quit(1)
+		return
+	print("[TEST PASS] Mouse remains CAPTURED through the Run Intro cinematic." if supports_mouse_capture else "[TEST SKIP] Mouse capture check (headless DisplayServer has no real cursor).")
+
+	# Keep simulating a stray extreme mouse position throughout the cinematic.
+	Input.warp_mouse(Vector2(5.0, 700.0))
+
+	var player2 = arena2.player
+	var camera2 = arena2.camera
+	var reticle2 = arena2.get_node_or_null("CanvasLayer/AimReticle")
+	if not player2 or not camera2 or not reticle2:
+		push_error("[TEST FAIL] PlayerShip/Camera/AimReticle missing on arena (aim handoff test)")
+		quit(1)
+		return
+
+	# Drive Run Intro to completion (13s+) -- the exact handoff moment where
+	# gameplay input and aim tracking become active. Note: camera2's transform
+	# is mid-cinematic right up until this call (the Run Intro moves it), so
+	# the canonical expected position is computed AFTER the handoff resets the
+	# camera to its resting pose -- exactly as production code does it -- not
+	# from an earlier in-flight camera reading.
+	arena2._process_run_intro(14.0)
+
+	var expected_screen_pos: Vector2 = camera2.unproject_position(player2.canonical_position)
+
+	if arena2.is_intro_active:
+		push_error("[TEST FAIL] Run intro should be finished (aim handoff test)")
+		quit(1)
+		return
+	if player2.is_intro_locked:
+		push_error("[TEST FAIL] Player input should be unlocked once Stage 1 begins")
+		quit(1)
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		push_error("[TEST FAIL] Mouse should return to VISIBLE once Stage 1 gameplay begins, got mode %d" % Input.mouse_mode)
+		quit(1)
+		return
+	print("[TEST PASS] Mouse mode restored to VISIBLE exactly at Stage 1 handoff.")
+
+	# The reticle must already be at the canonical viewport position (centered
+	# horizontally, over the ship) on this very first controllable frame --
+	# NOT wherever the simulated stray mouse position (5, 700) was warped to
+	# above. This is the actual regression this cut fixes: without an explicit
+	# canonical init, aim_2d_pos would equal the stray mouse position instead.
+	if reticle2.aim_2d_pos.distance_to(Vector2(5.0, 700.0)) < 5.0:
+		push_error("[TEST FAIL] Reticle inherited the stray prior mouse position instead of the canonical one: %s" % reticle2.aim_2d_pos)
+		quit(1)
+		return
+	if reticle2.aim_2d_pos.distance_to(expected_screen_pos) > 0.5:
+		push_error("[TEST FAIL] Reticle did not initialize to canonical position. Expected %s, got %s" % [expected_screen_pos, reticle2.aim_2d_pos])
+		quit(1)
+		return
+	print("[TEST PASS] Reticle initializes deterministically at the canonical viewport position over the ship, ignoring the stray prior mouse position.")
+
+	# Sanity: the canonical position is derived from live viewport/camera
+	# dimensions, not a hardcoded resolution -- it must land inside the
+	# viewport rather than at a degenerate/off-screen value.
+	var vp_size2 = arena2.get_viewport().get_visible_rect().size
+	if expected_screen_pos.x < 0.0 or expected_screen_pos.x > vp_size2.x:
+		push_error("[TEST FAIL] Canonical aim X (%s) falls outside viewport width (%s)" % [expected_screen_pos.x, vp_size2.x])
+		quit(1)
+		return
+	print("[TEST PASS] Canonical aim position derives from live viewport/camera dimensions.")
+
 	print("\n========================================================")
 	print("ALL STORY INTRO TESTS PASSED CLEANLY.")
 	print("========================================================")

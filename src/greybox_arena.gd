@@ -273,6 +273,10 @@ func _start_story_intro() -> void:
 		player.set_intro_locked(true)
 	if music_player:
 		music_player.stop()
+	# Non-interactive presentation: capture the OS cursor so an arbitrary
+	# desktop mouse position can't leak into Stage 1's initial aim once the
+	# intro sequence hands off to gameplay (see _init_canonical_aim()).
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if story_intro:
 		story_intro.start_intro()
 
@@ -325,6 +329,7 @@ func _start_stage(new_stage: StageID) -> void:
 			if intro_enabled:
 				_start_run_intro()
 			else:
+				_init_canonical_aim()
 				_play_music(music_stage_1)
 				_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
 				_start_wave(0)
@@ -389,7 +394,11 @@ func _start_run_intro() -> void:
 	_clear_targets()
 	wave_timeline.clear()
 	pressure_templates.clear()
-	
+
+	# Covers the direct-to-run-intro path (Story Intro disabled) so the
+	# cinematic is always non-interactive with respect to the OS cursor.
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
 	if player:
 		player.set_intro_locked(true)
 		player.position = intro_ship_start_pos
@@ -476,29 +485,76 @@ func _process_run_intro(delta: float) -> void:
 func _finish_run_intro() -> void:
 	is_intro_active = false
 	intro_elapsed_time = 0.0
-	
+
 	if player:
 		player.reset_to_canonical_pose()
-		player.set_intro_locked(false)
 	if camera:
 		camera.position = Vector3(0.0, 0.0, 12.0)
 		camera.rotation = Vector3.ZERO
 		camera.fov = 65.0
-	
+
+	_init_canonical_aim()
+	if player:
+		player.set_intro_locked(false)
+
 	_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
 	_start_wave(0)
 
 func _cancel_run_intro() -> void:
 	is_intro_active = false
 	intro_elapsed_time = 0.0
-	
+
 	if player:
 		player.reset_to_canonical_pose()
-		player.set_intro_locked(false)
 	if camera:
 		camera.position = Vector3(0.0, 0.0, 12.0)
 		camera.rotation = Vector3.ZERO
 		camera.fov = 65.0
+
+	_init_canonical_aim()
+	if player:
+		player.set_intro_locked(false)
+
+# CUT: Deterministic Stage 1 hand-off. Explicitly establishes the reticle/aim
+# state at the canonical viewport position (horizontally centered, over the
+# player ship, derived from the same camera + aim-depth-plane authority as
+# _process_aiming_and_reticle) instead of letting the first live-mouse read
+# inherit wherever the OS cursor happened to be during the intro. Also warps
+# the real cursor there and restores VISIBLE mode so the very first
+# gameplay-controlled frame is already consistent with what get_mouse_position()
+# will report.
+func _init_canonical_aim() -> void:
+	if not camera or not player:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+
+	var screen_pos: Vector2 = camera.unproject_position(player.canonical_position)
+	var ray_origin = camera.project_ray_origin(screen_pos)
+	var ray_dir = camera.project_ray_normal(screen_pos)
+
+	var aim_world_pos: Vector3
+	var target_z = camera.global_position.z - aim_depth
+	if absf(ray_dir.z) > 0.0001:
+		var t = (target_z - ray_origin.z) / ray_dir.z
+		aim_world_pos = ray_origin + ray_dir * t
+	else:
+		aim_world_pos = ray_origin + ray_dir * aim_depth
+
+	is_screen_target_picked = false
+	current_picked_target = null
+	picked_target_info_str = "TARGET: NONE | AIM_PLANE (Z=%.0f)" % target_z
+
+	player.set_aim_target(aim_world_pos)
+	if reticle_3d_marker:
+		reticle_3d_marker.global_position = aim_world_pos
+	if reticle_ui:
+		reticle_ui.update_reticle_position(screen_pos, false)
+
+	# Move the real OS cursor to match before handing control back to the
+	# player, so the next live get_viewport().get_mouse_position() read
+	# (the frame gameplay processing resumes) agrees with what's on screen.
+	Input.warp_mouse(screen_pos)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _play_music(stream: AudioStream) -> void:
 	if not stream:
