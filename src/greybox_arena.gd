@@ -16,6 +16,7 @@ enum StageID {
 # ==============================================================================
 @export_group("Startup & Main Menu Options")
 @export var main_menu_enabled: bool = true
+@export var godot_splash_enabled: bool = true
 
 @export_group("Story Intro Options")
 @export var story_intro_enabled: bool = true
@@ -27,6 +28,9 @@ enum StageID {
 @export var hero_motion_time: float = 7.0
 @export var settle_start_time: float = 10.0
 @export var control_release_time: float = 13.0
+
+@export_group("Playable Tutorial Options")
+@export var tutorial_enabled: bool = true
 
 @export_group("Run Intro Choreography")
 @export var intro_ship_start_pos: Vector3 = Vector3(0.0, -14.0, 16.0)
@@ -123,6 +127,8 @@ var intro_elapsed_time: float = 0.0
 @onready var music_player: AudioStreamPlayer = $MusicPlayer if has_node("MusicPlayer") else null
 @onready var story_intro: StoryIntro = $StoryIntro if has_node("StoryIntro") else null
 @onready var main_menu: MainMenu = $MainMenu if has_node("MainMenu") else null
+@onready var godot_splash: GodotSplash = $GodotSplash if has_node("GodotSplash") else null
+@onready var metal_tutorial: MetalTutorial = $MetalTutorial if has_node("MetalTutorial") else null
 @onready var pause_menu: PauseMenu = $PauseMenu if has_node("PauseMenu") else null
 @onready var high_score_credits: HighScoreCredits = $HighScoreCredits if has_node("HighScoreCredits") else null
 
@@ -317,6 +323,8 @@ func _ready() -> void:
 			player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
 		if not player.player_lethal_condition.is_connected(_on_player_lethal_condition):
 			player.player_lethal_condition.connect(_on_player_lethal_condition)
+		if not player.shield_changed.is_connected(_on_tutorial_shield_changed):
+			player.shield_changed.connect(_on_tutorial_shield_changed)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
 	
 	if main_menu:
@@ -356,7 +364,20 @@ func _start_main_menu() -> void:
 	if main_menu:
 		main_menu.start_menu_sequence()
 
+# GODOT WINNERS SPLASH CUT (corrected placement): shown once, right after
+# Main Menu's START GAME is chosen and before the existing Story Intro
+# sequence -- not at application boot. `godot_splash_enabled` mirrors the
+# existing `main_menu_enabled`/`story_intro_enabled` test-isolation
+# convention so tests that need Story Intro to start immediately can skip it.
 func _on_main_menu_start_game() -> void:
+	if godot_splash_enabled and godot_splash:
+		if not godot_splash.splash_completed.is_connected(_proceed_past_godot_splash):
+			godot_splash.splash_completed.connect(_proceed_past_godot_splash, CONNECT_ONE_SHOT)
+		godot_splash.start_splash()
+	else:
+		_proceed_past_godot_splash()
+
+func _proceed_past_godot_splash() -> void:
 	if story_intro_enabled and story_intro:
 		_start_story_intro()
 	else:
@@ -382,6 +403,8 @@ func _can_open_pause_menu() -> bool:
 	if player and player.is_lethal_disabled: # avoid conflicting with a future Game Over state
 		return false
 	if high_score_credits and high_score_credits.is_open:
+		return false
+	if tutorial_active:
 		return false
 	return true
 
@@ -554,7 +577,19 @@ func _process(delta: float) -> void:
 		_handle_screen_hit_flash(delta)
 		_handle_banner(delta)
 		return
-	
+
+	if tutorial_active:
+		# Real aiming/firing/movement/POWER/shield/roll all run as normal --
+		# only wave/edge-camp/STINGER-replenishment progression is withheld,
+		# since Stage 1's real wave 0 has not started yet (see
+		# _begin_stage_1_wave_0()).
+		_process_tutorial(delta)
+		_process_aiming_and_reticle(delta)
+		_process_hud_text()
+		_handle_screen_hit_flash(delta)
+		_handle_banner(delta)
+		return
+
 	_process_edge_camp_detection(delta)
 	_process_stinger_replenishment(delta)
 	_process_stage_and_wave_flow(delta)
@@ -599,14 +634,17 @@ func _start_stage(new_stage: StageID) -> void:
 				starfield.set_warp_speed(38.0, 2.0)
 			if celestial_body:
 				celestial_body.visible = false
-			_play_voice(sound_give_back_my_beer)
+			# STAGE 1 VOICE TIMING CORRECTIVE: the "GIVE BACK MY BEER" voice line
+			# no longer plays here -- it now plays exactly at the real Stage 1
+			# announcement banner, via _begin_stage_1_wave_0(), after Run Intro
+			# (and the playable tutorial, if enabled) have finished. See
+			# _finish_run_intro() / _begin_stage_1_wave_0() below.
 			if intro_enabled:
 				_start_run_intro()
 			else:
 				_init_canonical_aim()
 				_play_music(music_stage_1)
-				_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
-				_start_wave(0)
+				_begin_stage_1_wave_0()
 
 		StageID.STAGE_2_PLANETARY_APPROACH:
 			max_waves_in_stage = 4
@@ -790,8 +828,138 @@ func _finish_run_intro() -> void:
 	if player:
 		player.set_intro_locked(false)
 
+	if tutorial_enabled and metal_tutorial:
+		_start_tutorial()
+	else:
+		_begin_stage_1_wave_0()
+
+# STAGE 1 VOICE TIMING CORRECTIVE: the "GIVE BACK MY BEER" voice line and its
+# banner must land together, at the real Stage 1 announcement -- not at
+# _start_stage()'s entry (which fires up to a full Run Intro + tutorial
+# earlier). This is now the single place that begins real Stage 1 gameplay.
+func _begin_stage_1_wave_0() -> void:
+	_play_voice(sound_give_back_my_beer)
 	_show_banner("STAGE 1\nGIVE BACK MY BEER", STRUCTURAL_PURPLE, 3.0)
 	_start_wave(0)
+
+# =========================================================================
+# PLAYABLE METAL TUTORIAL CUT -- lesson state machine
+# =========================================================================
+
+func _start_tutorial() -> void:
+	tutorial_active = true
+	tutorial_step = TutorialStep.MOVEMENT
+	tutorial_movement_distance = 0.0
+	tutorial_movement_last_pos = player.position if player else Vector3.ZERO
+	tutorial_fire_hits = 0
+	# These HUD elements already exist and already track the real state --
+	# they are simply never shown to the player yet. The tutorial is the
+	# player's first reason to need them, so they stay visible from here on.
+	if power_label:
+		power_label.visible = true
+	if power_bar:
+		power_bar.visible = true
+	if roll_label:
+		roll_label.visible = true
+	if metal_tutorial:
+		metal_tutorial.open()
+		metal_tutorial.show_step("MOVE IT!", "WASD / ARROWS", "Even a game critic could do it.")
+
+func _process_tutorial(_delta: float) -> void:
+	if not player:
+		return
+	if tutorial_step == TutorialStep.MOVEMENT:
+		tutorial_movement_distance += player.position.distance_to(tutorial_movement_last_pos)
+		tutorial_movement_last_pos = player.position
+		if tutorial_movement_distance >= TUTORIAL_MOVEMENT_DISTANCE_THRESHOLD:
+			_tutorial_advance_from_movement()
+
+func _tutorial_advance_from_movement() -> void:
+	tutorial_step = TutorialStep.FIRE
+	tutorial_fire_hits = 0
+	_tutorial_spawn_training_target()
+	if metal_tutorial:
+		metal_tutorial.show_step("HOLD FIRE!", "LEFT MOUSE BUTTON", "Just press the button on the joystick.")
+
+# Called from _on_power_changed() -- which already fires on every real
+# confirmed hit via PlayerShip.on_target_hit_confirmed() -- so FIRE/POWER
+# progress is read directly off the existing POWER signal, not a second
+# hit-tracking path.
+func _tutorial_advance_from_fire() -> void:
+	tutorial_step = TutorialStep.POWER
+	if metal_tutorial:
+		metal_tutorial.show_step("HITS BUILD POWER", "POWER I -> POWER II -> POWER III", "Keep hitting them. More hits, more power.")
+
+func _tutorial_advance_from_power() -> void:
+	tutorial_step = TutorialStep.SHIELD
+	_tutorial_cleanup_target()
+	if player:
+		player.tutorial_force_shield_down()
+	if metal_tutorial:
+		metal_tutorial.show_step("SHIELD DOWN!", "RIGHT MOUSE BUTTON\nTRADE POWER FOR SHIELD", "Sacrifice power. Don't fuck up my paint job!")
+
+func _tutorial_advance_from_shield() -> void:
+	tutorial_step = TutorialStep.BARREL_ROLL
+	_tutorial_spawn_barrel_roll_threat()
+	if metal_tutorial:
+		metal_tutorial.show_step("BARREL ROLL!", "SHIFT / Q / E", "When everything fails... make it look intentional.")
+
+func _tutorial_advance_from_barrel_roll() -> void:
+	tutorial_step = TutorialStep.COMPLETE
+	_tutorial_cleanup_bullet()
+	if metal_tutorial:
+		metal_tutorial.show_step("GOOD ENOUGH.", "", "Now go get that fucking beer back.", true)
+	get_tree().create_timer(TUTORIAL_COMPLETE_HOLD).timeout.connect(_tutorial_finish)
+
+func _tutorial_finish() -> void:
+	tutorial_active = false
+	tutorial_step = TutorialStep.NONE
+	_tutorial_cleanup_target()
+	_tutorial_cleanup_bullet()
+	if metal_tutorial:
+		metal_tutorial.close()
+	_begin_stage_1_wave_0()
+
+# Reuses the exact same enemy-spawn authority as real waves (_spawn_enemy()),
+# just with is_required_target = false and can_shoot/health overridden
+# afterward for a safe, durable training dummy -- no separate spawn system.
+func _tutorial_spawn_training_target() -> void:
+	var t = _spawn_enemy(TUTORIAL_TARGET_COMBAT_POS, GreyboxTarget.Archetype.STINGER, "stinger_strafe", 0.0, false, TUTORIAL_TARGET_FAR_SPAWN_Z, TUTORIAL_TARGET_COMBAT_POS + Vector3(0, 0, TUTORIAL_TARGET_FAR_SPAWN_Z), "FAR_C", "MID_C")
+	if t:
+		t.health = TUTORIAL_TARGET_HEALTH
+		t.can_shoot = false
+	tutorial_target = t
+
+# If the dummy target is destroyed early (e.g. an unlucky POWER III splash)
+# while still needed, replace it immediately so the FIRE/POWER lessons always
+# have something to shoot -- satisfies "must not soft-lock" without a timeout.
+func _on_tutorial_target_destroyed(enemy: GreyboxTarget) -> void:
+	if enemy != tutorial_target:
+		return
+	tutorial_target = null
+	if tutorial_step == TutorialStep.FIRE or tutorial_step == TutorialStep.POWER:
+		_tutorial_spawn_training_target()
+
+func _tutorial_spawn_barrel_roll_threat() -> void:
+	if not player:
+		return
+	var bullet_scene = preload("res://src/hostile_bullet.tscn")
+	var bullet = bullet_scene.instantiate() as HostileBullet
+	add_child(bullet)
+	var start_pos = player.global_position + Vector3(0.0, 0.0, -40.0)
+	bullet.init_trajectory(start_pos, player.global_position, TUTORIAL_BARREL_ROLL_BULLET_SPEED)
+	bullet.max_lifetime = 8.0
+	tutorial_bullet = bullet
+
+func _tutorial_cleanup_target() -> void:
+	if tutorial_target and is_instance_valid(tutorial_target):
+		tutorial_target.queue_free()
+	tutorial_target = null
+
+func _tutorial_cleanup_bullet() -> void:
+	if tutorial_bullet and is_instance_valid(tutorial_bullet):
+		tutorial_bullet.queue_free()
+	tutorial_bullet = null
 
 func _cancel_run_intro() -> void:
 	is_intro_active = false
@@ -941,6 +1109,32 @@ var current_score: int = 0
 # run-finalization path each execute exactly once per run.
 var _death_sequence_active: bool = false
 var _run_finalized: bool = false
+
+# =========================================================================
+# PLAYABLE METAL TUTORIAL CUT
+# One authored, linear, playable sequence between Run Intro and the real
+# Stage 1 announcement/wave 0 -- reuses the real movement/fire/POWER/shield/
+# barrel-roll authorities directly rather than simulating them. RAY-FAN is
+# never touched or mentioned here (its canonical introduction stays Hero
+# Moment 1, between Stage 1 and Stage 2).
+# =========================================================================
+enum TutorialStep { NONE, MOVEMENT, FIRE, POWER, SHIELD, BARREL_ROLL, COMPLETE }
+
+const TUTORIAL_MOVEMENT_DISTANCE_THRESHOLD: float = 2.0
+const TUTORIAL_FIRE_HIT_THRESHOLD: int = 5
+const TUTORIAL_TARGET_HEALTH: int = 30
+const TUTORIAL_COMPLETE_HOLD: float = 2.0
+const TUTORIAL_TARGET_COMBAT_POS: Vector3 = Vector3(0.0, 1.5, -32.0)
+const TUTORIAL_TARGET_FAR_SPAWN_Z: float = -80.0
+const TUTORIAL_BARREL_ROLL_BULLET_SPEED: float = 9.0
+
+var tutorial_active: bool = false
+var tutorial_step: TutorialStep = TutorialStep.NONE
+var tutorial_movement_last_pos: Vector3 = Vector3.ZERO
+var tutorial_movement_distance: float = 0.0
+var tutorial_fire_hits: int = 0
+var tutorial_target: GreyboxTarget = null
+var tutorial_bullet: HostileBullet = null
 
 # Wave End Presentation Gate (Destruction Completion)
 var active_destruction_bursts: Array[Node] = []
@@ -1350,9 +1544,9 @@ func _spawn_squad(arch: GreyboxTarget.Archetype, p_id: String, s_sector: SpawnSe
 				
 				_spawn_enemy(final_combat, arch, p_id, member_phase, is_required, -120.0, final_spawn, s_name, e_name, natural_curve_dir)
 
-func _spawn_enemy(combat_pos: Vector3, arch: GreyboxTarget.Archetype, p_id: String, phase: float = 0.0, is_required: bool = false, far_spawn_z: float = -120.0, explicit_spawn_pos: Vector3 = Vector3.ZERO, s_name: String = "FAR_C", e_name: String = "MID_C", initial_curve_dir: float = 0.0) -> void:
+func _spawn_enemy(combat_pos: Vector3, arch: GreyboxTarget.Archetype, p_id: String, phase: float = 0.0, is_required: bool = false, far_spawn_z: float = -120.0, explicit_spawn_pos: Vector3 = Vector3.ZERO, s_name: String = "FAR_C", e_name: String = "MID_C", initial_curve_dir: float = 0.0) -> GreyboxTarget:
 	if not target_scene:
-		return
+		return null
 	var t = target_scene.instantiate() as GreyboxTarget
 	targets_root.add_child(t)
 	t.far_spawn_z = far_spawn_z
@@ -1360,15 +1554,16 @@ func _spawn_enemy(combat_pos: Vector3, arch: GreyboxTarget.Archetype, p_id: Stri
 	t.is_required_target = is_required
 	if initial_curve_dir != 0.0:
 		t.curve_dir = initial_curve_dir
-	
+
 	t.set_archetype_and_pattern(arch, p_id, phase)
-	
+
 	# Connect lifecycle signals
 	t.enemy_destroyed.connect(_on_enemy_destroyed)
 	t.enemy_escaped.connect(_on_enemy_escaped)
-	
+
 	# Safe continuous ingress handoff with corridor metadata
 	t.init_far_spawn(combat_pos.x, combat_pos.y, combat_pos.z, far_spawn_z, explicit_spawn_pos, s_name, e_name)
+	return t
 
 # =========================================================================
 # AUTHORED WAVE COMPOSITION & TIMELINE DEFINITIONS
@@ -1712,6 +1907,9 @@ func _process_edge_camp_detection(delta: float) -> void:
 		edge_camp_region = "NONE"
 
 func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
+	if tutorial_active:
+		_on_tutorial_target_destroyed(enemy)
+		return # tutorial kills never touch score/kills/wave quota
 	if _run_finalized or _death_sequence_active:
 		return # run already finalized (death/completion) -- no further score/wave bookkeeping
 	total_kills += 1
@@ -1744,6 +1942,8 @@ func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 			_check_and_trigger_wave_completion()
 
 func _on_enemy_escaped(_enemy: GreyboxTarget) -> void:
+	if tutorial_active:
+		return # tutorial targets never escape/count against real wave bookkeeping
 	if _run_finalized or _death_sequence_active:
 		return # run already finalized (death/completion) -- no further wave bookkeeping
 	total_escapes += 1
@@ -2377,6 +2577,8 @@ func _process_hud_text() -> void:
 
 
 func _on_barrel_roll_state_changed(is_rolling: bool, cooldown_left: float, _cooldown_max: float) -> void:
+	if tutorial_active and tutorial_step == TutorialStep.BARREL_ROLL and is_rolling:
+		_tutorial_advance_from_barrel_roll()
 	if not roll_label:
 		return
 	if is_rolling:
@@ -2390,6 +2592,14 @@ func _on_barrel_roll_state_changed(is_rolling: bool, cooldown_left: float, _cool
 		roll_label.modulate = Color(0.2, 2.5, 1.2)
 
 func _on_power_changed(level: int, current_charge: float, max_charge: float) -> void:
+	if tutorial_active:
+		if tutorial_step == TutorialStep.FIRE:
+			tutorial_fire_hits += 1
+			if tutorial_fire_hits >= TUTORIAL_FIRE_HIT_THRESHOLD:
+				_tutorial_advance_from_fire()
+		elif tutorial_step == TutorialStep.POWER:
+			if level >= 2:
+				_tutorial_advance_from_power()
 	if not power_label or not power_bar:
 		return
 	var tier_roman = ["I", "II", "III"][clampi(level - 1, 0, 2)]
@@ -2409,6 +2619,10 @@ func _on_power_changed(level: int, current_charge: float, max_charge: float) -> 
 func _on_power_upgraded(new_level: int) -> void:
 	var tier_roman = ["I", "II", "III"][clampi(new_level - 1, 0, 2)]
 	_show_banner(">>> POWER UP: TIER %s <<<" % tier_roman, Color(0.3, 2.5, 3.0), 1.5)
+
+func _on_tutorial_shield_changed(is_active: bool, _recharge_progress: float, _recharge_max: float) -> void:
+	if tutorial_active and tutorial_step == TutorialStep.SHIELD and is_active:
+		_tutorial_advance_from_shield()
 
 func _on_player_damaged() -> void:
 	hit_flash_alpha = 0.35

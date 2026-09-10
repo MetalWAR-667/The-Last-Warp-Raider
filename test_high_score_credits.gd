@@ -373,6 +373,7 @@ func _init() -> void:
 	var arena2 = arena2_scene.instantiate()
 	arena2.intro_enabled = false
 	arena2.main_menu_enabled = true
+	arena2.godot_splash_enabled = false
 	arena2.story_intro_enabled = false
 	root.add_child(arena2)
 	await process_frame

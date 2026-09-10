@@ -220,6 +220,7 @@ func _init() -> void:
 	arena.main_menu_enabled = false
 	arena.story_intro_enabled = true
 	arena.intro_enabled = true
+	arena.tutorial_enabled = false
 	root.add_child(arena)
 	await process_frame
 	await process_frame
@@ -278,6 +279,7 @@ func _init() -> void:
 	arena2.main_menu_enabled = false
 	arena2.story_intro_enabled = true
 	arena2.intro_enabled = true
+	arena2.tutorial_enabled = false
 	root.add_child(arena2)
 	await process_frame
 	await process_frame

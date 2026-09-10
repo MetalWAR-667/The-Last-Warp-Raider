@@ -205,8 +205,10 @@ func _init() -> void:
 	var arena_scene = load("res://src/greybox_arena.tscn")
 	var arena = arena_scene.instantiate()
 	arena.main_menu_enabled = true
+	arena.godot_splash_enabled = false
 	arena.story_intro_enabled = true
 	arena.intro_enabled = true
+	arena.tutorial_enabled = false
 	root.add_child(arena)
 	await process_frame
 	await process_frame

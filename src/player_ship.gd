@@ -147,6 +147,19 @@ func reset_for_new_run() -> void:
 	_emit_power_state()
 	_emit_roll_state()
 
+# PLAYABLE METAL TUTORIAL CUT: stages a controlled shield-down precondition
+# for the SHIELD lesson using the exact same state fields take_damage()'s
+# shield-down branch sets -- without its POWER-tier penalty side effect,
+# since the lesson specifically needs the player to already be at POWER II
+# when the real RMB transfer is demonstrated. Does not alter shield rules.
+func tutorial_force_shield_down() -> void:
+	is_shield_active = false
+	current_shield = 0
+	shield_recharge_timer = 0.0
+	if current_shield_visual:
+		current_shield_visual.set_shield_active(false)
+	_emit_survival_state()
+
 func _ready() -> void:
 	add_to_group("player")
 	position = canonical_position

@@ -14,6 +14,8 @@
 [ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="12_filtersh"]
 [ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="13_pause_menu"]
 [ext_resource type="PackedScene" path="res://src/high_score_credits.tscn" id="14_high_score_credits"]
+[ext_resource type="PackedScene" path="res://src/godot_splash.tscn" id="15_godot_splash"]
+[ext_resource type="PackedScene" path="res://src/metal_tutorial.tscn" id="16_metal_tutorial"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_rayfan_filter"]
 shader = ExtResource("12_filtersh")
@@ -371,3 +373,7 @@ horizontal_alignment = 2
 [node name="PauseMenu" parent="." instance=ExtResource("13_pause_menu")]
 
 [node name="HighScoreCredits" parent="." instance=ExtResource("14_high_score_credits")]
+
+[node name="GodotSplash" parent="." instance=ExtResource("15_godot_splash")]
+
+[node name="MetalTutorial" parent="." instance=ExtResource("16_metal_tutorial")]

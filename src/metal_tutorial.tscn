@@ -1,0 +1,125 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/metal_tutorial.gd" id="1_script"]
+[ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="2_font"]
+[ext_resource type="Texture2D" path="res://assets/Textures/tutorial/metal_avatar_1.png" id="3_avatar1"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tutorial_panel"]
+bg_color = Color(0.02, 0.01, 0.05, 0.82)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.2, 1.0, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+
+[node name="MetalTutorial" type="CanvasLayer"]
+script = ExtResource("1_script")
+
+[node name="Layout" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CommandLabel" type="Label" parent="Layout"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -258.0
+offset_right = 420.0
+offset_bottom = -210.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(1.6, 0.4, 3.0, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 34
+text = "MOVE IT!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ControlLabel" type="Label" parent="Layout"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -204.0
+offset_right = 420.0
+offset_bottom = -172.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.55, 1.0, 1.9, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 18
+text = "WASD / ARROWS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TransmissionPanel" type="PanelContainer" parent="Layout"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -150.0
+offset_right = 420.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_tutorial_panel")
+
+[node name="Row" type="HBoxContainer" parent="Layout/TransmissionPanel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Portrait" type="TextureRect" parent="Layout/TransmissionPanel/Row"]
+custom_minimum_size = Vector2(108, 108)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_avatar1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueColumn" type="VBoxContainer" parent="Layout/TransmissionPanel/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="MetalNameLabel" type="Label" parent="Layout/TransmissionPanel/Row/DialogueColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1.3, 0.55, 2.3, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 16
+text = "METAL"
+
+[node name="MetalLineLabel" type="Label" parent="Layout/TransmissionPanel/Row/DialogueColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.95, 1.0, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 15
+autowrap_mode = 2
+text = "\"Even a game critic could do it.\""
