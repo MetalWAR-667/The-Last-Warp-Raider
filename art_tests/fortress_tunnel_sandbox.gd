@@ -2,51 +2,104 @@ extends Node3D
 class_name FortressTunnelSandbox
 
 # ==============================================================================
-# FORTRESS CUT 0C — FALSE CURVES, STRUCTURAL TWIST & CENTRAL LANE
+# THE LAST WARP RAIDER — FORTRESS RUN — CUT 0F
+# ORIGINAL RAYMARCHED TUBULAR HULL — VISUAL TARGET SPIKE (ENERGY BALANCE)
 #
 # PURPOSE:
-# Isolated visual/gameplay sandbox to evaluate whether false bends (Left/Right)
-# and progressive structural corkscrew twist can create perceived route
-# complexity and spectacular motion without altering gameplay coordinates.
+# Independent visual spike evaluating an original, non-derivative raymarched
+# technological tunnel that creates deep volumetric architecture, dodecagonal
+# radial structure, multi-tier machinery/cavities, and flowing energy veins
+# within a sensible ~48-step production budget.
 #
-# ABSOLUTE GAMEPLAY CONTRACT:
-# Curves and twist are STRICTLY VISUAL.
-# PlayerShip movement coordinates, bounds, forward axis, camera authority,
-# aiming, collision space, and Barrel Roll remain 100% UNCHANGED.
+# ABSOLUTE DESIGN PRINCIPLE:
+# RAYMARCH TO LIE. GEOMETRY TO PLAY.
 #
-# NEW HAZARD FAMILY:
-# E - DOUBLE VERTICAL PILLAR / CENTRAL LANE
-# Two full-height vertical pillars leaving an authored central corridor (width 7.0).
-# Gameplay: Center ship and pass cleanly between the pillars.
-#
-# FALSE CURVES & STRUCTURAL TWIST:
-# Deformations travel longitudinally with the environment scroll:
-# - Curve Left / Right: Lateral displacement up to ±18.0 units at depth, returning
-#   cleanly to canonical 0.0 at the player plane (Z >= -15.0).
-# - Structural Twist: Frame roll progressing through 0 -> 60 deg (standard) or
-#   up to 360 deg (Strong Twist evaluation mode toggled via [T]).
-# - Longitudinal rails and rings evaluate deform_tunnel(z) for continuous bending.
-#
-# DETERMINISTIC SEQUENCE RHYTHM:
-# Straight (V-Beam) -> Double Pillar -> Gap -> False Left Curve -> Straight ->
-# H-Beam -> False Right Curve -> Straight -> Structural Twist -> Gap ->
-# Narrow Pass -> Long Straight -> Repeat.
+# The raymarched hull is background infrastructure only.
+# Gameplay coordinates, PlayerShip, collision, camera authority remain canonical.
 # ==============================================================================
 
-@export var tunnel_speed: float = 120.0
+@export var tunnel_speed: float = 120.0 # Canonical Fortress travel speed
 @export var hazard_speed: float = 160.0
-@export var tunnel_radius: float = 16.0
-@export var ring_count: int = 36 # Denser rings for smooth curve interpolation
+@export var tunnel_radius: float = 15.5
 
-# Speed Presets
-@export var tunnel_speed_presets: Array[float] = [30.0, 60.0, 90.0, 120.0]
-var current_preset_idx: int = 3 # Default preset 4 -> 120.0 u/s
+# Step Presets: [1] 32, [2] 48 (DEFAULT), [3] 64
+const STEP_PRESETS: Array[int] = [32, 48, 64]
+var current_step_preset_idx: int = 1 # Index 1 -> 48 STEPS (DEFAULT)
 
-# Longitudinal Recycling Bounds
-const SPAWN_Z: float = -220.0
-const DESPAWN_Z: float = 20.0
+# Visual Deformation Toggles
+var bend_enabled: bool = false # Straight by default per objective, toggle with [B]
+var twist_enabled: bool = true
+
+# Energy / Chrome Balance Presets: [C] cycles SUBTLE (0) -> BALANCED (1 - DEFAULT) -> NUCLEAR (2)
+enum EnergyPreset {
+	SUBTLE = 0,
+	BALANCED = 1,
+	NUCLEAR = 2
+}
+var current_energy_preset: EnergyPreset = EnergyPreset.BALANCED
+
+# Distraction filter
+var show_hazards: bool = false
+var show_player: bool = true
+
+# Study Reference Toggle ([G]): swaps FullscreenQuad to the ported Shadertoy
+# mirror-box reference shader for side-by-side visual study. Reference only —
+# never the production hull; canonical Fortress hull returns on toggle-off.
+var study_reference_mode: bool = false
+
+# Study Reference Geometry Toggle ([O], only while study_reference_mode is
+# active): RECTANGULAR (original port) <-> OVAL (geometry-only experimental
+# variant, test_reference_heavy_oval.gdshader). Study only.
+var reference_geometry_oval: bool = false
+
+# Industrial Color Pass Toggle ([I], only while study_reference_mode AND
+# reference_geometry_oval are active): adds the longitudinal conduit color
+# layer on top of the validated OVAL reference (test_reference_heavy_oval_industrial.gdshader).
+# Study only, additive over the untouched oval accumulation.
+var industrial_pass_enabled: bool = false
+
+# --- Manual Conduit Positioning (only meaningful while the industrial pass
+# is active) -------------------------------------------------------------
+# [4-7] select a conduit, [Left/Right] nudges its angle (fine steps), [Up/Down]
+# nudges its width. Values mirror the shader's default uniforms -- once a
+# placement looks right, copy these back as the shader's defaults.
+enum Conduit { MAGENTA = 0, ORANGE = 1, CYAN = 2, GREEN = 3 }
+var selected_conduit: Conduit = Conduit.MAGENTA
+var conduit_angles: Dictionary = {
+	Conduit.MAGENTA: -1.65,
+	Conduit.ORANGE: -0.55,
+	Conduit.CYAN: 0.55,
+	Conduit.GREEN: 2.65, # Metal's tuned value
+}
+var conduit_widths: Dictionary = {
+	Conduit.MAGENTA: 0.095,
+	Conduit.ORANGE: 0.095,
+	Conduit.CYAN: 0.095,
+	Conduit.GREEN: 0.095,
+}
+const CONDUIT_ANGLE_STEP: float = 0.01 # radians per key press (fine adjustment)
+const CONDUIT_WIDTH_STEP: float = 0.004
+const CONDUIT_WIDTH_MIN: float = 0.02
+const CONDUIT_WIDTH_MAX: float = 0.3
+const CONDUIT_PARAM_NAMES: Dictionary = {
+	Conduit.MAGENTA: {"angle": "tube_magenta_angle", "width": "tube_magenta_width", "label": "MAGENTA"},
+	Conduit.ORANGE: {"angle": "tube_orange_angle", "width": "tube_orange_width", "label": "ORANGE"},
+	Conduit.CYAN: {"angle": "tube_cyan_angle", "width": "tube_cyan_width", "label": "CYAN"},
+	Conduit.GREEN: {"angle": "tube_green_angle", "width": "tube_green_width", "label": "GREEN"},
+}
+
+# --- False Curve / Structural Twist (only meaningful while the industrial
+# pass is active): shader-space-only deformation shared by the oval hull and
+# all four conduits. Gameplay coordinates are never touched -- see the
+# shader's own header comment for how curve/twist are threaded through the
+# untouched accumulation loop.
+enum CurveMode { STRAIGHT = 0, LEFT = 1, RIGHT = 2 }
+enum TwistMode { OFF = 0, MODERATE = 1, STRONG = 2 }
+var curve_mode: CurveMode = CurveMode.STRAIGHT
+var twist_mode: TwistMode = TwistMode.OFF
 
 # Node References
+@onready var fullscreen_quad: MeshInstance3D = $FullscreenQuad
 @onready var player_ship: PlayerShip = $PlayerShip
 @onready var camera: Camera3D = $Camera3D
 @onready var world_env: WorldEnvironment = $WorldEnvironment
@@ -54,836 +107,342 @@ const DESPAWN_Z: float = 20.0
 @onready var hazard_container: Node3D = $HazardContainer
 @onready var info_label: Label = $CanvasLayer/InfoLabel
 
-# Materials
-var mat_hull_wall: ShaderMaterial
-var mat_pulse: ShaderMaterial
-var mat_emissive_cyan: StandardMaterial3D
-var mat_emissive_green: StandardMaterial3D
-var mat_obstacle_body: StandardMaterial3D
-var mat_hazard_red: StandardMaterial3D
-var mat_hazard_amber: StandardMaterial3D
-var mat_hazard_yellow: StandardMaterial3D
+var mat_raymarch_hull: ShaderMaterial
+var mat_reference_heavy: ShaderMaterial
+var mat_reference_heavy_oval: ShaderMaterial
+var mat_reference_heavy_oval_industrial: ShaderMaterial
 
-# --- RAYMARCH QUALITY SETTINGS ---
-@export var quality_level: int = 0 # 0 = 24-step desktop, 1 = 12-step fallback
+# Performance Sampling Ring Buffer
+const SAMPLE_BUFFER_SIZE: int = 180 # ~3 seconds @ 60fps
+var frame_time_samples: Array[float] = []
+var sample_insert_idx: int = 0
+var sample_count: int = 0
 
-# --- ENERGY PULSE (ANNULAR WAVEFRONT) — SOLO VISUAL, CERO GAMEPLAY ---
-@export var pulse_speed: float = 240.0            # > hazards(160) > tunnel(120)
-@export var pulse_spawn_z: float = -260.0        # nace profundo en el túnel
-@export var pulse_despawn_z: float = 40.0
-@export var pulse_hdr: float = 8.0
-@export var pulse_fade_time: float = 0.45        # duración de la muerte tras cámara
-@export var pulse_wall_flash: float = 1.0        # intensidad del uniform pulse_flash del skin
-@export var pulse_glow_kick: bool = true         # micro-pico de glow_intensity en el WHOOM
-
-var pulse_root: Node3D = null
-var pulse_active: bool = false
-var pulse_z: float = -999.0
-var _pulse_prev_z: float = -999.0
-var _pulse_fading: bool = false
-var _glow_base: float = 0.85
-
-# Dynamic Structural Elements
-class MovingSegment:
-	var node: Node3D
-	var base_z: float
-
-var moving_segments: Array[MovingSegment] = []
-
-# Managed Hazard Elements
-class MovingHazard:
-	var node: Node3D
-	var offset_in_seq: float
-
-var moving_hazards: Array[MovingHazard] = []
-
-# Bisection Debug Modes:
-# 0 = COMBINED_0C (Full 0C flow: Straight -> Curves -> Twist -> Hazards)
-# 1 = BASELINE_A_STATIC (Static geometry, no scroll)
-# 2 = BASELINE_B_STRAIGHT (Straight scroll 120 u/s, no curve, no twist)
-# 3 = BASELINE_C_CURVE_ONLY (Straight + False Curves, twist = 0)
-# 4 = BASELINE_D_TWIST_ONLY (Straight + Structural Twist, curves = 0)
-enum BisectionMode { COMBINED_0C, BASELINE_A_STATIC, BASELINE_B_STRAIGHT, BASELINE_C_CURVE_ONLY, BASELINE_D_TWIST_ONLY }
-var bisection_mode: BisectionMode = BisectionMode.COMBINED_0C
-
-# Global Longitudinal Deformation Scroll Tracker
-var env_scroll_z: float = 0.0
-var hazard_scroll_z: float = 0.0
-
-# Total Sequence Length for Deformation Cycle (calibrated in units)
-const CYCLE_LENGTH: float = 880.0
-var sequence_total_span: float = CYCLE_LENGTH
-
-# Strong Twist Evaluation Toggle (Key [T])
-var strong_twist_mode: bool = false
+# VSync State
+var vsync_enabled: bool = false
 
 func _ready() -> void:
-	_init_materials()
-	_build_segmented_tunnel_environment()
-	_build_authored_sequence()
-	_build_pulse()
-	_setup_player()
-	_update_ui()
-
-func _init_materials() -> void:
-	# 1. RAYMARCHED HULL BACKGROUND MATERIAL
-	mat_hull_wall = ShaderMaterial.new()
-	mat_hull_wall.shader = preload("res://art_tests/fortress_tunnel_raymarch.gdshader")
-	mat_hull_wall.set_shader_parameter("tunnel_radius", tunnel_radius)
-	mat_hull_wall.set_shader_parameter("raymarch_steps", 24)
-	mat_hull_wall.set_shader_parameter("quality_level", quality_level)
-	mat_hull_wall.set_shader_parameter("pulse_z", pulse_z)
-
-	# 2. ANNULAR ENERGY PULSE RING MATERIAL
-	mat_pulse = ShaderMaterial.new()
-	mat_pulse.shader = preload("res://art_tests/fortress_pulse_ring.gdshader")
-	mat_pulse.set_shader_parameter("tunnel_radius", tunnel_radius)
-	mat_pulse.set_shader_parameter("pulse_z", pulse_z)
-	mat_pulse.set_shader_parameter("hdr", pulse_hdr)
-
-	# 3. STRUCTURAL EMISSIVE & OBSTACLE MATERIALS
-	mat_emissive_cyan = StandardMaterial3D.new()
-	mat_emissive_cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_emissive_cyan.albedo_color = Color(0.10, 1.10, 1.70, 1.0)   # cian muted HDR
-
-	mat_emissive_green = StandardMaterial3D.new()
-	mat_emissive_green.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_emissive_green.albedo_color = Color(1.50, 0.22, 1.80, 1.0)  # violeta-magenta
-
-	mat_obstacle_body = StandardMaterial3D.new()
-	mat_obstacle_body.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mat_obstacle_body.albedo_color = Color(0.03, 0.025, 0.05, 1.0)
-	mat_obstacle_body.metallic = 0.95
-	mat_obstacle_body.roughness = 0.25
-
-	mat_hazard_red = StandardMaterial3D.new()
-	mat_hazard_red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_hazard_red.albedo_color = Color(3.5, 0.3, 0.15, 1.0)
-
-	mat_hazard_amber = StandardMaterial3D.new()
-	mat_hazard_amber.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_hazard_amber.albedo_color = Color(3.5, 1.2, 0.1, 1.0)
-
-	mat_hazard_yellow = StandardMaterial3D.new()
-	mat_hazard_yellow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_hazard_yellow.albedo_color = Color(3.0, 2.5, 0.2, 1.0)
-
-# ==============================================================================
-# PERCEPTUAL DEFORMATION FIELD (Visual Curves & Structural Twist)
-# ==============================================================================
-
-# Evaluates the perceptual lateral curve offset (X) and twist rotation (Roll Z)
-# at any given world Z coordinate based on global environment scroll position.
-# Guarantees: When world_z approaches the player plane (Z >= -15.0), offsets
-# smoothly decay to exactly 0.0, preserving 100% canonical player flight space.
-func sample_deformation_at_world_z(world_z: float) -> Dictionary:
-	# Convert world Z into cyclic sequence coordinate
-	var world_dist = -world_z + env_scroll_z
-	var cycle_pos = fposmod(world_dist, CYCLE_LENGTH)
-
-	var curve_x = 0.0
-	var twist_deg = 0.0
-
-	# Zone 1: [0 .. 120] -> Straight entry (V-Beam & Double Pillar)
-	# Zone 2: [120 .. 260] -> False Left Curve
-	if cycle_pos >= 120.0 and cycle_pos < 260.0:
-		var p = (cycle_pos - 120.0) / 140.0 # 0.0 -> 1.0
-		var curve_shape = sin(p * PI)
-		curve_x = -7.0 * curve_shape # Shift Left (calibrated inside FOV frustum)
-
-	# Zone 3: [260 .. 340] -> Straight Recovery (H-Beam High)
-	# Zone 4: [340 .. 480] -> False Right Curve
-	elif cycle_pos >= 340.0 and cycle_pos < 480.0:
-		var p = (cycle_pos - 340.0) / 140.0 # 0.0 -> 1.0
-		var curve_shape = sin(p * PI)
-		curve_x = 7.0 * curve_shape # Shift Right (calibrated inside FOV frustum)
-
-	# Zone 5: [480 .. 560] -> Straight Recovery (H-Beam Mid)
-	# Zone 6: [560 .. 700] -> Structural Twist Zone
-	elif cycle_pos >= 560.0 and cycle_pos < 700.0:
-		var p = (cycle_pos - 560.0) / 140.0 # 0.0 -> 1.0
-		var twist_shape = sin(p * PI)
-		var max_roll = 360.0 if strong_twist_mode else 65.0
-		twist_deg = max_roll * twist_shape
-
-	# Zone 7: [700 .. 880] -> Long Straight Recovery & Narrow Pass
-	# curve_x = 0.0, twist_deg = 0.0
-
-	# Depth Attenuation Mask:
-	# Forces all visual curves to decay to 0.0 as geometry nears the player (Z >= -15.0)
-	var depth_factor = 1.0
-	if world_z > -40.0:
-		depth_factor = clampf((-world_z - 5.0) / 35.0, 0.0, 1.0)
-
-	curve_x *= depth_factor
-	twist_deg *= depth_factor
-
-	# Bisection Isolation Overrides
-	if bisection_mode == BisectionMode.BASELINE_A_STATIC or bisection_mode == BisectionMode.BASELINE_B_STRAIGHT:
-		curve_x = 0.0
-		twist_deg = 0.0
-	elif bisection_mode == BisectionMode.BASELINE_C_CURVE_ONLY:
-		twist_deg = 0.0
-	elif bisection_mode == BisectionMode.BASELINE_D_TWIST_ONLY:
-		curve_x = 0.0
-
-	return {
-		"offset_x": curve_x,
-		"twist_rad": deg_to_rad(twist_deg)
-	}
-
-# ==============================================================================
-# SEGMENTED TUNNEL & RIB GEOMETRY
-# ==============================================================================
-
-func _build_segmented_tunnel_environment() -> void:
-	var total_span = DESPAWN_Z - SPAWN_Z
-	var segment_len = total_span / float(ring_count)
-
-	for i in range(ring_count):
-		var seg_z = SPAWN_Z + float(i) * segment_len
-		var seg_root = Node3D.new()
-		seg_root.name = "TunnelSegment_%d" % i
-
-		# 1. Modular Hull Cylinder (Hollow pipe: cap_top=false, cap_bottom=false)
-		var cyl_inst = MeshInstance3D.new()
-		var cyl = CylinderMesh.new()
-		cyl.top_radius = tunnel_radius
-		cyl.bottom_radius = tunnel_radius
-		cyl.height = segment_len * 1.05
-		cyl.radial_segments = 24
-		cyl.rings = 1
-		cyl.cap_top = false # CRITICAL: Open hollow pipe - prevents transverse occluding discs
-		cyl.cap_bottom = false # CRITICAL: Open hollow pipe - prevents transverse occluding discs
-		cyl.material = mat_hull_wall
-		cyl_inst.mesh = cyl
-		cyl_inst.rotation.x = deg_to_rad(90.0)
-		seg_root.add_child(cyl_inst)
-
-		# 2. Longitudinal Ribs (6 along circumference, placed locally)
-		var rib_count = 6
-		for r in range(rib_count):
-			var angle = (float(r) / float(rib_count)) * TAU
-			var rib_inst = MeshInstance3D.new()
-			var box = BoxMesh.new()
-			box.size = Vector3(0.4, 0.4, segment_len * 1.05)
-			box.material = mat_emissive_cyan if (r % 2 == 0) else mat_emissive_green
-			rib_inst.mesh = box
-			rib_inst.position = Vector3(
-				cos(angle) * (tunnel_radius - 0.2),
-				sin(angle) * (tunnel_radius - 0.2),
-				0.0
-			)
-			rib_inst.rotation.z = angle
-			seg_root.add_child(rib_inst)
-
-		# 3. Structural Ring (attached locally to segment)
-		var ring_node = _create_structural_ring(i)
-		seg_root.add_child(ring_node)
-
-		seg_root.position = Vector3(0, 0, seg_z)
-		tunnel_container.add_child(seg_root)
-
-		var elem = MovingSegment.new()
-		elem.node = seg_root
-		elem.base_z = seg_z
-		moving_segments.append(elem)
-
-func _create_structural_ring(index: int) -> Node3D:
-	var root_ring = Node3D.new()
-	root_ring.name = "StructuralRing_%d" % index
-
-	# Primary Torus Ring
-	var torus_inst = MeshInstance3D.new()
-	var torus = TorusMesh.new()
-	torus.inner_radius = tunnel_radius - 0.8
-	torus.outer_radius = tunnel_radius - 0.1
-	torus.rings = 16
-	torus.ring_segments = 8
-	torus.material = mat_obstacle_body
-	torus_inst.mesh = torus
-	torus_inst.rotation.x = deg_to_rad(90.0)
-	root_ring.add_child(torus_inst)
-
-	# Emissive Neon Frame Trim on Torus (prominent 0.3u width for strong bloom)
-	var glow_trim = MeshInstance3D.new()
-	var trim_torus = TorusMesh.new()
-	trim_torus.inner_radius = tunnel_radius - 0.7
-	trim_torus.outer_radius = tunnel_radius - 0.4
-	trim_torus.rings = 16
-	trim_torus.ring_segments = 6
-	trim_torus.material = mat_emissive_green if (index % 3 == 0) else mat_emissive_cyan
-	glow_trim.mesh = trim_torus
-	glow_trim.rotation.x = deg_to_rad(90.0)
-	root_ring.add_child(glow_trim)
-
-	# Lateral Girders
-	var brace_left = MeshInstance3D.new()
-	var b_mesh = BoxMesh.new()
-	b_mesh.size = Vector3(2.5, 0.5, 0.8)
-	b_mesh.material = mat_obstacle_body
-	brace_left.mesh = b_mesh
-	brace_left.position = Vector3(-(tunnel_radius - 1.2), 0, 0)
-	root_ring.add_child(brace_left)
-
-	var brace_right = brace_left.duplicate()
-	brace_right.position = Vector3(tunnel_radius - 1.2, 0, 0)
-	root_ring.add_child(brace_right)
-
-	return root_ring
-
-# ==============================================================================
-# HAZARD ARCHETYPES (Layer 8 Physical Collision)
-# ==============================================================================
-
-func _create_hazard_area(size: Vector3, offset: Vector3 = Vector3.ZERO) -> Area3D:
-	var area = Area3D.new()
-	area.collision_layer = 8 # Matches PlayerShip HitBoxArea mask (8)
-	area.collision_mask = 0
-	area.position = offset
+	# Uncapped VSync by default for honest GPU measurement
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	vsync_enabled = false
 	
-	var col = CollisionShape3D.new()
-	var shape = BoxShape3D.new()
-	shape.size = size
-	col.shape = shape
-	area.add_child(col)
-	return area
+	_init_shader_material()
+	_apply_step_preset()
+	_apply_deformation_flags()
+	_apply_energy_preset()
+	_update_hazard_visibility()
+	_update_ui(0.0)
 
-# A — VERTICAL BEAM (Spans full tunnel height, blocks Left or Right)
-func _create_vertical_beam(offset_x: float, width: float = 7.0) -> Node3D:
-	var root_node = Node3D.new()
-	root_node.name = "VerticalBeam"
+func _init_shader_material() -> void:
+	mat_raymarch_hull = ShaderMaterial.new()
+	mat_raymarch_hull.shader = preload("res://art_tests/fortress_tunnel_raymarch.gdshader")
 
-	var body = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	var beam_height = tunnel_radius * 2.1
-	box.size = Vector3(width, beam_height, 3.5)
-	box.material = mat_obstacle_body
-	body.mesh = box
-	body.position = Vector3(offset_x, 0, 0)
-	root_node.add_child(body)
+	mat_reference_heavy = ShaderMaterial.new()
+	mat_reference_heavy.shader = preload("res://reference_shaders/test_reference_heavy.gdshader")
 
-	var edge_x = offset_x - (width * 0.5) if offset_x > 0 else offset_x + (width * 0.5)
-	var edge = MeshInstance3D.new()
-	var edge_mesh = BoxMesh.new()
-	edge_mesh.size = Vector3(0.35, beam_height, 0.4)
-	edge_mesh.material = mat_hazard_red
-	edge.mesh = edge_mesh
-	edge.position = Vector3(edge_x, 0, 1.8)
-	root_node.add_child(edge)
+	mat_reference_heavy_oval = ShaderMaterial.new()
+	mat_reference_heavy_oval.shader = preload("res://reference_shaders/test_reference_heavy_oval.gdshader")
 
-	root_node.add_child(_create_hazard_area(box.size, body.position))
-	return root_node
+	mat_reference_heavy_oval_industrial = ShaderMaterial.new()
+	mat_reference_heavy_oval_industrial.shader = preload("res://reference_shaders/test_reference_heavy_oval_industrial.gdshader")
 
-# B — HORIZONTAL BEAM (Spans full tunnel width, blocks High / Mid / Low)
-func _create_horizontal_beam(offset_y: float, height: float = 4.5) -> Node3D:
-	var root_node = Node3D.new()
-	root_node.name = "HorizontalBeam"
+	_apply_conduit_params()
+	_apply_curve_twist()
+	_apply_shader_mode()
 
-	var body = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	var beam_width = tunnel_radius * 2.1
-	box.size = Vector3(beam_width, height, 3.5)
-	box.material = mat_obstacle_body
-	body.mesh = box
-	body.position = Vector3(0, offset_y, 0)
-	root_node.add_child(body)
-
-	if absf(offset_y) < 1.0:
-		var top_edge = MeshInstance3D.new()
-		var top_m = BoxMesh.new()
-		top_m.size = Vector3(beam_width, 0.35, 0.4)
-		top_m.material = mat_hazard_amber
-		top_edge.mesh = top_m
-		top_edge.position = Vector3(0, offset_y + (height * 0.5), 1.8)
-		root_node.add_child(top_edge)
-		
-		var bot_edge = top_edge.duplicate()
-		bot_edge.position = Vector3(0, offset_y - (height * 0.5), 1.8)
-		root_node.add_child(bot_edge)
-	else:
-		var edge_y = offset_y - (height * 0.5) if offset_y > 0 else offset_y + (height * 0.5)
-		var edge = MeshInstance3D.new()
-		var edge_mesh = BoxMesh.new()
-		edge_mesh.size = Vector3(beam_width, 0.35, 0.4)
-		edge_mesh.material = mat_hazard_amber
-		edge.mesh = edge_mesh
-		edge.position = Vector3(0, edge_y, 1.8)
-		root_node.add_child(edge)
-
-	root_node.add_child(_create_hazard_area(box.size, body.position))
-	return root_node
-
-# C — PARTIAL GATE (Large architectural gate with offset opening)
-func _create_partial_gate(opening_center: Vector2, opening_size: Vector2) -> Node3D:
-	var root_node = Node3D.new()
-	root_node.name = "PartialGate"
-
-	var total_w = tunnel_radius * 2.1
-	var total_h = tunnel_radius * 2.1
-	var depth = 3.5
-
-	var x_min = opening_center.x - (opening_size.x * 0.5)
-	var x_max = opening_center.x + (opening_size.x * 0.5)
-	var y_min = opening_center.y - (opening_size.y * 0.5)
-	var y_max = opening_center.y + (opening_size.y * 0.5)
-
-	var left_w = x_min - (-total_w * 0.5)
-	var right_w = (total_w * 0.5) - x_max
-	var bot_h = y_min - (-total_h * 0.5)
-	var top_h = (total_h * 0.5) - y_max
-
-	if left_w > 0.1:
-		var left_mesh = BoxMesh.new()
-		left_mesh.size = Vector3(left_w, total_h, depth)
-		left_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = left_mesh
-		inst.position = Vector3(-total_w * 0.5 + left_w * 0.5, 0, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(left_mesh.size, inst.position))
-
-	if right_w > 0.1:
-		var right_mesh = BoxMesh.new()
-		right_mesh.size = Vector3(right_w, total_h, depth)
-		right_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = right_mesh
-		inst.position = Vector3(total_w * 0.5 - right_w * 0.5, 0, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(right_mesh.size, inst.position))
-
-	if top_h > 0.1:
-		var top_mesh = BoxMesh.new()
-		top_mesh.size = Vector3(opening_size.x, top_h, depth)
-		top_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = top_mesh
-		inst.position = Vector3(opening_center.x, total_h * 0.5 - top_h * 0.5, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(top_mesh.size, inst.position))
-
-	if bot_h > 0.1:
-		var bot_mesh = BoxMesh.new()
-		bot_mesh.size = Vector3(opening_size.x, bot_h, depth)
-		bot_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = bot_mesh
-		inst.position = Vector3(opening_center.x, -total_h * 0.5 + bot_h * 0.5, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(bot_mesh.size, inst.position))
-
-	# Emissive Border Frame
-	var border_top = MeshInstance3D.new()
-	var b_mesh_h = BoxMesh.new()
-	b_mesh_h.size = Vector3(opening_size.x + 0.4, 0.35, 0.4)
-	b_mesh_h.material = mat_hazard_amber
-	border_top.mesh = b_mesh_h
-	border_top.position = Vector3(opening_center.x, y_max, 1.8)
-	root_node.add_child(border_top)
-
-	var border_bot = border_top.duplicate()
-	border_bot.position = Vector3(opening_center.x, y_min, 1.8)
-	root_node.add_child(border_bot)
-
-	var border_left = MeshInstance3D.new()
-	var b_mesh_v = BoxMesh.new()
-	b_mesh_v.size = Vector3(0.35, opening_size.y + 0.4, 0.4)
-	b_mesh_v.material = mat_hazard_amber
-	border_left.mesh = b_mesh_v
-	border_left.position = Vector3(x_min, opening_center.y, 1.8)
-	root_node.add_child(border_left)
-
-	var border_right = border_left.duplicate()
-	border_right.position = Vector3(x_max, opening_center.y, 1.8)
-	root_node.add_child(border_right)
-
-	return root_node
-
-# D — NARROW PASS (Rare high-pressure wall with a tight opening: 5.5 x 3.2)
-func _create_narrow_pass(opening_center: Vector2, opening_size: Vector2 = Vector2(5.5, 3.2)) -> Node3D:
-	var root_node = Node3D.new()
-	root_node.name = "NarrowPass"
-
-	var total_w = tunnel_radius * 2.2
-	var total_h = tunnel_radius * 2.2
-	var depth = 4.0
-
-	var x_min = opening_center.x - (opening_size.x * 0.5)
-	var x_max = opening_center.x + (opening_size.x * 0.5)
-	var y_min = opening_center.y - (opening_size.y * 0.5)
-	var y_max = opening_center.y + (opening_size.y * 0.5)
-
-	var left_w = x_min - (-total_w * 0.5)
-	var right_w = (total_w * 0.5) - x_max
-	var bot_h = y_min - (-total_h * 0.5)
-	var top_h = (total_h * 0.5) - y_max
-
-	if left_w > 0.1:
-		var left_mesh = BoxMesh.new()
-		left_mesh.size = Vector3(left_w, total_h, depth)
-		left_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = left_mesh
-		inst.position = Vector3(-total_w * 0.5 + left_w * 0.5, 0, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(left_mesh.size, inst.position))
-
-	if right_w > 0.1:
-		var right_mesh = BoxMesh.new()
-		right_mesh.size = Vector3(right_w, total_h, depth)
-		right_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = right_mesh
-		inst.position = Vector3(total_w * 0.5 - right_w * 0.5, 0, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(right_mesh.size, inst.position))
-
-	if top_h > 0.1:
-		var top_mesh = BoxMesh.new()
-		top_mesh.size = Vector3(opening_size.x, top_h, depth)
-		top_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = top_mesh
-		inst.position = Vector3(opening_center.x, total_h * 0.5 - top_h * 0.5, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(top_mesh.size, inst.position))
-
-	if bot_h > 0.1:
-		var bot_mesh = BoxMesh.new()
-		bot_mesh.size = Vector3(opening_size.x, bot_h, depth)
-		bot_mesh.material = mat_obstacle_body
-		var inst = MeshInstance3D.new()
-		inst.mesh = bot_mesh
-		inst.position = Vector3(opening_center.x, -total_h * 0.5 + bot_h * 0.5, 0)
-		root_node.add_child(inst)
-		root_node.add_child(_create_hazard_area(bot_mesh.size, inst.position))
-
-	# High-Intensity Beacon Box
-	var border_top = MeshInstance3D.new()
-	var b_mesh_h = BoxMesh.new()
-	b_mesh_h.size = Vector3(opening_size.x + 0.4, 0.4, 0.5)
-	b_mesh_h.material = mat_hazard_yellow
-	border_top.mesh = b_mesh_h
-	border_top.position = Vector3(opening_center.x, y_max, 2.1)
-	root_node.add_child(border_top)
-
-	var border_bot = border_top.duplicate()
-	border_bot.position = Vector3(opening_center.x, y_min, 2.1)
-	root_node.add_child(border_bot)
-
-	var border_left = MeshInstance3D.new()
-	var b_mesh_v = BoxMesh.new()
-	b_mesh_v.size = Vector3(0.4, opening_size.y + 0.4, 0.5)
-	b_mesh_v.material = mat_hazard_yellow
-	border_left.mesh = b_mesh_v
-	border_left.position = Vector3(x_min, opening_center.y, 2.1)
-	root_node.add_child(border_left)
-
-	var border_right = border_left.duplicate()
-	border_right.position = Vector3(x_max, opening_center.y, 2.1)
-	root_node.add_child(border_right)
-
-	return root_node
-
-# E — DOUBLE VERTICAL PILLAR / CENTRAL LANE (New Cut 0C Family)
-# Two full-height vertical pillars connecting ceiling & floor, leaving an authored central lane
-func _create_double_pillar(corridor_width: float = 7.0) -> Node3D:
-	var root_node = Node3D.new()
-	root_node.name = "DoublePillar"
-
-	var total_w = tunnel_radius * 2.1
-	var beam_height = tunnel_radius * 2.1
-	var depth = 3.5
-
-	var pillar_w = (total_w - corridor_width) * 0.5
-	var left_center_x = -corridor_width * 0.5 - pillar_w * 0.5
-	var right_center_x = corridor_width * 0.5 + pillar_w * 0.5
-
-	# Left Pillar
-	var left_body = MeshInstance3D.new()
-	var box_l = BoxMesh.new()
-	box_l.size = Vector3(pillar_w, beam_height, depth)
-	box_l.material = mat_obstacle_body
-	left_body.mesh = box_l
-	left_body.position = Vector3(left_center_x, 0, 0)
-	root_node.add_child(left_body)
-	root_node.add_child(_create_hazard_area(box_l.size, left_body.position))
-
-	# Right Pillar
-	var right_body = MeshInstance3D.new()
-	var box_r = BoxMesh.new()
-	box_r.size = Vector3(pillar_w, beam_height, depth)
-	box_r.material = mat_obstacle_body
-	right_body.mesh = box_r
-	right_body.position = Vector3(right_center_x, 0, 0)
-	root_node.add_child(right_body)
-	root_node.add_child(_create_hazard_area(box_r.size, right_body.position))
-
-	# Emissive Warning Strips defining the central lane
-	var edge_l = MeshInstance3D.new()
-	var e_mesh = BoxMesh.new()
-	e_mesh.size = Vector3(0.35, beam_height, 0.4)
-	e_mesh.material = mat_hazard_red
-	edge_l.mesh = e_mesh
-	edge_l.position = Vector3(-corridor_width * 0.5, 0, 1.8)
-	root_node.add_child(edge_l)
-
-	var edge_r = edge_l.duplicate()
-	edge_r.position = Vector3(corridor_width * 0.5, 0, 1.8)
-	root_node.add_child(edge_r)
-
-	return root_node
-
-# ==============================================================================
-# DETERMINISTIC EXTENDED SEQUENCE
-# ==============================================================================
-
-func _build_authored_sequence() -> void:
-	# Sequence layout across the 880.0 unit cycle:
-	# 1. Straight: V_BEAM (Right) at offset 0.0
-	# 2. Straight: DOUBLE_PILLAR at offset 60.0
-	# 3. FALSE LEFT CURVE from 120.0 to 260.0 (No hazards in apex)
-	# 4. Straight: H_BEAM High (Pass Below) at offset 280.0
-	# 5. FALSE RIGHT CURVE from 340.0 to 480.0 (No hazards in apex)
-	# 6. Straight: H_BEAM Mid (Pass Above/Below) at offset 500.0
-	# 7. STRUCTURAL TWIST from 560.0 to 700.0 (accent zone)
-	# 8. Straight: NARROW PASS (Upper-Left) at offset 740.0
-	# 9. Long straight recovery to 880.0 -> Cycle repeats.
-	var sequence_defs = [
-		{"type": "V_BEAM", "x": 5.5, "offset": 40.0},
-		{"type": "DOUBLE_PILLAR", "corridor": 7.0, "offset": 100.0},
-		{"type": "H_BEAM", "y": 3.8, "offset": 280.0},
-		{"type": "H_BEAM", "y": 0.0, "offset": 500.0},
-		{"type": "NARROW_PASS", "center": Vector2(-3.5, 1.5), "size": Vector2(5.5, 3.2), "offset": 740.0}
-	]
-
-	for i in range(sequence_defs.size()):
-		var def = sequence_defs[i]
-		var hazard_node: Node3D = null
-		
-		match def["type"]:
-			"V_BEAM":
-				hazard_node = _create_vertical_beam(def["x"])
-			"DOUBLE_PILLAR":
-				hazard_node = _create_double_pillar(def["corridor"])
-			"H_BEAM":
-				hazard_node = _create_horizontal_beam(def["y"])
-			"NARROW_PASS":
-				hazard_node = _create_narrow_pass(def["center"], def["size"])
-
-		if hazard_node:
-			hazard_node.name = "%s_%d" % [def["type"], i]
-			hazard_container.add_child(hazard_node)
-			
-			var elem = MovingHazard.new()
-			elem.node = hazard_node
-			elem.offset_in_seq = def["offset"]
-			moving_hazards.append(elem)
-
-func _build_pulse() -> void:
-	# Annular Energy Wavefront: Cylinder mesh band along the tunnel perimeter
-	var pulse_mesh = MeshInstance3D.new()
-	pulse_mesh.name = "PulseRingMesh"
-	
-	var cyl = CylinderMesh.new()
-	cyl.top_radius = tunnel_radius
-	cyl.bottom_radius = tunnel_radius
-	cyl.height = 40.0 # longitudinal extent of the pulse wavefront
-	cyl.radial_segments = 32
-	cyl.rings = 1
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	cyl.material = mat_pulse
-	
-	pulse_mesh.mesh = cyl
-	pulse_mesh.rotation.x = deg_to_rad(90.0)
-	
-	pulse_root = Node3D.new()
-	pulse_root.name = "PulseRing"
-	pulse_root.add_child(pulse_mesh)
-	pulse_root.visible = false
-	add_child(pulse_root)
-	if world_env and world_env.environment:
-		_glow_base = world_env.environment.glow_intensity
-
-func fire_pulse() -> void:
-	pulse_active = true
-	_pulse_fading = false
-	pulse_z = pulse_spawn_z
-	_pulse_prev_z = pulse_z
-	if mat_pulse:
-		mat_pulse.set_shader_parameter("fade", 1.0)
-		mat_pulse.set_shader_parameter("pulse_z", pulse_z)
-	if mat_hull_wall:
-		mat_hull_wall.set_shader_parameter("pulse_z", pulse_z)
-	if pulse_root:
-		pulse_root.visible = true
-
-func _process_pulse(delta: float) -> void:
-	if not pulse_active or not pulse_root:
+func _apply_conduit_params() -> void:
+	if not mat_reference_heavy_oval_industrial:
 		return
-	_pulse_prev_z = pulse_z
-	pulse_z += pulse_speed * delta
+	for conduit in CONDUIT_PARAM_NAMES.keys():
+		var names = CONDUIT_PARAM_NAMES[conduit]
+		mat_reference_heavy_oval_industrial.set_shader_parameter(names.angle, conduit_angles[conduit])
+		mat_reference_heavy_oval_industrial.set_shader_parameter(names.width, conduit_widths[conduit])
 
-	# Treadmill + mount artery deformation: same false curves / twist as tunnel segments
-	var def := sample_deformation_at_world_z(pulse_z)
-	pulse_root.position = Vector3(def["offset_x"], 0.0, pulse_z)
-	pulse_root.rotation.z = def["twist_rad"]
+func _apply_curve_twist() -> void:
+	if mat_reference_heavy_oval_industrial:
+		mat_reference_heavy_oval_industrial.set_shader_parameter("curve_mode", int(curve_mode))
+		mat_reference_heavy_oval_industrial.set_shader_parameter("twist_mode", int(twist_mode))
 
-	# Pass pulse_z to raymarched hull and pulse ring shaders
-	if mat_hull_wall:
-		mat_hull_wall.set_shader_parameter("pulse_z", pulse_z)
-	if mat_pulse:
-		mat_pulse.set_shader_parameter("pulse_z", pulse_z)
+func _apply_shader_mode() -> void:
+	if not fullscreen_quad:
+		return
+	if not study_reference_mode:
+		fullscreen_quad.material_override = mat_raymarch_hull
+	elif not reference_geometry_oval:
+		fullscreen_quad.material_override = mat_reference_heavy
+	elif industrial_pass_enabled:
+		fullscreen_quad.material_override = mat_reference_heavy_oval_industrial
+	else:
+		fullscreen_quad.material_override = mat_reference_heavy_oval
 
-	# Cruce del plano de SAM (Z=0) -> WHOOM wall flash & glow kick
-	if _pulse_prev_z < 0.0 and pulse_z >= 0.0:
-		_whoom_wall_flash()
+func _apply_step_preset() -> void:
+	var steps = STEP_PRESETS[current_step_preset_idx]
+	if mat_raymarch_hull:
+		mat_raymarch_hull.set_shader_parameter("max_steps", steps)
+		mat_raymarch_hull.set_shader_parameter("travel_speed", tunnel_speed)
+	frame_time_samples.clear()
+	sample_count = 0
 
-	# Cruce del plano de cámara -> muere detrás
-	var cam_z = camera.global_position.z if camera else 12.0
-	if _pulse_prev_z < cam_z and pulse_z >= cam_z:
-		_pulse_fading = true
+func _apply_deformation_flags() -> void:
+	if mat_raymarch_hull:
+		mat_raymarch_hull.set_shader_parameter("bend_enabled", bend_enabled)
+		mat_raymarch_hull.set_shader_parameter("twist_enabled", twist_enabled)
 
-	if _pulse_fading and mat_pulse:
-		var f := float(mat_pulse.get_shader_parameter("fade"))
-		f = maxf(0.0, f - delta / pulse_fade_time)
-		mat_pulse.set_shader_parameter("fade", f)
-		if f <= 0.0:
-			pulse_active = false
-			pulse_root.visible = false
-			if mat_hull_wall:
-				mat_hull_wall.set_shader_parameter("pulse_z", -999.0)
+func _apply_energy_preset() -> void:
+	if mat_raymarch_hull:
+		mat_raymarch_hull.set_shader_parameter("energy_mode", int(current_energy_preset))
+	frame_time_samples.clear()
+	sample_count = 0
 
-	if pulse_z > pulse_despawn_z:
-		pulse_active = false
-		pulse_root.visible = false
-		if mat_hull_wall:
-			mat_hull_wall.set_shader_parameter("pulse_z", -999.0)
+func cycle_energy_preset() -> void:
+	match current_energy_preset:
+		EnergyPreset.SUBTLE:
+			current_energy_preset = EnergyPreset.BALANCED
+		EnergyPreset.BALANCED:
+			current_energy_preset = EnergyPreset.NUCLEAR
+		EnergyPreset.NUCLEAR:
+			current_energy_preset = EnergyPreset.SUBTLE
+	_apply_energy_preset()
 
-func _whoom_wall_flash() -> void:
-	# Reacción del raymarched tunnel hull (uniform pulse_flash) durante el cruce
-	if mat_hull_wall is ShaderMaterial:
-		var tw := create_tween()
-		tw.tween_method(_set_wall_pulse, 0.0, pulse_wall_flash, 0.06)
-		tw.tween_method(_set_wall_pulse, pulse_wall_flash, 0.0, 0.45)
-	if pulse_glow_kick and world_env and world_env.environment:
-		var tw2 := create_tween()
-		tw2.tween_method(_set_glow, _glow_base, _glow_base + 0.45, 0.08)
-		tw2.tween_method(_set_glow, _glow_base + 0.45, _glow_base, 0.35)
-
-func _set_wall_pulse(v: float) -> void:
-	if mat_hull_wall is ShaderMaterial:
-		mat_hull_wall.set_shader_parameter("pulse_flash", v)
-
-func _set_glow(v: float) -> void:
-	if world_env and world_env.environment:
-		world_env.environment.glow_intensity = v
-
-func _setup_player() -> void:
-	if player_ship:
-		player_ship.position = Vector3(0.0, -2.0, 0.0)
-		player_ship.begin_engine_entrance()
-		if player_ship.current_visual and "particles_enabled" in player_ship.current_visual:
-			player_ship.current_visual.particles_enabled = true
+func _update_hazard_visibility() -> void:
+	if hazard_container:
+		hazard_container.visible = show_hazards
+	if tunnel_container:
+		tunnel_container.visible = false # Geometric greybox tunnel hidden to judge raymarch hull
 
 func _process(delta: float) -> void:
-	# 1. Update Global Longitudinal Scroll Distances (frozen during STATIC bisection)
-	if bisection_mode != BisectionMode.BASELINE_A_STATIC:
-		env_scroll_z += tunnel_speed * delta
-		hazard_scroll_z += hazard_speed * delta
+	# 1. Sample frame timing
+	_record_frame_sample(delta)
+	
+	# 2. Update HUD
+	_update_ui(delta)
 
-	# 2. Update Tunnel Segments (Deformation, Lateral Offset, Twist, Longitudinal Scroll)
-	var total_span = DESPAWN_Z - SPAWN_Z
-	for elem in moving_segments:
-		var raw_z = elem.base_z if bisection_mode == BisectionMode.BASELINE_A_STATIC else (SPAWN_Z + fposmod(elem.base_z - SPAWN_Z + env_scroll_z, total_span))
-		var def = sample_deformation_at_world_z(raw_z)
+func _record_frame_sample(delta: float) -> void:
+	if frame_time_samples.size() < SAMPLE_BUFFER_SIZE:
+		frame_time_samples.append(delta)
+	else:
+		frame_time_samples[sample_insert_idx] = delta
+		sample_insert_idx = (sample_insert_idx + 1) % SAMPLE_BUFFER_SIZE
+	sample_count = frame_time_samples.size()
+
+func get_benchmark_metrics() -> Dictionary:
+	var steps = STEP_PRESETS[current_step_preset_idx]
+	if frame_time_samples.size() == 0:
+		return {
+			"steps": steps,
+			"avg_fps": 0.0,
+			"avg_frame_ms": 0.0,
+			"min_frame_ms": 0.0,
+			"max_frame_ms": 0.0,
+			"cpu_process_ms": 0.0,
+			"resolution": get_viewport().size
+		}
 		
-		elem.node.position = Vector3(def["offset_x"], 0.0, raw_z)
-		elem.node.rotation.z = def["twist_rad"]
-
-	# 3. Update Hazards (Travel towards +Z at hazard_speed approaching PlayerShip at Z=0)
-	for elem in moving_hazards:
-		var cycle_dist = fposmod(hazard_scroll_z - elem.offset_in_seq - DESPAWN_Z, CYCLE_LENGTH)
-		var hazard_z = DESPAWN_Z - CYCLE_LENGTH + cycle_dist
-		elem.node.position.z = hazard_z
-		# Note: Hazards stay strictly in canonical gameplay space (X/Y unchanged)
-		# ensuring 100% fair and consistent player collision.
-
-	# 4. Update Energy Pulse Prototype
-	_process_pulse(delta)
+	var total_time = 0.0
+	var min_dt = 9999.0
+	var max_dt = 0.0
+	for dt in frame_time_samples:
+		total_time += dt
+		if dt < min_dt: min_dt = dt
+		if dt > max_dt: max_dt = dt
+		
+	var avg_dt = total_time / float(frame_time_samples.size())
+	var avg_fps = 1.0 / avg_dt if avg_dt > 0.00001 else 0.0
+	var cpu_process_sec = Performance.get_monitor(Performance.TIME_PROCESS)
+	
+	return {
+		"steps": steps,
+		"avg_fps": avg_fps,
+		"avg_frame_ms": avg_dt * 1000.0,
+		"min_frame_ms": min_dt * 1000.0,
+		"max_frame_ms": max_dt * 1000.0,
+		"cpu_process_ms": cpu_process_sec * 1000.0,
+		"resolution": get_viewport().size
+	}
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		# Fire Energy Pulse (Key [P])
-		if event.keycode == KEY_P:
-			fire_pulse()
-			_update_ui()
-		# Toggle Raymarch Quality Level (Key [Q])
-		elif event.keycode == KEY_Q:
-			quality_level = 1 if quality_level == 0 else 0
-			if mat_hull_wall:
-				mat_hull_wall.set_shader_parameter("quality_level", quality_level)
-			_update_ui()
-		# Bisection Mode Cycle (Key [B])
-		elif event.keycode == KEY_B:
-			var next_mode = (int(bisection_mode) + 1) % 5
-			bisection_mode = next_mode as BisectionMode
-			_update_ui()
-		# Tunnel Speed Presets
-		elif event.keycode == KEY_1:
-			current_preset_idx = 0
-			tunnel_speed = tunnel_speed_presets[current_preset_idx]
-			_update_ui()
+		# Step Presets: [1] 32, [2] 48 (Default), [3] 64
+		if event.keycode == KEY_1:
+			current_step_preset_idx = 0 # 32 steps
+			_apply_step_preset()
 		elif event.keycode == KEY_2:
-			current_preset_idx = 1
-			tunnel_speed = tunnel_speed_presets[current_preset_idx]
-			_update_ui()
+			current_step_preset_idx = 1 # 48 steps (DEFAULT)
+			_apply_step_preset()
 		elif event.keycode == KEY_3:
-			current_preset_idx = 2
-			tunnel_speed = tunnel_speed_presets[current_preset_idx]
-			_update_ui()
-		elif event.keycode == KEY_4:
-			current_preset_idx = 3
-			tunnel_speed = tunnel_speed_presets[current_preset_idx]
-			_update_ui()
-		# Tunnel Speed Fine Tuning
-		elif event.keycode == KEY_EQUAL or event.keycode == KEY_KP_ADD:
-			tunnel_speed = clampf(tunnel_speed + 10.0, 10.0, 240.0)
-			_update_ui()
-		elif event.keycode == KEY_MINUS or event.keycode == KEY_KP_SUBTRACT:
-			tunnel_speed = clampf(tunnel_speed - 10.0, 10.0, 240.0)
-			_update_ui()
-		# Hazard Speed Tuning (Keys [ / ] or 7 / 8)
-		elif event.keycode == KEY_BRACKETRIGHT or event.keycode == KEY_8:
-			hazard_speed = clampf(hazard_speed + 10.0, 10.0, 300.0)
-			_update_ui()
-		elif event.keycode == KEY_BRACKETLEFT or event.keycode == KEY_7:
-			hazard_speed = clampf(hazard_speed - 10.0, 10.0, 300.0)
-			_update_ui()
-		# Toggle Strong Twist Mode (Key [T])
+			current_step_preset_idx = 2 # 64 steps
+			_apply_step_preset()
+		# Energy Preset Cycle ([C])
+		elif event.keycode == KEY_C:
+			cycle_energy_preset()
+		# Bend Toggle ([B])
+		elif event.keycode == KEY_B:
+			bend_enabled = not bend_enabled
+			_apply_deformation_flags()
+		# Twist Toggle ([T])
 		elif event.keycode == KEY_T:
-			strong_twist_mode = not strong_twist_mode
-			_update_ui()
-		# Reset Run / Ship (Key [R])
-		elif event.keycode == KEY_R:
-			if player_ship:
-				player_ship.reset_for_new_run()
-			_update_ui()
+			twist_enabled = not twist_enabled
+			_apply_deformation_flags()
+		# VSync Toggle ([V])
+		elif event.keycode == KEY_V:
+			vsync_enabled = not vsync_enabled
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
+			frame_time_samples.clear()
+		# Hazards Toggle ([H])
+		elif event.keycode == KEY_H:
+			show_hazards = not show_hazards
+			_update_hazard_visibility()
+		# Study Reference Toggle ([G])
+		elif event.keycode == KEY_G:
+			study_reference_mode = not study_reference_mode
+			_apply_shader_mode()
+		# Study Reference Geometry Toggle ([O], only while Study Reference is active)
+		elif event.keycode == KEY_O and study_reference_mode:
+			reference_geometry_oval = not reference_geometry_oval
+			_apply_shader_mode()
+		# Industrial Color Pass Toggle ([I], only while Study Reference + Oval are active)
+		elif event.keycode == KEY_I and study_reference_mode and reference_geometry_oval:
+			industrial_pass_enabled = not industrial_pass_enabled
+			_apply_shader_mode()
+		# Curve Mode Cycle ([K]: Straight -> Left -> Right -> Straight, only while the industrial pass is active)
+		elif event.keycode == KEY_K and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			curve_mode = ((curve_mode + 1) % 3) as CurveMode
+			_apply_curve_twist()
+		# Twist Mode Cycle ([J]: Off -> Moderate -> Strong -> Off, only while the industrial pass is active)
+		elif event.keycode == KEY_J and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			twist_mode = ((twist_mode + 1) % 3) as TwistMode
+			_apply_curve_twist()
+		# Manual Conduit Selection ([4-7], only while the industrial pass is active)
+		elif event.keycode == KEY_4 and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			selected_conduit = Conduit.MAGENTA
+		elif event.keycode == KEY_5 and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			selected_conduit = Conduit.ORANGE
+		elif event.keycode == KEY_6 and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			selected_conduit = Conduit.CYAN
+		elif event.keycode == KEY_7 and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			selected_conduit = Conduit.GREEN
+		# Manual Conduit Angle Nudge ([Left/Right], only while the industrial pass is active)
+		elif event.keycode == KEY_LEFT and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			conduit_angles[selected_conduit] = wrapf(conduit_angles[selected_conduit] - CONDUIT_ANGLE_STEP, -PI, PI)
+			_apply_conduit_params()
+		elif event.keycode == KEY_RIGHT and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			conduit_angles[selected_conduit] = wrapf(conduit_angles[selected_conduit] + CONDUIT_ANGLE_STEP, -PI, PI)
+			_apply_conduit_params()
+		# Manual Conduit Width Nudge ([Up/Down], only while the industrial pass is active)
+		elif event.keycode == KEY_UP and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			conduit_widths[selected_conduit] = clampf(conduit_widths[selected_conduit] + CONDUIT_WIDTH_STEP, CONDUIT_WIDTH_MIN, CONDUIT_WIDTH_MAX)
+			_apply_conduit_params()
+		elif event.keycode == KEY_DOWN and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			conduit_widths[selected_conduit] = clampf(conduit_widths[selected_conduit] - CONDUIT_WIDTH_STEP, CONDUIT_WIDTH_MIN, CONDUIT_WIDTH_MAX)
+			_apply_conduit_params()
+		# Snapshot ([R] or [Space])
+		elif event.keycode == KEY_R or event.keycode == KEY_SPACE:
+			print_snapshot()
 
-func _update_ui() -> void:
-	if info_label:
-		var hull_str = "%d/%d" % [player_ship.current_hull, player_ship.max_hull] if player_ship else "3/3"
-		var shield_str = "ACTIVE" if (player_ship and player_ship.is_shield_active) else "DOWN"
-		var twist_str = "STRONG (360°)" if strong_twist_mode else "STANDARD (65°)"
-		var mode_names = ["COMBINED 0C", "BASELINE A (STATIC)", "BASELINE B (STRAIGHT)", "BASELINE C (CURVE ONLY)", "BASELINE D (TWIST ONLY)"]
-		var mode_str = mode_names[int(bisection_mode)]
-		var pulse_str = "FLYING (Z=%.1f)" % pulse_z if pulse_active else "READY"
-		var quality_str = "24-STEP (DESKTOP)" if quality_level == 0 else "12-STEP (FALLBACK)"
-		info_label.text = "FORTRESS CUT 0E: RAYMARCHED HULL + ANNULAR PULSE SPIKE\n" \
+func get_curve_mode_name() -> String:
+	match curve_mode:
+		CurveMode.STRAIGHT: return "STRAIGHT"
+		CurveMode.LEFT: return "LEFT"
+		CurveMode.RIGHT: return "RIGHT"
+	return "UNKNOWN"
+
+func get_twist_mode_name() -> String:
+	match twist_mode:
+		TwistMode.OFF: return "OFF"
+		TwistMode.MODERATE: return "MODERATE"
+		TwistMode.STRONG: return "STRONG"
+	return "UNKNOWN"
+
+func get_energy_preset_name() -> String:
+	match current_energy_preset:
+		EnergyPreset.SUBTLE:
+			return "SUBTLE (Dark Baseline)"
+		EnergyPreset.BALANCED:
+			return "BALANCED (Production Target Candidate)"
+		EnergyPreset.NUCLEAR:
+			return "NUCLEAR (Exaggerated Upper Bound)"
+	return "UNKNOWN"
+
+func print_snapshot() -> void:
+	var m = get_benchmark_metrics()
+	var vsync_str = "ON" if vsync_enabled else "OFF (Uncapped)"
+	print("\n========================================================")
+	print("FORTRESS HULL VISUAL SPIKE SNAPSHOT (CUT 0F)")
+	print("========================================================")
+	print("  STEPS:             %d %s" % [m.steps, "(DEFAULT TARGET)" if m.steps == 48 else ""])
+	print("  ENERGY [C]:        %s" % get_energy_preset_name())
+	print("  SPEED:             %.1f u/s" % tunnel_speed)
+	print("  BENDS [B]:         %s" % ("ENABLED" if bend_enabled else "DISABLED"))
+	print("  TWIST [T]:         %s" % ("ENABLED" if twist_enabled else "DISABLED"))
+	print("  RESOLUTION:        %dx%d" % [m.resolution.x, m.resolution.y])
+	print("  VSYNC:             %s" % vsync_str)
+	print("  AVG FPS:           %.2f FPS" % m.avg_fps)
+	print("  AVG FRAME TIME:    %.2f ms" % m.avg_frame_ms)
+	print("  FRAME TIME RANGE:  %.2f ms (Min) - %.2f ms (Max)" % [m.min_frame_ms, m.max_frame_ms])
+	print("  CPU PROCESS TIME:  %.3f ms" % m.cpu_process_ms)
+	print("  SHADER [G]:        %s" % ("STUDY REFERENCE (mirror-box)" if study_reference_mode else "FORTRESS HULL (canonical)"))
+	if study_reference_mode:
+		print("  GEOMETRY [O]:      %s" % ("OVAL" if reference_geometry_oval else "RECTANGULAR"))
+		if reference_geometry_oval:
+			print("  INDUSTRIAL [I]:    %s" % ("CYAN / MAGENTA / ORANGE / GREEN" if industrial_pass_enabled else "OFF"))
+			if industrial_pass_enabled:
+				var label = CONDUIT_PARAM_NAMES[selected_conduit].label
+				print("  SELECTED CONDUIT:  %s  [4-7 Select]" % label)
+				print("  ANGLE/POSITION:    %.3f rad  [Left/Right]" % conduit_angles[selected_conduit])
+				print("  INSET/OFFSET:      %.3f width  [Up/Down]" % conduit_widths[selected_conduit])
+				print("  CURVE [K]:         %s" % get_curve_mode_name())
+				print("  TWIST [J]:         %s" % get_twist_mode_name())
+	print("========================================================\n")
+
+func _update_ui(delta: float) -> void:
+	if not info_label:
+		return
+		
+	var m = get_benchmark_metrics()
+	var vsync_str = "ENABLED" if vsync_enabled else "DISABLED (Uncapped)"
+
+	if study_reference_mode:
+		var geometry_str = "OVAL" if reference_geometry_oval else "RECTANGULAR"
+		var industrial_line = ""
+		var industrial_controls = ""
+		var conduit_editor_line = ""
+		if reference_geometry_oval:
+			var industrial_str = "CYAN / MAGENTA / ORANGE / GREEN" if industrial_pass_enabled else "OFF"
+			industrial_line = "INDUSTRIAL PASS: %s  [I] Toggle\n" % industrial_str
+			industrial_controls = " | [I] Industrial Pass"
+			if industrial_pass_enabled:
+				var label = CONDUIT_PARAM_NAMES[selected_conduit].label
+				conduit_editor_line = "SELECTED CONDUIT: %s  [4-7 Select]\n" % label \
+					+ "ANGLE/POSITION: %.3f rad  [Left/Right]  |  INSET/OFFSET: %.3f width  [Up/Down]\n" % [conduit_angles[selected_conduit], conduit_widths[selected_conduit]] \
+					+ "CURVE: %s  [K] Cycle  |  TWIST: %s  [J] Cycle\n" % [get_curve_mode_name(), get_twist_mode_name()]
+				industrial_controls += " | [4-7] Select Conduit | [Arrows] Position | [K] Curve | [J] Twist"
+		info_label.text = "STUDY REFERENCE — PORTED MIRROR-BOX SHADER (NOT PRODUCTION HULL)\n" \
+			+ "======================================================================\n" \
+			+ "SHADER [G]:        STUDY REFERENCE  |  VSYNC [V]: %s\n" % vsync_str \
+			+ "STUDY REFERENCE GEOMETRY: %s  [O] Rectangular/Oval\n" % geometry_str \
+			+ industrial_line \
+			+ conduit_editor_line \
 			+ "----------------------------------------------------------------------\n" \
-			+ "CONTROLS: WASD to Fly | SHIFT/E: Roll | [P]: Pulse (%s) | [Q]: %s\n" % [pulse_str, quality_str] \
-			+ "MODES: [B] Bisection (%s) | [T] Twist (%s) | SPEED: %.1f u/s\n" % [mode_str, twist_str, tunnel_speed] \
-			+ "SURVIVAL: Shield: %s | Hull: %s | Reset: [R]\n" % [shield_str, hull_str] \
-			+ "RHYTHM: Straight -> Double Pillar -> Left Curve -> Straight -> Right Curve -> Straight -> Twist -> Narrow Pass"
+			+ "AVG FPS:           %.1f FPS  (Sample Window: ~%d frames)\n" % [m.avg_fps, sample_count] \
+			+ "AVG FRAME TIME:    %.2f ms  [Min: %.2f ms | Max: %.2f ms]\n" % [m.avg_frame_ms, m.min_frame_ms, m.max_frame_ms] \
+			+ "CPU PROCESS TIME:  %.3f ms\n" % m.cpu_process_ms \
+			+ "----------------------------------------------------------------------\n" \
+			+ "CONTROLS: [G] Back to Fortress Hull | [O] Rectangular/Oval%s | [V] VSync | [R/Space] Snapshot" % industrial_controls
+		return
+
+	var steps_str = "%d (DEFAULT PRODUCTION TARGET)" % m.steps if m.steps == 48 else ("%d (Fallback)" % m.steps if m.steps == 32 else "%d (High Quality)" % m.steps)
+
+	info_label.text = "FORTRESS HULL VISUAL SPIKE (CUT 0F)\n" \
+		+ "======================================================================\n" \
+		+ "STEPS [1-3]:       %s\n" % steps_str \
+		+ "CHROME/ENERGY [C]: %s\n" % get_energy_preset_name() \
+		+ "BENDS [B]:         %s  |  TWIST [T]: %s\n" % ["ENABLED" if bend_enabled else "DISABLED", "ENABLED" if twist_enabled else "DISABLED"] \
+		+ "TRAVEL SPEED:      %.1f u/s (Canonical Fortress)\n" % tunnel_speed \
+		+ "VSYNC [V]:         %s  |  HAZARDS [H]: %s\n" % [vsync_str, "VISIBLE" if show_hazards else "HIDDEN (Hull isolated)"] \
+		+ "----------------------------------------------------------------------\n" \
+		+ "AVG FPS:           %.1f FPS  (Sample Window: ~%d frames)\n" % [m.avg_fps, sample_count] \
+		+ "AVG FRAME TIME:    %.2f ms  [Min: %.2f ms | Max: %.2f ms]\n" % [m.avg_frame_ms, m.min_frame_ms, m.max_frame_ms] \
+		+ "CPU PROCESS TIME:  %.3f ms\n" % m.cpu_process_ms \
+		+ "----------------------------------------------------------------------\n" \
+		+ "CONTROLS: [1] 32 | [2] 48 (Default) | [3] 64 | [C] Cycle Subtle/Balanced/Nuclear\n" \
+		+ "          [B] Bends | [T] Twist | [V] VSync | [H] Hazards | [G] Study Ref | [R/Space] Snapshot"

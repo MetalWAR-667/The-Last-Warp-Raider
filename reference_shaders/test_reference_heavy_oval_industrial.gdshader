@@ -1,0 +1,201 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled;
+
+// ==============================================================================
+// STUDY EXPERIMENT — "GEOMETRIC BASTARDS INDUSTRIAL COLOR PASS"
+// + CURVE / TWIST CONDUIT VALIDATION
+//
+// Adds a small number of large longitudinal conduits (industrial pipes/tubes)
+// as a VISUAL LAYER on top of the validated OVAL mirror-box reference, plus a
+// shader-space false-curve / structural-twist deformation shared by the oval
+// hull AND the conduits. The oval loop below (structurally identical to
+// test_reference_heavy_oval.gdshader through the `O = tanh(...)` line) keeps
+// the same ~100 fixed iterations, same accumulation formula, same oval
+// geometry (q /= length(vec2(q.x/OVAL_RX, q.y/OVAL_RY))), same tanh
+// compression -- curve/twist only pre-transform the sample point `z` feeds
+// into those unchanged formulas each iteration (see CURVE + TWIST below).
+//
+// The conduits are computed AFTER the loop, from values it already produced
+// (z, q, t) — no new loop, no per-iteration changes beyond the deformation,
+// no SDF/pipe framework. Pipeline, as specified:
+//     COLORED CONDUITS -> ALIEN CHROME ENVIRONMENT -> COLOR CONTAMINATION
+// i.e. the chrome image forms completely via the existing accumulation +
+// tanh, and the conduit color is ADDED on top of that finished image, then
+// the whole thing is clamped once for ALBEDO.
+//
+// THE HACK: `z` is a per-pixel ray direction. Its oval-weighted angle
+// atan(z.y/OVAL_RY, z.x/OVAL_RX) is exactly the same "which wall angle is
+// this pixel looking at" quantity the oval fold itself uses. A conduit is
+// just: "small angular window around a fixed wall angle, bright and
+// colored." Because it's a function of ray ANGLE only, it automatically
+// recedes to the vanishing point and follows the tunnel into depth for
+// free — no pipe mesh, no SDF, no reusable framework.
+//
+// CURVE + TWIST: `z` is bent/rotated in place, once per loop iteration,
+// by an amount that grows smoothly with the accumulated march distance
+// `d` (the same `d` already used for `p = d*z`) BEFORE any of the
+// unchanged formulas run. Every downstream consumer of `z` this
+// iteration (p, m, q, and therefore the oval fold and the panel grid) sees
+// the SAME deformed ray, and since the conduits are computed after the
+// loop from that loop's final `z`, they inherit the exact same deformation
+// the wall ended on — hull and conduits always share one local tunnel
+// frame. STRAIGHT + TWIST OFF => curve_amount = 0, twist_amount = 0 => z is
+// left bit-identical to the undeformed screen ray, reproducing the
+// validated oval exactly.
+// ==============================================================================
+
+const float OVAL_RX = 1.0; // must match test_reference_heavy_oval.gdshader's oval weights —
+const float OVAL_RY = 1.8; // conduits are placed in the SAME oval-weighted angular space.
+
+// --- False curve / structural twist (shader-space only; gameplay coordinates
+// are untouched) ---
+uniform int curve_mode : hint_range(0, 2) = 0; // 0=STRAIGHT, 1=LEFT, 2=RIGHT
+uniform int twist_mode : hint_range(0, 2) = 0; // 0=OFF, 1=MODERATE, 2=STRONG
+
+const float CURVE_FREQ = 0.35;      // how quickly the bend saturates with depth
+const float CURVE_STRENGTH = 0.45;  // max lateral shift of the sample point
+const float TWIST_MODERATE = 0.06;  // radians of rotation per unit of accumulated depth `d`
+const float TWIST_STRONG = 1.6;     // several full turns over the loop's depth range -> visible orbit
+
+vec2 rotate2D(vec2 v, float a) {
+	float ca = cos(a);
+	float sa = sin(a);
+	return vec2(v.x * ca - v.y * sa, v.x * sa + v.y * ca);
+}
+
+// --- Conduit placement (angles in atan2 radians around the oval-weighted ray) ---
+// 4 tubes, manually positionable at runtime by Metal (sandbox [4-7] select,
+// arrow keys nudge). Defaults are the values Metal settled on in the runtime
+// editor.
+// NOTE ON "RADIAL INSET": this shader has no literal radial/depth coordinate
+// per conduit — a conduit's position IS an angle in the oval-weighted ray
+// field (see THE HACK above), so there is nothing else to offset it along
+// without inventing new geometry. WIDTH is exposed instead as the closest
+// real, useful secondary knob (how thick the tube reads).
+uniform float tube_magenta_angle : hint_range(-3.14159, 3.14159) = -1.65; // top
+uniform float tube_orange_angle  : hint_range(-3.14159, 3.14159) = -0.55; // top-right
+uniform float tube_cyan_angle    : hint_range(-3.14159, 3.14159) = 0.55;  // bottom-right
+uniform float tube_green_angle   : hint_range(-3.14159, 3.14159) = 2.65;  // bottom-left (Metal's tuned value)
+
+// Angular half-width of each tube. Purely angle-based, so it naturally gets
+// thicker toward screen edges and converges to a point at the vanishing
+// point, like a real wall-mounted pipe receding into perspective.
+uniform float tube_magenta_width : hint_range(0.02, 0.3) = 0.095;
+uniform float tube_orange_width  : hint_range(0.02, 0.3) = 0.095;
+uniform float tube_cyan_width    : hint_range(0.02, 0.3) = 0.095;
+uniform float tube_green_width   : hint_range(0.02, 0.3) = 0.095;
+
+const vec3 TUBE_MAGENTA = vec3(2.4, 0.10, 3.0); // purple/magenta
+const vec3 TUBE_ORANGE  = vec3(3.2, 1.3, 0.05);
+const vec3 TUBE_CYAN    = vec3(0.05, 2.4, 3.2);
+const vec3 TUBE_GREEN   = vec3(0.15, 3.2, 0.35); // fluorescent green
+
+uniform bool industrial_pass_enabled = true;
+
+// Cylindrical pipe shading: the tube's cross-section is shaded with a cosine
+// lighting profile whose peak is shifted off-center (like a real round pipe
+// lit from one side, not a flat painted stripe) + a thin bright rim at the
+// silhouette edge for a solid object-like boundary + periodic joint/flange
+// bands crossing the pipe (reads as couplers bolted along its length) + a
+// soft glow bleeding onto the surrounding chrome. Also accumulates a
+// "gutter" dimming ring just outside the pipe body into `gutter_accum` so
+// the hull reads as recessed around it, like the tube is inset into the
+// wall rather than floating on it.
+vec3 tube_contribution(float ray_angle, float conduit_angle, float width, vec3 color, float q_z, inout float gutter_accum) {
+	float da_signed = atan(sin(ray_angle - conduit_angle), cos(ray_angle - conduit_angle));
+	float da = abs(da_signed);
+
+	float body = smoothstep(width, width * 0.85, da);
+
+	float lat = clamp(da_signed / width, -1.0, 1.0);
+	float cyl_shade = 0.25 + 0.65 * clamp(cos((lat - 0.35) * 1.55), 0.0, 1.0);
+
+	float rim = smoothstep(width * 0.12, 0.0, abs(da - width)) * 0.5;
+
+	float band_pos = fract(q_z * 0.4);
+	float dist_to_band = min(band_pos, 1.0 - band_pos);
+	float joint = smoothstep(0.09, 0.0, dist_to_band) * 0.9;
+
+	float halo = smoothstep(width * 1.8, width, da) * 0.3;
+
+	gutter_accum += smoothstep(width * 2.2, width, da) * 0.22;
+
+	vec3 body_color = color * body * cyl_shade * (1.0 - joint);
+	vec3 rim_color = vec3(1.0) * (rim * body);
+	vec3 halo_color = color * halo;
+
+	return body_color + rim_color + halo_color;
+}
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+void fragment() {
+	vec2 iRes = VIEWPORT_SIZE;
+	vec2 I = FRAGCOORD.xy;
+	float t = TIME * 0.8;
+
+	float curve_amount = (curve_mode == 1) ? -CURVE_STRENGTH : ((curve_mode == 2) ? CURVE_STRENGTH : 0.0);
+	float twist_amount = (twist_mode == 1) ? TWIST_MODERATE : ((twist_mode == 2) ? TWIST_STRONG : 0.0);
+
+	vec4 O = vec4(0.0);
+	float d = 0.0;
+	float s = 0.0;
+	float m = 0.0;
+	vec3 p, q, z, k;
+	vec4 c = vec4(1.0, 2.0, 3.0, 0.0);
+
+	for (float i = 1.0; i <= 100.0; i += 1.0) {
+		z = normalize(vec3(I + I, 0.0) - vec3(iRes.x, iRes.y, iRes.y));
+
+		// FALSE CURVE + STRUCTURAL TWIST -- see header comment. Bends/rotates
+		// the sample point in place; everything below this line is byte-for-
+		// byte identical to test_reference_heavy_oval.gdshader.
+		vec2 curve_off = vec2(curve_amount * tanh(d * CURVE_FREQ), 0.0);
+		float twist_ang = twist_amount * d;
+		z.xy = rotate2D(z.xy - curve_off, twist_ang);
+
+		p = d * z;
+		m = length(abs(z.xy) + sin(t + t) + 0.01 * length(p - z));
+
+		q = abs(z);
+		q /= length(vec2(q.x / OVAL_RX, q.y / OVAL_RY));
+		k = q;
+
+		q.z += t;
+		p.z -= t;
+
+		s = 0.012 + 0.07 * abs(mix(cos(dot(sin(round(p / 0.9)).yzx, cos(ceil(q / 0.3)))), length(k), 0.1) - i / 100.0);
+		d += s;
+
+		O += sin(0.1 * c + i * 0.4) / s + c * 0.05 / m;
+	}
+
+	O = tanh(O * O * abs(c / dot(cos(t + p), vec3(5.0))) / 80000.0);
+
+	// Shared wall-angle term for conduit placement, built from the loop's
+	// FINAL `z` -- already curved/twisted exactly like the hull's last fold,
+	// so hull and conduits share one local tunnel frame.
+	vec2 ez = vec2(z.x / OVAL_RX, z.y / OVAL_RY);
+	float ray_angle = atan(ez.y, ez.x);
+
+	vec3 industrial = vec3(0.0);
+	float hull_dim = 1.0;
+	if (industrial_pass_enabled) {
+		// Fade out right at the vanishing point so the four tubes don't
+		// collapse into one hot dot at screen center.
+		float center_fade = smoothstep(0.0, 0.12, length(z.xy));
+
+		float gutter = 0.0;
+		industrial += tube_contribution(ray_angle, tube_magenta_angle, tube_magenta_width, TUBE_MAGENTA, q.z, gutter);
+		industrial += tube_contribution(ray_angle, tube_orange_angle,  tube_orange_width,  TUBE_ORANGE,  q.z, gutter);
+		industrial += tube_contribution(ray_angle, tube_cyan_angle,    tube_cyan_width,    TUBE_CYAN,    q.z, gutter);
+		industrial += tube_contribution(ray_angle, tube_green_angle,   tube_green_width,   TUBE_GREEN,   q.z, gutter);
+
+		industrial *= center_fade;
+		hull_dim = clamp(1.0 - gutter * center_fade, 0.0, 1.0);
+	}
+
+	ALBEDO = clamp(O.rgb * hull_dim + industrial, vec3(0.0), vec3(4.0));
+}

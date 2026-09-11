@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://refshadersfortresstunnelsandbox01"]
+
+[ext_resource type="Script" path="res://reference_shaders/fortress_tunnel_sandbox.gd" id="1_controller"]
+[ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="2_font"]
+
+[sub_resource type="Environment" id="Environment_ref"]
+background_mode = 1
+background_color = Color(0.012, 0.015, 0.028, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_info"]
+font = ExtResource("2_font")
+font_size = 14
+font_color = Color(0.9, 0.95, 1, 1)
+
+[node name="FortressTunnelSandboxRef" type="Node3D"]
+script = ExtResource("1_controller")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_ref")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 12)
+current = true
+
+[node name="TunnelContainer" type="Node3D" parent="."]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="CanvasLayer"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 700.0
+offset_bottom = 180.0
+text = "REFERENCE SHADER FORTRESS SANDBOX"
+label_settings = SubResource("LabelSettings_info")
