@@ -29,13 +29,20 @@ func _ready() -> void:
 	if halo_mesh:
 		halo_mesh.material_override = halo_mat
 
-func init_trajectory(start_pos: Vector3, target_pos: Vector3, bullet_speed: float = 38.0) -> void:
+func init_trajectory(start_pos: Vector3, target_pos: Vector3, bullet_speed: float = 38.0, inherited_velocity: Vector3 = Vector3.ZERO) -> void:
 	global_position = start_pos
-	speed = bullet_speed
 	var dir = (target_pos - start_pos).normalized()
-	velocity = dir * speed
-	if dir.length_squared() > 0.001:
-		look_at(start_pos + dir, Vector3.UP)
+	velocity = inherited_velocity + (dir * bullet_speed)
+	speed = velocity.length()
+	if velocity.length_squared() > 0.001:
+		look_at(start_pos + velocity.normalized(), Vector3.UP)
+
+func init_velocity(start_pos: Vector3, initial_velocity: Vector3) -> void:
+	global_position = start_pos
+	velocity = initial_velocity
+	speed = velocity.length()
+	if velocity.length_squared() > 0.001:
+		look_at(start_pos + velocity.normalized(), Vector3.UP)
 
 func _process(delta: float) -> void:
 	global_position += velocity * delta

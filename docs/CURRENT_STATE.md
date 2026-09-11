@@ -1,20 +1,14 @@
 # THE LAST WARP RAIDER --- Current State
 
-**Status date:** 2026-09-10\
+**Status date:** 2026-09-12\
 **Project:** Warp Arcade Jam 2026 entry\
-**Phase:** PRODUCTION POLISH / PRESENTATION & BOOT-FLOW INTEGRATION\
-**Current cut:** BOOT FLOW (Splash → Main Menu → Story Intro → Run Intro) + STAGE 3 VORTEX STABILIZATION + RAY-FAN 3-STATE VISION SYSTEM (INTRODUCED VIA HERO MOMENT 1) + HERO MOMENT 2 WARP FORMATION (STAGE 2 → STAGE 3)\
+**Phase:** FORTRESS RUN / PRODUCTION INTEGRATION\
+**Current cut:** FORTRESS RUN — CUT 0T (DIAGONAL_X SPAWN AUDIT & ANTI-STARVATION GUARD + MUSIC PLAYTEST INTEGRATION: Audited HAZARD generation, added local anti-starvation guard guaranteeing X after max 3 non-X HAZARD setpieces, pre-planned structure state holding for curves, and integrated Fortress music track at 0:00 non-looping with live F3 diagnostics)\
 **Renderer target:** Godot 4 Forward+\
 **Primary delivery:** Desktop\
 **Web/HTML5:** Optional feasibility target, not a design constraint
 
-> The three-stage combat campaign (Cut 6 and sub-cuts) is validated and
-> closed. Work since has been boot-flow presentation (splash/menu/story
-> intro), stage-transition/HUD polish, Stage 3 vortex stabilization, and the
-> RAY-FAN 3-state vision system (OFF / RETINA_PROTECTION / TARGET_VISION),
-> now narratively introduced in-run via Hero Moment 1 rather than only a
-> background dev toggle. **Fortress Run remains BONUS SCOPE** and has not
-> been started — see "Immediate Next Focus" below.
+> Fortress Run encounters operate with continuous combat pressure across independent STRUCTURE and AERIAL tracks. Hazard generation maintains a balanced 3-family pool (VERTICAL ~33%, HORIZONTAL ~33%, DIAGONAL_X ~33%) with an anti-starvation guard (maximum 3 non-X HAZARD setpieces before an X-containing setpiece is forced). Multi-piece setpieces travel at 60 u/s if they contain any DIAGONAL_X, or 160 u/s for pure V/H obstacles, preserving 150-unit spacing. Pending structural setpieces are pre-planned and preserved during curve suppression without rerolling. Fortress background music (`give_back_my_beer_fortress_level_finalcut.wav`) plays once from 0:00 upon entry or reset. Real-time F3 diagnostics track music position, 03:30 final section playtest marker, X starvation counter, next structure composition, and downtime timers. Production mouse aiming, F1 debug shortcut, and deferred Area3D physics destruction fixes are preserved.
 
 ## Design Status
 
@@ -571,6 +565,90 @@ A short, authored, linear, playable tutorial (~30-45s for a normal first-time pl
 - **Presentation (`src/metal_tutorial.gd`/`.tscn`, new):** a bottom-anchored transmission (large action-order label + control-hint label + a small Metal portrait/dialogue panel), reusing the 4 user-authored `assets/Textures/tutorial/metal_avatar_*.png` portraits with a cheap 4-frame retro talk-cycle (avatar_1→2→3→2 at ~7 FPS) and avatar_4 reserved for the final approval beat. Deliberately placed in the previously-unused bottom third of the screen so it never overlaps WAVE/POWER/ROLL (top-left), SCORE (top-right), or the reticle/targeting area (center) -- verified with real screenshots at each lesson.
 - **STAGE 1 VOICE TIMING CORRECTIVE:** `give_back_my_beer.wav` previously played at `_start_stage(STAGE_1_DEEP_SPACE)`'s entry -- up to a full Run Intro (and now tutorial) before its own banner ever appeared. It now plays only inside the new `_begin_stage_1_wave_0()`, exactly alongside the real `"STAGE 1 / GIVE BACK MY BEER"` banner and `_start_wave(0)`, for both the tutorial path and the `intro_enabled = false` fast path. Stage 2/3 announcement voice timing is untouched.
 - **Verification:** new `test_metal_tutorial.gd` (tutorial starts after Run Intro and before any Stage 1 banner; voice does not play during the tutorial; no wave progression or score/quota contamination from tutorial kills; MOVEMENT ignores a trivial nudge but advances on real movement; FIRE requires multiple real confirmed hits; POWER completes exactly at real POWER II; SHIELD is completed only by the real RMB transfer with real POWER decrease/shield return observed; BARREL_ROLL is completed only by the real roll authority; full cleanup with the voice line correctly synced to the Stage 1 banner; Stage 2 announcement unaffected; a new run restarts the tutorial cleanly with no stale props/state) passes headless, plus real non-headless screenshots of every lesson and the final Stage 1 hand-off at 1920x1080. Full existing regression suite (17 other test files, including `test_player_death.gd`, `test_hero_moment_1_rayfan.gd`, `test_hero_moment_2_*.gd`, `test_story_intro.gd`, `test_main_menu*.gd`) passes with zero regressions.
+
+### Fortress Run — Cut 0N (Production Integration I)
+
+- **Clean Production Scene Separation:** Created dedicated production files `src/fortress_stage.tscn` and `src/fortress_stage.gd` (class name `FortressStage`), migrating from the experimental `art_tests/fortress_integration_test.*` testbed.
+- **Production Authority Reuse:** Directly reuses production `PlayerShip` (`res://src/player_ship.tscn`), production `AimReticle` (`src/aim_reticle.gd`), `Reticle3DMarker`, and Physics DirectSpaceState Layer 16 targeting / centroid lock logic.
+- **Production HUD:** Uses glowing Ikaruga font (`Ikaruga.ttf`) for Stage, Wave, Score, Power, and Roll indicators, matching the main game HUD presentation.
+- **Structural Grammar:** Preserves discrete `HAZARD` (160 u/s, 0 turrets, 1..3 pieces) and `ARMED` (60 u/s, 1 piece, VERTICAL with 1 RED turret / HORIZONTAL with 2 YELLOW turrets, DIAGONAL_X excluded).
+- **Physical Velocity & Combat:** 1-hit/2-hit turret HP contracts, player POWER reward upon turret damage, host structure survival after turret destruction, and one-time host velocity inheritance at muzzle fire.
+- **Temporary Visual Isolation:** Background shader marked explicitly with `TEMPORARY_REFERENCE_VISUAL / DO_NOT_SHIP` annotation.
+- **Automated Validation:** `test_fortress_production_integration.gd` passes all 7 validation test suites cleanly.
+
+### Fortress Run — Cut 0O (Armed Flying Enemy Integration)
+
+- **Standalone F6 Direct Execution:** Fortress stage (`res://src/fortress_stage.tscn`) is directly runnable and testable via Godot F6 without modifying the authoritative normal game entry (`res://src/greybox_arena.tscn`).
+- **Production Flying Enemy Authorities Reused:**
+  - `GreyboxTarget.Archetype.STINGER` (RED): persistent lateral/diagonal anchor pressure ($Z = -36.0$, HP $3$).
+  - `GreyboxTarget.Archetype.RAIDER` (GREEN): fast crossing harassment pass ($Z = -38.0$, HP $1$).
+  - Small production squadron: 2x RAIDER in `LINE_H` formation.
+- **ARMED Encounter Aerial Composition:**
+  - Exactly 2x STINGER (RED) spawned with each armed host structure.
+  - PLUS exactly 1 variable secondary aerial component: 1x RAIDER (~65%) OR 1x small squadron (~35%).
+  - RAIDER and squadron are strictly mutually exclusive.
+  - HAZARD encounters remain pure structural dodge pressure (0 turrets, 0 flying enemies, 160 u/s).
+- **Targeting & Combat Coexistence:**
+  - Production Layer 16 physics ray query recognizes turrets and flying enemies seamlessly, updating target lock HUD.
+  - Player laser damage, POWER charge generation, enemy destruction, and scoring (+100 STINGER, +150 RAIDER, +250 Turret) verified.
+  - Turret cooldown ($2.2\text{s}$) and charge telegraph ($0.52\text{s}$) preserved intact for gameplay evaluation.
+- **Automated Validation:** `test_fortress_flying_enemy_integration.gd` passes all 8 test suites cleanly.
+
+### Fortress Run — Cut 0P (Interleaved Encounter Rhythm & Physics Fix)
+
+- **Separated Encounter Rhythm:** Separated flying-enemy squads from ARMED structural setpieces to eliminate concurrent clutter.
+- **Turret Physics Destruction Fix:** Fixed `Area3D` physics query blocked signal error by deferring monitorable/monitoring state transitions (`set_deferred("monitorable", false)`).
+
+### Fortress Run — Cut 0Q (Independent Track Cooldowns)
+
+- **Independent Dual-Track Architecture:** Separated STRUCTURE track (HAZARD @ 160 u/s or ARMED @ 60 u/s) and AERIAL track (2x STINGER + 1x RAIDER / 2x RAIDER Squadron).
+- **Non-Freezing Cooldowns:** Active aerial combat does not freeze structural cooldown progression, and active structures do not stall aerial cooldown progression.
+- **Natural Overlap:** Cross-family overlap permitted while enforcing single-track concurrency (no double-structure or double-aerial spawning).
+
+### Fortress Run — Cut 0R (Continuous Pressure & Curve Breathing Sectors)
+
+- **Continuous Pressure Cadence:**
+  - Structure cooldown retuned to **1.0–3.0 s** (`MIN_STRUCTURE_COOLDOWN_SEC = 1.0`, `MAX_STRUCTURE_COOLDOWN_SEC = 3.0`), maintaining rapid continuous engagement.
+  - Aerial cooldown maintained at **4.0–7.0 s** baseline.
+- **Curve Breathing Sectors:**
+  - During LEFT / RIGHT curve sectors (`curve_mode != STRAIGHT`):
+    - New structural spawns are suppressed to allow navigation breathing room.
+    - Structure cooldown timer continues counting down; if it expires during the curve, it holds exactly 1 READY pending structure.
+    - Returning to STRAIGHT corridor immediately spawns the pending structure without restarting cooldown or firing catch-up bursts.
+    - Aerial combat is allowed during curves as an active breathing engagement.
+- **Live Diagnostics & F3 Overlay:**
+  - Debug overlay displays `VISUAL` mode, `STRUCTURE` status + CD, `AERIAL` status + CD, and continuous `NO_PRESSURE` timer tracking downtime.
+- **Automated Validation:** `test_fortress_flying_enemy_integration.gd` passes all 10 validation test suites cleanly.
+
+### Fortress Run — Cut 0S (DIAGONAL_X Speed Tuning)
+
+- **DIAGONAL_X Speed Tuning (60.0 u/s):**
+  - Calibrated `DIAGONAL_X_SPEED = 60.0` u/s (matching ARMED structures @ 60 u/s), giving ~3.67 seconds of traversal time across 220 units for deliberate spatial reading and navigation.
+  - VERTICAL and HORIZONTAL hazards remain fast reflex dodges at `HAZARD_SETPIECE_SPEED = 160.0` u/s.
+- **Setpiece Coherent Speed Policy:**
+  - If a HAZARD setpiece contains any `DIAGONAL_X` piece, the entire setpiece travels at 60.0 u/s.
+  - VERTICAL/HORIZONTAL-only HAZARD setpieces travel at 160.0 u/s.
+  - Maintains exact 150-unit spacing between pieces without distortion, overtaking, or per-piece velocity complexity.
+- **Structural Invariants Preserved:**
+  - DIAGONAL_X remains turret-free with standard Layer 8 hazard collision areas.
+  - Independent structure cooldown (1.0–3.0 s) and aerial cooldown (4.0–7.0 s) unmodified.
+- **Automated Validation:** `test_fortress_flying_enemy_integration.gd` passes all 10 validation test suites cleanly.
+
+### Fortress Run — Cut 0T (DIAGONAL_X Spawn Audit & Anti-Starvation Guard + Music Playtest Integration)
+
+- **DIAGONAL_X Spawn Audit & Root Cause Analysis:**
+  - Audited generation pipeline: HAZARD vs ARMED (50%/50% in DYNAMIC), 1..3 pieces per setpiece, and 3 structural families (`VERTICAL`, `HORIZONTAL`, `DIAGONAL_X` at ~33% equal baseline weighting).
+  - Identified that in a short 90-second run with ARMED encounters and curve intervals, unconstrained random selection could occasionally produce streaks of non-X HAZARD encounters.
+- **Local Anti-Starvation Guard:**
+  - Implemented local variety guard: if 3 consecutive completed HAZARD setpieces contain no `DIAGONAL_X`, the next HAZARD setpiece is guaranteed to contain at least one `DIAGONAL_X`.
+  - Counter resets to 0 upon generating an X-containing HAZARD setpiece.
+  - ARMED encounters and curve breathing sectors do not increment or reset the counter.
+- **Pre-Planned Structural State Holding:**
+  - Upcoming structural encounters are pre-planned ahead of time, ensuring `READY` state held during curve suppression does not reroll when the corridor returns to straight.
+- **Fortress Music Playtest Integration:**
+  - Reused `res://assets/sound/music/give_back_my_beer_fortress_level_finalcut.wav` in non-looping `AudioStreamPlayer`, starting at 0:00 on scene load / restart / F1 jump.
+  - Added live F3 diagnostics for music timestamp (`MUSIC: MM:SS / MM:SS`), `FINAL SECTION IN: MM:SS (MARKER: 03:30)` (strictly non-gameplay playtest marker), `X STARVATION: <n> / 3`, and `NEXT STRUCTURE` preview.
+- **Automated Validation:** `test_fortress_flying_enemy_integration.gd` passes all 13 validation test suites cleanly (including 150-sample deterministic distribution verification).
 
 ## ACTIVE
 

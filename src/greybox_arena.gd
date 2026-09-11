@@ -1160,7 +1160,13 @@ const PRESENTATION_GATE_SAFETY_TIMEOUT: float = 1.2
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_F1:
+			# DEBUG-ONLY: jump directly to Fortress level for fast iteration
+			if OS.is_debug_build():
+				get_viewport().set_input_as_handled()
+				get_tree().change_scene_to_file("res://src/fortress_stage.tscn")
+				return
+		elif event.keycode == KEY_ESCAPE:
 			# Only reachable while NOT already paused (this whole node uses
 			# the default pausable process mode, so it simply stops
 			# receiving input once get_tree().paused is true -- PauseMenu's
