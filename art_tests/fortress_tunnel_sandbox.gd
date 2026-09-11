@@ -335,9 +335,35 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_DOWN and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
 			conduit_widths[selected_conduit] = clampf(conduit_widths[selected_conduit] - CONDUIT_WIDTH_STEP, CONDUIT_WIDTH_MIN, CONDUIT_WIDTH_MAX)
 			_apply_conduit_params()
+		# Print full conduit configuration to console, copy/paste-friendly ([P], only while the industrial pass is active)
+		elif event.keycode == KEY_P and study_reference_mode and reference_geometry_oval and industrial_pass_enabled:
+			print_conduit_config()
 		# Snapshot ([R] or [Space])
 		elif event.keycode == KEY_R or event.keycode == KEY_SPACE:
 			print_snapshot()
+
+const CONDUIT_ORDER: Array[Conduit] = [Conduit.MAGENTA, Conduit.ORANGE, Conduit.CYAN, Conduit.GREEN]
+
+# Formats one conduit's LIVE angle/width (the same dictionaries pushed to the
+# shader via _apply_conduit_params()) for the calibration HUD/console dump.
+# Marks the currently selected conduit with a leading ">".
+func _format_conduit_line(conduit: Conduit) -> String:
+	var label: String = CONDUIT_PARAM_NAMES[conduit].label
+	var marker: String = ">" if conduit == selected_conduit else " "
+	return "%s %-7s angle: %7.3f rad   width: %.3f" % [marker, label, conduit_angles[conduit], conduit_widths[conduit]]
+
+func _get_all_conduits_block() -> String:
+	var lines: Array[String] = []
+	for conduit in CONDUIT_ORDER:
+		lines.append(_format_conduit_line(conduit))
+	return "\n".join(lines)
+
+# [P] console dump, copy/paste-friendly, reads the same LIVE values.
+func print_conduit_config() -> void:
+	print("FORTRESS_CONDUITS:")
+	for conduit in CONDUIT_ORDER:
+		var label: String = CONDUIT_PARAM_NAMES[conduit].label
+		print("%s=%.3f,%.3f" % [label, conduit_angles[conduit], conduit_widths[conduit]])
 
 func get_curve_mode_name() -> String:
 	match curve_mode:
@@ -386,10 +412,9 @@ func print_snapshot() -> void:
 		if reference_geometry_oval:
 			print("  INDUSTRIAL [I]:    %s" % ("CYAN / MAGENTA / ORANGE / GREEN" if industrial_pass_enabled else "OFF"))
 			if industrial_pass_enabled:
-				var label = CONDUIT_PARAM_NAMES[selected_conduit].label
-				print("  SELECTED CONDUIT:  %s  [4-7 Select]" % label)
-				print("  ANGLE/POSITION:    %.3f rad  [Left/Right]" % conduit_angles[selected_conduit])
-				print("  INSET/OFFSET:      %.3f width  [Up/Down]" % conduit_widths[selected_conduit])
+				print("  CONDUITS [4-7 Select | Arrows Position]:")
+				for line in _get_all_conduits_block().split("\n"):
+					print("    %s" % line)
 				print("  CURVE [K]:         %s" % get_curve_mode_name())
 				print("  TWIST [J]:         %s" % get_twist_mode_name())
 	print("========================================================\n")
@@ -411,11 +436,10 @@ func _update_ui(delta: float) -> void:
 			industrial_line = "INDUSTRIAL PASS: %s  [I] Toggle\n" % industrial_str
 			industrial_controls = " | [I] Industrial Pass"
 			if industrial_pass_enabled:
-				var label = CONDUIT_PARAM_NAMES[selected_conduit].label
-				conduit_editor_line = "SELECTED CONDUIT: %s  [4-7 Select]\n" % label \
-					+ "ANGLE/POSITION: %.3f rad  [Left/Right]  |  INSET/OFFSET: %.3f width  [Up/Down]\n" % [conduit_angles[selected_conduit], conduit_widths[selected_conduit]] \
+				conduit_editor_line = "%s\n" % _get_all_conduits_block() \
+					+ "[4-7] Select  |  [Left/Right] Angle  |  [Up/Down] Width  |  [P] Print Config\n" \
 					+ "CURVE: %s  [K] Cycle  |  TWIST: %s  [J] Cycle\n" % [get_curve_mode_name(), get_twist_mode_name()]
-				industrial_controls += " | [4-7] Select Conduit | [Arrows] Position | [K] Curve | [J] Twist"
+				industrial_controls += " | [4-7] Select Conduit | [Arrows] Position | [P] Print | [K] Curve | [J] Twist"
 		info_label.text = "STUDY REFERENCE — PORTED MIRROR-BOX SHADER (NOT PRODUCTION HULL)\n" \
 			+ "======================================================================\n" \
 			+ "SHADER [G]:        STUDY REFERENCE  |  VSYNC [V]: %s\n" % vsync_str \

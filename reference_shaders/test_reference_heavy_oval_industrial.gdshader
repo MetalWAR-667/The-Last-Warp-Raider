@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_test_disabled;
+render_mode unshaded, cull_disabled;
 
 // ==============================================================================
 // STUDY EXPERIMENT — "GEOMETRIC BASTARDS INDUSTRIAL COLOR PASS"
@@ -128,7 +128,19 @@ vec3 tube_contribution(float ray_angle, float conduit_angle, float width, vec3 c
 }
 
 void vertex() {
-	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	// PLAYER SHIP INTEGRATION FIX (was: vec4(VERTEX.xy, 1.0, 1.0) + render_mode
+	// depth_test_disabled): Godot's Forward+ renderer uses a reversed depth
+	// buffer (NDC z=0 is the FAR plane, z=1 is NEAR). The original code wrote
+	// z=1 (i.e. placed this fullscreen quad at the NEAREST possible depth)
+	// and then disabled depth testing to paper over the resulting occlusion
+	// mess -- which also meant this background always painted over any real
+	// opaque geometry in the scene (e.g. the production PlayerShip),
+	// regardless of draw order. Writing the correct FAR-plane depth (z=0)
+	// and leaving depth testing enabled (see render_mode above) makes real
+	// geometry occlude this background exactly like any other far backdrop,
+	// with no change to the rendered pattern itself (the shader's math never
+	// reads a projection/depth value, only FRAGCOORD/VIEWPORT_SIZE/TIME).
+	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
 }
 
 void fragment() {
