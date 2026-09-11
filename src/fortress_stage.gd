@@ -66,8 +66,8 @@ const MIN_SETPIECE_PIECES: int = 1
 const MAX_SETPIECE_PIECES: int = 3
 
 # Structure Cooldown Track (1.0–3.0s continuous pressure cadence)
-const MIN_STRUCTURE_COOLDOWN_SEC: float = 1.0
-const MAX_STRUCTURE_COOLDOWN_SEC: float = 3.0
+const MIN_STRUCTURE_COOLDOWN_SEC: float = 0.25
+const MAX_STRUCTURE_COOLDOWN_SEC: float = 1.0
 const MIN_COOLDOWN_SEC: float = MIN_STRUCTURE_COOLDOWN_SEC
 const MAX_COOLDOWN_SEC: float = MAX_STRUCTURE_COOLDOWN_SEC
 

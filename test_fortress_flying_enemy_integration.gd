@@ -285,19 +285,19 @@ func _init() -> void:
 		return
 	print("[TEST PASS] Double-aerial overlap strictly prevented.")
 
-	# 7. Independent Cooldown Baselines (Cut 0R: Structure 1.0–3.0s, Aerial 4.0–7.0s)
-	print("\n--- TEST 7: CUT 0R COOLDOWN BASELINES (1.0–3.0s STRUCTURAL / 4.0–7.0s AERIAL) ---")
+	# 7. Independent Cooldown Baselines (Cut 0U: Structure 0.25–1.0s, Aerial 4.0–7.0s)
+	print("\n--- TEST 7: CUT 0U COOLDOWN BASELINES (0.25–1.0s STRUCTURAL / 4.0–7.0s AERIAL) ---")
 	# Structure completion
 	scene._on_structural_completed()
 	if scene.structure_state != FortressStage.TrackState.WAITING:
 		push_error("[TEST FAIL] Structure state not WAITING after completion!")
 		quit(1)
 		return
-	if scene.structure_cooldown_timer < 1.0 or scene.structure_cooldown_timer > 3.0:
-		push_error("[TEST FAIL] Structure cooldown out of [1.0, 3.0]s baseline: %.2f" % scene.structure_cooldown_timer)
+	if scene.structure_cooldown_timer < 0.25 or scene.structure_cooldown_timer > 1.0:
+		push_error("[TEST FAIL] Structure cooldown out of [0.25, 1.0]s baseline: %.2f" % scene.structure_cooldown_timer)
 		quit(1)
 		return
-	print("[TEST PASS] Structure cooldown verified within Cut 0R baseline 1.0–3.0s (measured: %.2fs)." % scene.structure_cooldown_timer)
+	print("[TEST PASS] Structure cooldown verified within Cut 0U baseline 0.25–1.0s (measured: %.2fs)." % scene.structure_cooldown_timer)
 
 	# Aerial completion
 	var active_enemies = scene.active_aerial_enemies.duplicate()

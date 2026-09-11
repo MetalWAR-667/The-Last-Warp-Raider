@@ -3,7 +3,7 @@
 **Status date:** 2026-09-12\
 **Project:** Warp Arcade Jam 2026 entry\
 **Phase:** FORTRESS RUN / PRODUCTION INTEGRATION\
-**Current cut:** FORTRESS RUN — CUT 0T (DIAGONAL_X SPAWN AUDIT & ANTI-STARVATION GUARD + MUSIC PLAYTEST INTEGRATION: Audited HAZARD generation, added local anti-starvation guard guaranteeing X after max 3 non-X HAZARD setpieces, pre-planned structure state holding for curves, and integrated Fortress music track at 0:00 non-looping with live F3 diagnostics)\
+**Current cut:** FORTRESS RUN — CUT 0U (STRUCTURAL PRESSURE RHYTHM: retuned normal structural cooldown from 1.0–3.0 s to **0.25–1.0 s** to keep STRUCTURES as the primary Fortress-specific pressure, eliminating noticeable dead structural time between setpieces; single-active-setpiece invariant, HAZARD/ARMED selection, structural speeds, X anti-starvation guard, curve READY-hold behavior, and independent AERIAL cadence all unchanged)\
 **Renderer target:** Godot 4 Forward+\
 **Primary delivery:** Desktop\
 **Web/HTML5:** Optional feasibility target, not a design constraint
@@ -608,7 +608,7 @@ A short, authored, linear, playable tutorial (~30-45s for a normal first-time pl
 ### Fortress Run — Cut 0R (Continuous Pressure & Curve Breathing Sectors)
 
 - **Continuous Pressure Cadence:**
-  - Structure cooldown retuned to **1.0–3.0 s** (`MIN_STRUCTURE_COOLDOWN_SEC = 1.0`, `MAX_STRUCTURE_COOLDOWN_SEC = 3.0`), maintaining rapid continuous engagement.
+  - Structure cooldown retuned to **0.25–1.0 s** (`MIN_STRUCTURE_COOLDOWN_SEC = 0.25`, `MAX_STRUCTURE_COOLDOWN_SEC = 1.0`) as of CUT 0U, maintaining near-continuous structural engagement (previously 1.0–3.0 s).
   - Aerial cooldown maintained at **4.0–7.0 s** baseline.
 - **Curve Breathing Sectors:**
   - During LEFT / RIGHT curve sectors (`curve_mode != STRAIGHT`):
@@ -631,7 +631,7 @@ A short, authored, linear, playable tutorial (~30-45s for a normal first-time pl
   - Maintains exact 150-unit spacing between pieces without distortion, overtaking, or per-piece velocity complexity.
 - **Structural Invariants Preserved:**
   - DIAGONAL_X remains turret-free with standard Layer 8 hazard collision areas.
-  - Independent structure cooldown (1.0–3.0 s) and aerial cooldown (4.0–7.0 s) unmodified.
+  - Independent structure cooldown (0.25–1.0 s as of CUT 0U) and aerial cooldown (4.0–7.0 s) unmodified relative to each other's independence.
 - **Automated Validation:** `test_fortress_flying_enemy_integration.gd` passes all 10 validation test suites cleanly.
 
 ### Fortress Run — Cut 0T (DIAGONAL_X Spawn Audit & Anti-Starvation Guard + Music Playtest Integration)
