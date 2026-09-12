@@ -25,6 +25,80 @@ const HAZARD_SETPIECE_SPEED: float = 160.0 # Validated fast spatial dodge pressu
 const DIAGONAL_X_SPEED: float = 60.0       # Validated slower approach for spatial reading of X (CUT 0S)
 const ARMED_SETPIECE_SPEED: float = 60.0   # Validated slow armed combat pressure
 
+# CUT 0V — Dynamic global travel speed (visual tunnel motion dramaturgy only;
+# fully independent of the validated structural approach speeds above).
+# CUT 0V.4 speed palette (temporary authoring/test values, not sacred constants):
+const TRAVEL_SPEED_SLOW: float = 60.0
+const TRAVEL_SPEED_CRUISE: float = 120.0
+const TRAVEL_SPEED_FAST: float = 250.0
+const TRAVEL_SPEED_VERY_FAST: float = 500.0
+const TRAVEL_SPEED_EXTREME: float = 800.0
+const TRAVEL_SPEED_INSANE: float = 1000.0 # DEBUG-ONLY ceiling test — not authored choreography unless Metal approves it
+const TRAVEL_SPEED_NORMAL: float = TRAVEL_SPEED_CRUISE # Baseline: matches the original fixed TIME * 0.8 tunnel rate
+
+# CUT 0V.4: DEBUG [-]/[=] fixed-step speed nudging (only active while a debug override is set).
+const DEBUG_SPEED_STEP: float = 50.0
+const DEBUG_SPEED_MIN: float = 20.0
+const DEBUG_SPEED_MAX: float = TRAVEL_SPEED_INSANE
+
+# CUT 0V.3: `travel_z_offset` is subtracted from the shader's `p.z` directly —
+# a true world-space depth translation of the sampled tunnel structure,
+# uniform across every pixel regardless of ray direction. (CUT 0V.1 instead
+# seeded the raymarch accumulator `d`; CUT 0V.2's audit found that caused
+# anisotropic per-ray warp and coupled travel speed to curve/twist strength,
+# since both are themselves `d`-driven. `d` is back to a plain 0.0 seed in the
+# shader, untouched by travel speed.) Grows at TRAVEL_Z_OFFSET_RATE units/sec
+# at the TRAVEL_SPEED_NORMAL baseline.
+const TRAVEL_Z_OFFSET_RATE: float = 1.5
+# CUT 0V.3a: NO wrap. CUT 0V.3 wrapped `travel_z_offset` every 9.0 units on the
+# theory that an exact multiple of the hull's `round(p/0.9)` fold period would
+# be a seamless reset. That reasoning was wrong: `round(p/0.9)` does shift by
+# an exact integer N under a 0.9-multiple offset change, but the shader then
+# takes `sin()` of that integer (`sin(round(p/0.9))`), and sin(k - N) != sin(k)
+# for generic integer N — sine's period (2*PI) doesn't divide evenly into
+# integers, so the "seamless" wrap was never actually seamless. Manual video
+# review confirmed a periodic visible pop at each wrap. Measured via an
+# automated frame-diff harness: with the wrap, every reset (e.g. offset ~8.8 ->
+# ~0.0) produced a mean-pixel-diff spike roughly 2x the surrounding baseline;
+# with the wrap removed, no such spike recurs. A ~250s continuous run at 220
+# u/s (production ceiling) reached travel_z_offset ~692 with no palette drift,
+# geometry instability, or precision artifacts — float32 headroom is not a
+# concern at this scale (per-frame increments stay orders of magnitude above
+# the ULP even after an hour of continuous play). So `travel_z_offset` is left
+# to grow unbounded; do not reintroduce wrapping without a measured long-run
+# problem to justify it.
+
+# CUT 0V.4 — AUTHORED MUSIC-SYNCED SPEED CHOREOGRAPHY (first-pass playtest map,
+# NOT a final music contract — Metal will retime this by ear later).
+# Clocked directly off music_player.get_playback_position() every frame (see
+# _process_travel_speed) rather than a free-running local timer, so the
+# sequence can never drift away from give_back_my_beer_fortress_level_finalcut.wav
+# and always resumes at the correct phase after any reset or debug override.
+# Each phase eases smoothly ([start, end) seconds of MUSIC time) from `from` to
+# `to` via smoothstep; a "hold" is simply a phase where from == to. Grammar is
+# deliberately non-monotonic (accelerate -> hold -> brake -> breathe -> build
+# again -> release -> final send) so contrast, not a constant climb, sells the
+# speed. After the last phase's end (matches the existing 03:30 final-section
+# diagnostic marker), speed holds at the last authored value — no Hero Moment
+# or post-03:30 behavior is implemented in this cut.
+const CHOREOGRAPHY_PHASES: Array[Dictionary] = [
+	{"name": "BREACH_BUILD_1",   "start": 0.0,   "end": 10.0,  "from": 60.0,  "to": 120.0},
+	{"name": "BREACH_BUILD_2",   "start": 10.0,  "end": 20.0,  "from": 120.0, "to": 200.0},
+	{"name": "FIRST_PRESSURE",   "start": 20.0,  "end": 33.0,  "from": 200.0, "to": 350.0},
+	{"name": "FIRST_HOLD",       "start": 33.0,  "end": 45.0,  "from": 350.0, "to": 350.0},
+	{"name": "BRAKE_BREATH",     "start": 45.0,  "end": 60.0,  "from": 350.0, "to": 80.0},
+	{"name": "SECOND_BUILD_1",   "start": 60.0,  "end": 75.0,  "from": 80.0,  "to": 250.0},
+	{"name": "SECOND_BUILD_2",   "start": 75.0,  "end": 90.0,  "from": 250.0, "to": 450.0},
+	{"name": "FAST_HOLD",        "start": 90.0,  "end": 105.0, "from": 450.0, "to": 500.0},
+	{"name": "RELEASE",          "start": 105.0, "end": 120.0, "from": 500.0, "to": 120.0},
+	{"name": "HARD_BUILD_1",     "start": 120.0, "end": 135.0, "from": 120.0, "to": 350.0},
+	{"name": "HARD_BUILD_2",     "start": 135.0, "end": 150.0, "from": 350.0, "to": 550.0},
+	{"name": "BREATH_TENSION",   "start": 150.0, "end": 165.0, "from": 550.0, "to": 100.0},
+	{"name": "FINAL_BUILD_1",    "start": 165.0, "end": 177.5, "from": 100.0, "to": 500.0},
+	{"name": "FINAL_BUILD_2",    "start": 177.5, "end": 190.0, "from": 500.0, "to": 650.0},
+	{"name": "FULL_SEND",        "start": 190.0, "end": 210.0, "from": 650.0, "to": 800.0},
+]
+
 # Encounter Group Selection
 enum EncounterGroup {
 	DYNAMIC = 0,
@@ -82,8 +156,39 @@ const MAX_HORIZONTAL_Y_RETRIES: int = 6
 
 enum CurveMode { STRAIGHT = 0, LEFT = 1, RIGHT = 2 }
 enum TwistMode { OFF = 0, MODERATE = 1, STRONG = 2 }
-var curve_mode: CurveMode = CurveMode.STRAIGHT
+var curve_mode: CurveMode = CurveMode.STRAIGHT # derived each frame from curve_amount_target's sign (see _process_curve_choreography)
 var twist_mode: TwistMode = TwistMode.OFF
+
+# CUT 0W — FALSE CURVES AS STRUCTURAL BREATHING SECTORS.
+# Curves are visual only: PlayerShip/Camera3D/aim/reticle/collision coordinates
+# are never touched. The shader's `curve_amount` uniform (continuous, signed)
+# is driven here by a smoothstep-eased ENTER/HOLD/EXIT envelope so it never
+# snaps; structural spawning is suppressed based on this CONTINUOUS amplitude
+# (a threshold check), not a discrete enum, so a setpiece can't spawn while
+# the tunnel is still visibly mid-bend (see are_structural_setpieces_allowed).
+const CURVE_TARGET_AMOUNT: float = 0.45 # validated study target (shader-study CURVE_STRENGTH_REFERENCE)
+const CURVE_TRANSITION_DURATION: float = 1.25 # ENTER/EXIT ease time, ~1.0-1.5s per spec
+const CURVE_ACTIVE_THRESHOLD: float = 0.05 # abs(curve_amount) at/under this = "structurally straight"
+
+# Temporary deterministic TEST sequence only (NOT final music choreography —
+# that belongs to a later Fortress choreography pass): STRAIGHT -> LEFT
+# (enter+hold+exit) -> STRAIGHT -> RIGHT (enter+hold+exit) -> repeat. This is
+# a local free-running clock, independent of CUT 0V.4's music-driven speed
+# choreography (which this cut does not touch).
+const CURVE_STRAIGHT_DURATION: float = 10.0
+const CURVE_SEGMENT_HOLD_DURATION: float = 5.0 # target stays non-zero this long; true full-amplitude hold ~= this minus CURVE_TRANSITION_DURATION (~3.75s, within the 3-5s spec range)
+const CURVE_TEST_CYCLE_DURATION: float = (CURVE_STRAIGHT_DURATION + CURVE_SEGMENT_HOLD_DURATION) * 2.0
+
+const DEBUG_CURVE_NONE: int = -99 # sentinel: no override, follow the automatic test sequence
+
+var curve_amount_target: float = 0.0
+var curve_current_amount: float = 0.0
+var curve_transition_start_amount: float = 0.0
+var curve_transition_start_time: float = 0.0
+var _curve_elapsed_clock: float = 0.0 # monotonic; never wrapped, used only for transition timing
+var curve_test_time: float = 0.0 # wrapped every CURVE_TEST_CYCLE_DURATION; drives the auto test sequence
+var curve_phase_name: String = "STRAIGHT"
+var debug_force_curve_dir: int = DEBUG_CURVE_NONE # -1=LEFT, 0=STRAIGHT, 1=RIGHT, DEBUG_CURVE_NONE=auto sequence
 
 # Independent Structure Track State
 var structure_state: TrackState = TrackState.WAITING
@@ -123,6 +228,16 @@ var music_player: AudioStreamPlayer = null
 
 # Diagnostic Pressure Tracking (Cut 0R)
 var no_pressure_time: float = 0.0
+
+# CUT 0V.4 — Dynamic Travel Speed State (music-clocked; no local sequence timer)
+var current_travel_speed: float = TRAVEL_SPEED_SLOW
+var travel_speed_target: float = TRAVEL_SPEED_CRUISE
+var travel_speed_phase_name: String = CHOREOGRAPHY_PHASES[0]["name"]
+var travel_z_offset: float = 0.0
+
+# DEBUG ONLY: forces current_travel_speed to a fixed value, bypassing the
+# authored choreography entirely. -1.0 = no override (resume music choreography).
+var debug_force_travel_speed: float = -1.0
 
 # HUD Styling Constants (matching greybox_arena authority)
 const STRUCTURAL_PURPLE = Color(0.85, 0.45, 1.0, 1.0)
@@ -212,6 +327,8 @@ func _ready() -> void:
 
 	_init_music()
 	_plan_next_structural_encounter()
+	_reset_travel_speed_sequence()
+	_reset_curve_sequence()
 
 func _init_music() -> void:
 	if not music_player:
@@ -254,8 +371,147 @@ func _apply_curve_twist() -> void:
 		mat_hull.set_shader_parameter("curve_mode", int(curve_mode))
 		mat_hull.set_shader_parameter("twist_mode", int(twist_mode))
 
+# CUT 0W: gated on the CONTINUOUS curve amplitude, not the discrete curve_mode
+# enum — a setpiece must not spawn while the tunnel is still visibly mid-bend
+# during the ENTER/EXIT ease, which a pure enum check can't see.
 func are_structural_setpieces_allowed() -> bool:
-	return curve_mode == CurveMode.STRAIGHT
+	return absf(curve_current_amount) <= CURVE_ACTIVE_THRESHOLD
+
+# ==============================================================================
+# CUT 0W — FALSE CURVE CHOREOGRAPHY (structural breathing sectors)
+# ==============================================================================
+
+func _reset_curve_sequence() -> void:
+	curve_test_time = 0.0
+	_curve_elapsed_clock = 0.0
+	curve_amount_target = 0.0
+	curve_current_amount = 0.0
+	curve_transition_start_amount = 0.0
+	curve_transition_start_time = 0.0
+	curve_mode = CurveMode.STRAIGHT
+	curve_phase_name = "STRAIGHT"
+	debug_force_curve_dir = DEBUG_CURVE_NONE
+	if mat_hull:
+		mat_hull.set_shader_parameter("curve_amount", 0.0)
+		mat_hull.set_shader_parameter("curve_mode", int(curve_mode))
+
+# Pure function of the wrapped local test-sequence clock -> {target, phase}.
+# STRAIGHT(10s) -> LEFT hold-window(5s) -> STRAIGHT(10s) -> RIGHT hold-window(5s) -> repeat.
+# The actual ENTER/HOLD/EXIT shaping is NOT encoded here: it falls out of the
+# shared smoothstep transition in _process_curve_choreography reacting to this
+# step function's target changes, so entering/leaving a hold-window eases
+# smoothly rather than needing separate per-phase easing math.
+func _evaluate_curve_test_segment(t: float) -> Dictionary:
+	if t < CURVE_STRAIGHT_DURATION:
+		return {"target": 0.0, "phase": "STRAIGHT"}
+	var t2 = t - CURVE_STRAIGHT_DURATION
+	if t2 < CURVE_SEGMENT_HOLD_DURATION:
+		return {"target": -CURVE_TARGET_AMOUNT, "phase": "LEFT"}
+	t2 -= CURVE_SEGMENT_HOLD_DURATION
+	if t2 < CURVE_STRAIGHT_DURATION:
+		return {"target": 0.0, "phase": "STRAIGHT"}
+	t2 -= CURVE_STRAIGHT_DURATION
+	if t2 < CURVE_SEGMENT_HOLD_DURATION:
+		return {"target": CURVE_TARGET_AMOUNT, "phase": "RIGHT"}
+	return {"target": 0.0, "phase": "STRAIGHT"} # unreachable given the fmod wrap; safe fallback
+
+func _set_curve_target(new_target: float) -> void:
+	if new_target != curve_amount_target:
+		curve_transition_start_amount = curve_current_amount
+		curve_transition_start_time = _curve_elapsed_clock
+		curve_amount_target = new_target
+
+func _process_curve_choreography(delta: float) -> void:
+	_curve_elapsed_clock += delta
+
+	if debug_force_curve_dir != DEBUG_CURVE_NONE:
+		# DEBUG OVERRIDE — bypasses the automatic test sequence entirely, but
+		# still goes through the same smoothstep transition (no snap).
+		_set_curve_target(float(debug_force_curve_dir) * CURVE_TARGET_AMOUNT)
+		if debug_force_curve_dir == 0:
+			curve_phase_name = "DEBUG_STRAIGHT"
+		elif debug_force_curve_dir < 0:
+			curve_phase_name = "DEBUG_LEFT"
+		else:
+			curve_phase_name = "DEBUG_RIGHT"
+	else:
+		curve_test_time = fmod(curve_test_time + delta, CURVE_TEST_CYCLE_DURATION)
+		var seg: Dictionary = _evaluate_curve_test_segment(curve_test_time)
+		_set_curve_target(seg["target"])
+		curve_phase_name = seg["phase"]
+
+	var frac = clampf((_curve_elapsed_clock - curve_transition_start_time) / CURVE_TRANSITION_DURATION, 0.0, 1.0)
+	var eased = frac * frac * (3.0 - 2.0 * frac) # smoothstep: no snap transitions
+	curve_current_amount = lerpf(curve_transition_start_amount, curve_amount_target, eased)
+
+	curve_mode = CurveMode.STRAIGHT if curve_amount_target == 0.0 else (CurveMode.LEFT if curve_amount_target < 0.0 else CurveMode.RIGHT)
+
+	if mat_hull:
+		mat_hull.set_shader_parameter("curve_amount", curve_current_amount)
+		mat_hull.set_shader_parameter("curve_mode", int(curve_mode))
+
+# ==============================================================================
+# CUT 0V.4 — MUSIC-SYNCED TRAVEL SPEED CHOREOGRAPHY
+# ==============================================================================
+
+func _reset_travel_speed_sequence() -> void:
+	# No local sequence timer to reset: the choreography clock IS
+	# music_player.get_playback_position(), which music_player.play(0.0)
+	# (called by _ready/[R]/F1-fresh-entry) already resets to 0:00. These
+	# defensive resets just avoid a stale value being visible for one frame.
+	current_travel_speed = CHOREOGRAPHY_PHASES[0]["from"]
+	travel_speed_target = CHOREOGRAPHY_PHASES[0]["to"]
+	travel_speed_phase_name = CHOREOGRAPHY_PHASES[0]["name"]
+	travel_z_offset = 0.0
+	if mat_hull:
+		mat_hull.set_shader_parameter("travel_z_offset", travel_z_offset)
+
+# Looks up the authored speed/phase for a given MUSIC-CLOCK time (seconds).
+# Pure function of `music_pos` — never accumulates local state — so clearing a
+# debug override always resumes exactly the phase the music is currently in,
+# never phase 0.
+func _evaluate_choreography_phase(music_pos: float) -> void:
+	var last_phase: Dictionary = CHOREOGRAPHY_PHASES[CHOREOGRAPHY_PHASES.size() - 1]
+	if music_pos >= last_phase["end"]:
+		# Past the authored map (matches the existing 03:30 marker): hold the
+		# final authored speed. No Hero Moment / post-03:30 behavior here.
+		current_travel_speed = last_phase["to"]
+		travel_speed_target = last_phase["to"]
+		travel_speed_phase_name = "%s_HOLD" % last_phase["name"]
+		return
+
+	for phase in CHOREOGRAPHY_PHASES:
+		var p_start: float = phase["start"]
+		var p_end: float = phase["end"]
+		if music_pos >= p_start and music_pos < p_end:
+			var local_frac = clampf((music_pos - p_start) / (p_end - p_start), 0.0, 1.0)
+			var eased = local_frac * local_frac * (3.0 - 2.0 * local_frac) # smoothstep: no snap transitions
+			current_travel_speed = lerpf(phase["from"], phase["to"], eased)
+			travel_speed_target = phase["to"]
+			travel_speed_phase_name = phase["name"]
+			return
+
+	# Before the first phase's start (shouldn't happen; first phase starts at 0.0).
+	current_travel_speed = CHOREOGRAPHY_PHASES[0]["from"]
+	travel_speed_target = CHOREOGRAPHY_PHASES[0]["from"]
+	travel_speed_phase_name = "PRE_BUILD"
+
+func _process_travel_speed(delta: float) -> void:
+	if debug_force_travel_speed >= 0.0:
+		# DEBUG OVERRIDE — bypasses the authored choreography entirely, but does
+		# NOT touch the music clock, so clearing it resumes the correct phase.
+		current_travel_speed = debug_force_travel_speed
+		travel_speed_target = debug_force_travel_speed
+		travel_speed_phase_name = "DEBUG_OVERRIDE"
+	else:
+		var music_pos: float = music_player.get_playback_position() if (music_player and music_player.playing) else 0.0
+		_evaluate_choreography_phase(music_pos)
+
+	# Drive the tunnel's forward-motion visual read (see CUT 0V.3 shader note); independent of structural approach speeds.
+	# CUT 0V.3a: grows unbounded, no wrap — see TRAVEL_Z_OFFSET_RATE comment above.
+	travel_z_offset += delta * TRAVEL_Z_OFFSET_RATE * (current_travel_speed / TRAVEL_SPEED_NORMAL)
+	if mat_hull:
+		mat_hull.set_shader_parameter("travel_z_offset", travel_z_offset)
 
 func _init_obstacle_materials() -> void:
 	mat_obstacle_body = StandardMaterial3D.new()
@@ -1021,6 +1277,8 @@ func _on_encounter_completed() -> void:
 
 func _process(delta: float) -> void:
 	_process_aiming_and_reticle(delta)
+	_process_travel_speed(delta)
+	_process_curve_choreography(delta)
 
 	# 1. Structure Track Update (Cooldown continues during curves; spawning held until allowed sector returns)
 	match structure_state:
@@ -1124,6 +1382,7 @@ func _process_hud_text() -> void:
 			final_marker_str = "FINAL SECTION MARKER: 03:30 (ACTIVE)"
 
 		var next_struct_str = planned_summary_str if structure_state == TrackState.WAITING else "(ACTIVE IN FLIGHT)"
+		var override_str = "NONE" if debug_force_travel_speed < 0.0 else "%.0f" % debug_force_travel_speed
 
 		debug_label.text = "FORTRESS DEBUG [F3 to Hide]\n" \
 			+ "MODE: %s [1..5, 0:Dyn] | SPEED: %.0f u/s | VISUAL: %s\n" % [mode_name, current_setpiece_speed, visual_str] \
@@ -1131,6 +1390,9 @@ func _process_hud_text() -> void:
 			+ "NEXT STRUCTURE: %s | X STARVATION: %d / 3\n" % [next_struct_str, x_starvation_count] \
 			+ "%s | %s\n" % [music_str, final_marker_str] \
 			+ "STATUS: %s | %s | %s | NO_PRESSURE: %.1fs\n" % [picked_target_info_str, shield_str, hull_str, no_pressure_time] \
+			+ "TRAVEL SPEED: %.1f | SPEED TARGET: %.1f | SPEED PHASE: %s\n" % [current_travel_speed, travel_speed_target, travel_speed_phase_name] \
+			+ "SPEED OVERRIDE: %s | [8]Slow60 [9]VeryFast500 [6]Extreme800 [7]Clear [-/=]Step\n" % override_str \
+			+ "CURVE: %s | CURVE AMOUNT: %.3f (%s) | [K]Cycle  [=Left  ]=Right  \\=Straight  '=Auto\n" % [curve_str, curve_current_amount, curve_phase_name] \
 			+ "LAST BURST: %s\n" % last_completed_setpiece_summary \
 			+ "FPS: %.1f (%.2f ms) | [K] Curve (%d) | [J] Twist (%d)" % [avg_fps, avg_ms, int(curve_mode), int(twist_mode)]
 
@@ -1177,14 +1439,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_T:
 			debug_encounter_group = ((debug_encounter_group + 1) % 6) as EncounterGroup
 			_plan_next_structural_encounter()
-		# Curve Mode Cycle ([K]: Straight -> Left -> Right -> Straight)
+		# Curve Debug Cycle ([K]: Straight -> Left -> Right -> Straight)
+		# CUT 0W: now activates a smooth DEBUG curve override (eases via the
+		# same transition as the automatic sequence, never snaps). Does NOT by
+		# itself resume the automatic test sequence — use ['] for that.
 		elif event.keycode == KEY_K:
-			curve_mode = ((curve_mode + 1) % 3) as CurveMode
-			_apply_curve_twist()
+			if debug_force_curve_dir == DEBUG_CURVE_NONE or debug_force_curve_dir == 1:
+				debug_force_curve_dir = 0
+			elif debug_force_curve_dir == 0:
+				debug_force_curve_dir = -1
+			else:
+				debug_force_curve_dir = 1
 		# Twist Mode Cycle ([J]: Off -> Moderate -> Strong -> Off)
 		elif event.keycode == KEY_J:
 			twist_mode = ((twist_mode + 1) % 3) as TwistMode
 			_apply_curve_twist()
+		# CUT 0W DEBUG CURVE OVERRIDE — direct force, for perceptual testing only.
+		# Every digit 0-9 is already bound (encounter groups / travel-speed
+		# debug), so these are the nearest unused keys, grouped like the
+		# travel-speed debug cluster.
+		elif event.keycode == KEY_BRACKETLEFT: # [
+			debug_force_curve_dir = -1 # force LEFT
+		elif event.keycode == KEY_BRACKETRIGHT: # ]
+			debug_force_curve_dir = 1 # force RIGHT
+		elif event.keycode == KEY_BACKSLASH: # \
+			debug_force_curve_dir = 0 # force STRAIGHT
+		elif event.keycode == KEY_APOSTROPHE: # '
+			debug_force_curve_dir = DEBUG_CURVE_NONE # clear override, resume automatic curve test sequence
+		# CUT 0V.4 DEBUG TRAVEL SPEED OVERRIDE — for perceptual testing, NOT for tuning.
+		# NOTE: the spec's requested [0] for EXTREME conflicts with the pre-existing
+		# [0]=DYNAMIC encounter-group hotkey above, so EXTREME is bound to [6] instead
+		# (the one unused digit — [1]-[5] and [0] are all already encounter-group keys).
+		elif event.keycode == KEY_8:
+			debug_force_travel_speed = TRAVEL_SPEED_SLOW # SLOW TEST (60)
+		elif event.keycode == KEY_9:
+			debug_force_travel_speed = TRAVEL_SPEED_VERY_FAST # VERY_FAST TEST (500)
+		elif event.keycode == KEY_6:
+			debug_force_travel_speed = TRAVEL_SPEED_EXTREME # EXTREME TEST (800) — substituted for [0], see note above
+		elif event.keycode == KEY_7:
+			debug_force_travel_speed = -1.0 # Clear override, resume authored music choreography
+		# Optional fixed-step nudge of the current debug override (no-op unless one is active)
+		elif event.keycode == KEY_MINUS:
+			if debug_force_travel_speed >= 0.0:
+				debug_force_travel_speed = clampf(debug_force_travel_speed - DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
+		elif event.keycode == KEY_EQUAL:
+			if debug_force_travel_speed >= 0.0:
+				debug_force_travel_speed = clampf(debug_force_travel_speed + DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
 		# Force Immediate Setpiece Trigger ([Space] for testing/debug)
 		elif event.keycode == KEY_SPACE:
 			if are_structural_setpieces_allowed():
@@ -1205,5 +1505,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			aerial_cooldown_timer = aerial_cooldown_target
 			aerial_state = TrackState.WAITING
 			_plan_next_structural_encounter()
+			_reset_travel_speed_sequence()
+			_reset_curve_sequence()
 			if music_player:
 				music_player.play(0.0)

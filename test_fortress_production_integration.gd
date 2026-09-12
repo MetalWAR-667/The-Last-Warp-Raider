@@ -265,19 +265,37 @@ func _init() -> void:
 
 	# --------------------------------------------------------------------------
 	# 7. Curve Suppression Invariant
+	# CUT 0W: curve amplitude is now a smoothstep-eased CONTINUOUS value (no
+	# instant curve_mode snap), so this drives it via the debug override and
+	# steps through real time past CURVE_TRANSITION_DURATION before checking
+	# suppression — a single tiny _process(0.05) can no longer be expected to
+	# have crossed the active threshold from a standing start.
 	# --------------------------------------------------------------------------
 	print("\n--- TEST 7: CURVE SUPPRESSION INVARIANT ---")
-	scene.curve_mode = FortressStage.CurveMode.RIGHT
+	# Establish an actively-bent curve FIRST (ramp-up needs real time to cross
+	# the threshold), THEN arm the cooldown at 0 — otherwise the very first
+	# tiny step (curve amplitude still ~0 on its way up) would legitimately
+	# spawn before the bend became visible, which is a race in the TEST setup,
+	# not a suppression bug.
+	scene.debug_force_curve_dir = 1 # force RIGHT
+	for i in range(30): # 1.5s, comfortably past CURVE_TRANSITION_DURATION
+		scene._process(0.05)
+	if absf(scene.curve_current_amount) <= scene.CURVE_ACTIVE_THRESHOLD:
+		push_error("[TEST FAIL] curve_current_amount did not reach an actively-bent value (got: %.4f)!" % scene.curve_current_amount)
+		quit(1)
+		return
+
 	scene._clear_active_pieces()
 	scene.setpiece_state = FortressStage.SetpieceState.WAITING
 	scene.cooldown_timer = 0.0
-	
-	scene._process(0.05)
+	scene._process(0.05) # curve target is unchanged, so amplitude stays bent this step
+
 	if scene.setpiece_state != FortressStage.SetpieceState.WAITING or scene.active_pieces.size() != 0:
 		push_error("[TEST FAIL] Setpiece spawned during RIGHT curve!")
 		quit(1)
 		return
 	print("[TEST PASS] Structural setpieces suppressed during curve modes.")
+	scene.debug_force_curve_dir = FortressStage.DEBUG_CURVE_NONE
 
 	print("\n========================================================")
 	print("ALL FORTRESS CUT 0N (PRODUCTION INTEGRATION I) TESTS PASSED.")

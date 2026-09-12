@@ -49,11 +49,17 @@ const float OVAL_RY = 1.8; // conduits are placed in the SAME oval-weighted angu
 
 // --- False curve / structural twist (shader-space only; gameplay coordinates
 // are untouched) ---
-uniform int curve_mode : hint_range(0, 2) = 0; // 0=STRAIGHT, 1=LEFT, 2=RIGHT
+uniform int curve_mode : hint_range(0, 2) = 0; // 0=STRAIGHT, 1=LEFT, 2=RIGHT — legacy/back-compat direction display only; NOT read by fragment() below (see curve_amount)
 uniform int twist_mode : hint_range(0, 2) = 0; // 0=OFF, 1=MODERATE, 2=STRONG
 
+// CUT 0W: continuous signed curve amplitude, driven every frame from
+// fortress_stage.gd's ENTER/HOLD/EXIT envelope (smoothstep-eased, never
+// snapped). Replaces the old curve_mode ternary so the bend can animate
+// smoothly instead of switching instantly between 0/-0.45/+0.45.
+uniform float curve_amount : hint_range(-1.0, 1.0) = 0.0;
+
 const float CURVE_FREQ = 0.35;      // how quickly the bend saturates with depth
-const float CURVE_STRENGTH = 0.45;  // max lateral shift of the sample point
+const float CURVE_STRENGTH_REFERENCE = 0.45; // validated target max amplitude — now supplied continuously via the `curve_amount` uniform above (see FortressStage.CURVE_TARGET_AMOUNT); kept here as documented reference only, not read below
 const float TWIST_MODERATE = 0.06;  // radians of rotation per unit of accumulated depth `d`
 const float TWIST_STRONG = 1.6;     // several full turns over the loop's depth range -> visible orbit
 
@@ -91,6 +97,23 @@ const vec3 TUBE_CYAN    = vec3(0.05, 2.4, 3.2);
 const vec3 TUBE_GREEN   = vec3(0.15, 3.2, 0.35); // fluorescent green
 
 uniform bool industrial_pass_enabled = true;
+
+// CUT 0V.3 — DYNAMIC TRAVEL SPEED (corrected authority, take 2)
+// CUT 0V.1 seeded the raymarch accumulator `d` with this value. CUT 0V.2's
+// mathematical audit found that wrong: `d` only reparameterizes where each
+// PER-PIXEL ray (`p = d*z`) starts marching — since `z` differs pixel to
+// pixel, a `d` seed shifts every pixel's sample point by a DIFFERENT vector,
+// producing anisotropic warp rather than a rigid slide. It also entangled
+// travel speed with curve/twist strength, since both `curve_off` and
+// `twist_ang` are themselves `d`-driven.
+// The correct authority is `p.z` itself: after `p = d*z` is computed (so `d`
+// stays a pure per-ray step accumulator, untouched, `curve`/`twist` unaffected),
+// `travel_z_offset` is subtracted from ONLY p's z-component, uniformly across
+// every pixel — a true world-space depth translation of the sampled
+// structure, independent of ray direction, `d`, and curve/twist. `q.z`
+// (surface/conduit-band phase) stays on the ambient TIME clock below,
+// untouched — a deliberately separate "material crawl rate," not travel.
+uniform float travel_z_offset = 0.0;
 
 // Cylindrical pipe shading: the tube's cross-section is shaded with a cosine
 // lighting profile whose peak is shifted off-center (like a real round pipe
@@ -146,13 +169,14 @@ void vertex() {
 void fragment() {
 	vec2 iRes = VIEWPORT_SIZE;
 	vec2 I = FRAGCOORD.xy;
-	float t = TIME * 0.8;
+	float t = TIME * 0.8; // Ambient fog/color breathing + q.z surface-detail phase — NOT the travel authority
 
-	float curve_amount = (curve_mode == 1) ? -CURVE_STRENGTH : ((curve_mode == 2) ? CURVE_STRENGTH : 0.0);
+	// CUT 0W: `curve_amount` is now the continuous uniform declared above (no
+	// longer derived from curve_mode here) — see the uniform's comment.
 	float twist_amount = (twist_mode == 1) ? TWIST_MODERATE : ((twist_mode == 2) ? TWIST_STRONG : 0.0);
 
 	vec4 O = vec4(0.0);
-	float d = 0.0;
+	float d = 0.0; // CUT 0V.3: pure per-ray march accumulator again — untouched by travel speed (see uniform note above)
 	float s = 0.0;
 	float m = 0.0;
 	vec3 p, q, z, k;
@@ -175,8 +199,8 @@ void fragment() {
 		q /= length(vec2(q.x / OVAL_RX, q.y / OVAL_RY));
 		k = q;
 
-		q.z += t;
-		p.z -= t;
+		q.z += t;                     // surface/conduit-band phase — ambient TIME only, independent of travel speed
+		p.z -= travel_z_offset;       // CUT 0V.3: world-space depth translation — the actual travel authority
 
 		s = 0.012 + 0.07 * abs(mix(cos(dot(sin(round(p / 0.9)).yzx, cos(ceil(q / 0.3)))), length(k), 0.1) - i / 100.0);
 		d += s;

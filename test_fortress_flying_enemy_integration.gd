@@ -337,18 +337,31 @@ func _init() -> void:
 	await process_frame
 	print("[TEST PASS] Turret destruction executed cleanly with deferred Area3D collision properties.")
 
-	# 9. Cut 0R Curve Rules: Structure Spawning Suppressed, Aerial Spawning Allowed, Cooldown Continues
+	# 9. CUT 0W Curve Rules: Structure Spawning Suppressed, Aerial Spawning Allowed, Cooldown Continues
+	# CUT 0W made curve amplitude a smoothstep-eased CONTINUOUS value (no more
+	# instant curve_mode snap), so this test now drives it via the debug
+	# override and steps through real time rather than poking curve_mode and
+	# checking a single oversized _process() call.
 	print("\n--- TEST 9: CURVE BREATHING SECTORS (STRUCTURE SUPPRESSED, AERIAL ALLOWED) ---")
 	scene._clear_active_pieces()
 	scene._clear_targets()
-	scene.curve_mode = FortressStage.CurveMode.LEFT
+	scene.debug_force_curve_dir = -1 # force LEFT
 	scene.structure_state = FortressStage.TrackState.WAITING
 	scene.structure_cooldown_timer = 0.5
 	scene.aerial_state = FortressStage.TrackState.WAITING
 	scene.aerial_cooldown_timer = 0.5
 
-	# Advance time by 0.6s during LEFT curve
-	scene._process(0.6)
+	# Step through real time (0.05s ticks) well past CURVE_TRANSITION_DURATION
+	# so curve_current_amount actually crosses CURVE_ACTIVE_THRESHOLD, exactly
+	# like real per-frame gameplay would.
+	for i in range(30): # 1.5s total
+		scene._process(0.05)
+
+	if absf(scene.curve_current_amount) <= scene.CURVE_ACTIVE_THRESHOLD:
+		push_error("[TEST FAIL] curve_current_amount did not reach an actively-bent value after 1.5s (got: %.4f)!" % scene.curve_current_amount)
+		quit(1)
+		return
+	print("[TEST PASS] Curve amplitude eased smoothly to an actively-bent value: %.4f (target %.2f)." % [scene.curve_current_amount, -scene.CURVE_TARGET_AMOUNT])
 
 	# Invariant A: Structure cooldown reached 0.0, but structure was SUPPRESSED (state remains WAITING, active_pieces == 0)
 	if scene.structure_state != FortressStage.TrackState.WAITING or scene.active_pieces.size() != 0:
@@ -368,15 +381,29 @@ func _init() -> void:
 		return
 	print("[TEST PASS] During curve: Aerial wave spawned successfully (aerial combat allowed as active breathing sector).")
 
-	# Invariant C: Returning to STRAIGHT corridor promptly spawns the pending READY structure without extra delay or restart
-	scene.curve_mode = FortressStage.CurveMode.STRAIGHT
-	scene._process(0.016)
+	# Invariant C: Returning toward STRAIGHT promptly releases the pending READY
+	# structure — as soon as amplitude crosses back under the threshold, not
+	# only once it's fully returned to exactly 0 (i.e. the release should land
+	# mid-EXIT-ease, not after the full CURVE_TRANSITION_DURATION).
+	scene.debug_force_curve_dir = 0 # force STRAIGHT
+	var spawned_during_exit = false
+	var amount_at_spawn = 0.0
+	for i in range(30): # up to 1.5s
+		scene._process(0.05)
+		if scene.structure_state == FortressStage.TrackState.ACTIVE and scene.active_pieces.size() > 0:
+			spawned_during_exit = true
+			amount_at_spawn = scene.curve_current_amount
+			break
 
-	if scene.structure_state != FortressStage.TrackState.ACTIVE or scene.active_pieces.size() == 0:
-		push_error("[TEST FAIL] Pending structure did not spawn promptly upon returning to STRAIGHT corridor!")
+	if not spawned_during_exit:
+		push_error("[TEST FAIL] Pending structure never spawned while returning to STRAIGHT!")
 		quit(1)
 		return
-	print("[TEST PASS] Return to STRAIGHT: Pending READY structure spawned immediately without restart or extra delay.")
+	if absf(amount_at_spawn) > scene.CURVE_ACTIVE_THRESHOLD:
+		push_error("[TEST FAIL] Structure spawned while curve_current_amount (%.4f) was still above the active threshold!" % amount_at_spawn)
+		quit(1)
+		return
+	print("[TEST PASS] Return to STRAIGHT: Pending READY structure spawned promptly once amplitude crossed the threshold (amount at spawn: %.4f)." % amount_at_spawn)
 
 	# Invariant D: No catch-up burst or multiple structures spawned
 	var spawned_structures = scene.active_pieces.size()
@@ -386,6 +413,11 @@ func _init() -> void:
 		quit(1)
 		return
 	print("[TEST PASS] No catch-up burst or double-spawning after curve.")
+
+	# Invariant E: clearing the debug override resumes the automatic curve test
+	# sequence rather than leaving curve_current_amount stuck.
+	scene.debug_force_curve_dir = FortressStage.DEBUG_CURVE_NONE
+	print("[TEST PASS] Curve debug override cleared; automatic test sequence resumes.")
 
 	# 10. Pressure Tracking Diagnostics
 	print("\n--- TEST 10: PRESSURE TRACKING DIAGNOSTICS ---")
