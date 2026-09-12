@@ -2,10 +2,13 @@ extends SceneTree
 
 # HERO MOMENT 1 MICRO-CUT: INTRODUCE RAY-FAN
 # Verifies the RAY-FAN tutorial beat appended to the existing Hero Moment 1
-# presentation: these_lights_are_killing_me.wav once, visor entrance BEFORE
-# activation, the "PRESS [V] TO ENGAGE" prompt, waiting indefinitely for a
-# real V press, exactly one OFF->RETINA_PROTECTION transition, oh_yeah.wav
-# sequenced after Rayfan_visor_on.wav, and a clean handoff into Stage 2.
+# presentation: these_lights_are_killing_me.wav once, the "PRESS [V] TO
+# ENGAGE" prompt shown IMMEDIATELY after (RAY-FAN visor NOT shown yet),
+# waiting indefinitely for a real V press, and the player's first V press is
+# what makes the RAY-FAN visor appear (drop-in) and engage -- exactly once,
+# with no separate pre-shown "acquisition" drop before the prompt. Then:
+# exactly one OFF->RETINA_PROTECTION transition, oh_yeah.wav sequenced after
+# Rayfan_visor_on.wav, and a clean handoff into Stage 2.
 # Uses direct calls / short real-time awaits for Tween-driven beats rather
 # than asserting exact animation frame timing.
 
@@ -65,37 +68,30 @@ func _init() -> void:
 	print("[TEST PASS] these_lights_are_killing_me.wav triggers exactly once; Hero Moment / Stage 2 unaffected.")
 
 	# =========================================================================
-	# TEST 3: VISOR ENTRANCE HAPPENS BEFORE FIRST ACTIVATION
+	# TEST 3: PRESS V SHOWN IMMEDIATELY -- VISOR NOT SHOWN YET
 	# =========================================================================
-	print("\n--- TEST 3: VISOR ENTRANCE BEFORE ACTIVATION ---")
+	# SEQUENCING CORRECTION: the required order is SAM's line -> PRESS V
+	# shown immediately -> [player presses V] -> RAY-FAN visor appears. There
+	# is no separate pre-shown "acquisition" drop before the prompt anymore.
+	print("\n--- TEST 3: PRESS V SHOWN IMMEDIATELY, VISOR STILL HIDDEN ---")
 	arena._process_hero_moment_1(arena.hm1_rayfan_lights_line_duration + 0.05)
-	if arena.hm1_rayfan_phase != arena.HM1RayFanPhase.VISOR_ENTRANCE:
-		push_error("[TEST FAIL] Expected HM1RayFanPhase.VISOR_ENTRANCE, got %d" % arena.hm1_rayfan_phase)
+	if arena.hm1_rayfan_phase != arena.HM1RayFanPhase.WAITING_FOR_V:
+		push_error("[TEST FAIL] Expected HM1RayFanPhase.WAITING_FOR_V immediately after the SAM line, got %d" % arena.hm1_rayfan_phase)
 		quit(1)
 		return
-	if not lens_rect.visible or not frame_rect.visible:
-		push_error("[TEST FAIL] RayFanLens/RayFanFrame should already be visible during the entrance animation")
+	if lens_rect.visible or frame_rect.visible:
+		push_error("[TEST FAIL] RayFanLens/RayFanFrame should NOT be visible yet -- the visor only appears on the actual V press")
 		quit(1)
 		return
 	if arena.current_rayfan_mode != arena.RayFanMode.OFF:
-		push_error("[TEST FAIL] RAY-FAN filter/state must NOT be active yet -- the visor is only physically present")
+		push_error("[TEST FAIL] RAY-FAN filter/state must NOT be active yet")
 		quit(1)
 		return
-	print("[TEST PASS] Visor becomes physically visible while RAY-FAN state remains OFF (not yet engaged).")
-
-	# Let the real entrance Tween finish (short real-time wait -- cheap and
-	# avoids asserting exact animation frame timing).
-	await create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.25).timeout
-
-	if arena.hm1_rayfan_phase != arena.HM1RayFanPhase.WAITING_FOR_V:
-		push_error("[TEST FAIL] Expected HM1RayFanPhase.WAITING_FOR_V after the visor settles, got %d" % arena.hm1_rayfan_phase)
+	if arena.audio_player.stream == arena.sound_rayfan_visor_on:
+		push_error("[TEST FAIL] sound_rayfan_visor_on should NOT play yet -- only the actual V press triggers it")
 		quit(1)
 		return
-	if absf(lens_rect.position.y - arena.RAYFAN_PROFILE["mask_offset_y"]) > 1.0:
-		push_error("[TEST FAIL] Visor did not settle at the exact authored RAY-FAN position: got %f" % lens_rect.position.y)
-		quit(1)
-		return
-	print("[TEST PASS] Visor entrance completes and settles at the exact existing RAY-FAN visor position.")
+	print("[TEST PASS] PRESS V prompt phase begins immediately after the SAM line; visor/filter/sound all still fully inactive.")
 
 	# =========================================================================
 	# TEST 4: PROMPT VISIBLE + HERO MOMENT DOES NOT COMPLETE WHILE WAITING
@@ -124,30 +120,53 @@ func _init() -> void:
 	print("[TEST PASS] Hero Moment blocks indefinitely on WAITING_FOR_V; no timeout auto-continue.")
 
 	# =========================================================================
-	# TEST 5: ONE V PRESS -> EXACTLY OFF -> RETINA_PROTECTION
+	# TEST 5: THE PLAYER'S FIRST V PRESS IS WHAT MAKES RAY-FAN APPEAR, ONCE
 	# =========================================================================
-	print("\n--- TEST 5: SINGLE V PRESS -> RETINA_PROTECTION ---")
+	# This is the corrected sequencing: SAM line -> PRESS V shown -> the
+	# ACTUAL first V press is what triggers the RAY-FAN visor drop-in AND
+	# sound_rayfan_visor_on, through the exact same _set_rayfan_mode() path
+	# used by every other normal V press in the game -- no special-casing,
+	# and no separate pre-shown drop to duplicate.
+	print("\n--- TEST 5: FIRST V PRESS MAKES RAY-FAN APPEAR (VISOR DROP + SOUND) ---")
 	arena.audio_player.stream = null
 	var ev_v = InputEventKey.new()
 	ev_v.pressed = true
 	ev_v.keycode = KEY_V
 	arena._unhandled_input(ev_v) # the ONE existing global V handler
-	await process_frame
 
 	if arena.current_rayfan_mode != arena.RayFanMode.RETINA_PROTECTION:
 		push_error("[TEST FAIL] First V press during the tutorial must land on RETINA_PROTECTION, got %d" % arena.current_rayfan_mode)
 		quit(1)
 		return
-	if arena.audio_player.stream != arena.sound_rayfan_visor_on:
-		push_error("[TEST FAIL] Normal RAY-FAN transition should have played Rayfan_visor_on.wav")
+	if not lens_rect.visible or not frame_rect.visible:
+		push_error("[TEST FAIL] RayFanLens/RayFanFrame should become visible on the first V press!")
 		quit(1)
 		return
+	if not arena.rayfan_visor_drop_tween or not arena.rayfan_visor_drop_tween.is_valid():
+		push_error("[TEST FAIL] The first V press should start the visor drop-in tween!")
+		quit(1)
+		return
+	if arena.audio_player.stream != arena.sound_rayfan_visor_on:
+		push_error("[TEST FAIL] sound_rayfan_visor_on should play on the first V press!")
+		quit(1)
+		return
+	print("[TEST PASS] First V press makes the RAY-FAN visor appear (drop-in tween starts) and plays sound_rayfan_visor_on -- exactly once.")
+
+	# Let the real entrance Tween finish (short real-time wait -- cheap and
+	# avoids asserting exact animation frame timing).
+	await create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.25).timeout
+	if absf(lens_rect.position.y - arena.RAYFAN_PROFILE["mask_offset_y"]) > 1.0:
+		push_error("[TEST FAIL] Visor did not settle at the exact authored RAY-FAN position: got %f" % lens_rect.position.y)
+		quit(1)
+		return
+	print("[TEST PASS] Visor drop-in completes and settles at the exact existing RAY-FAN visor position.")
+
 	# RETINA_PROTECTION's accepted profile must remain exactly unchanged.
 	if absf(arena.rayfan_enemy_energy_attenuation - arena.RAYFAN_PROFILE["enemy_glow_attenuation"]) > 0.01:
 		push_error("[TEST FAIL] RETINA_PROTECTION panel attenuation profile changed")
 		quit(1)
 		return
-	print("[TEST PASS] A single V press produces exactly OFF -> RETINA_PROTECTION, using the normal audio authority.")
+	print("[TEST PASS] A single V press produces exactly OFF -> RETINA_PROTECTION, engaging the filter immediately.")
 
 	arena._process_hero_moment_1(0.01) # let WAITING_FOR_V observe the transition
 	if arena.hm1_rayfan_phase != arena.HM1RayFanPhase.ACTIVATED_HOLD:
@@ -163,10 +182,10 @@ func _init() -> void:
 	# =========================================================================
 	# TEST 6: OH_YEAH.WAV TRIGGERS EXACTLY ONCE, SEQUENCED AFTER VISOR_ON
 	# =========================================================================
+	# sound_rayfan_visor_on started playing right on the first V press
+	# (TEST 5), moments ago -- oh_yeah.wav must not cut off / overlap it.
 	print("\n--- TEST 6: OH_YEAH.WAV SEQUENCED AFTER VISOR_ON ---")
 	var visor_on_len = arena.sound_rayfan_visor_on.get_length()
-	# Shortly after activation, oh_yeah.wav should NOT have played yet
-	# (it must not cut off / overlap Rayfan_visor_on.wav).
 	if arena.audio_player.stream == arena.sound_oh_yeah:
 		push_error("[TEST FAIL] oh_yeah.wav played immediately, overlapping Rayfan_visor_on.wav")
 		quit(1)

@@ -25,6 +25,11 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 
+	# CUT 0Z.1 note: decouple from Metal's current live authored Point 01
+	# StructureIntensity (NONE) -- see the identical note in
+	# test_fortress_flying_enemy_integration.gd for the full explanation.
+	scene.point_01.structure_intensity = 2 # FortressTimelinePoint.StructureIntensity.NORMAL
+
 	# --------------------------------------------------------------------------
 	# 1. LEFT curve reaches the validated ~-0.45 target
 	# --------------------------------------------------------------------------
@@ -95,7 +100,11 @@ func _init() -> void:
 	scene._reset_curve_sequence()
 	scene._clear_active_pieces()
 	scene._clear_targets()
-	scene.debug_encounter_group = FortressStage.EncounterGroup.FORCE_HAZARD
+	# CUT 0X: FORCE_ARMED_V (never X-flagged) instead of FORCE_HAZARD, so this
+	# test isn't incidentally gated by the new X presentation-speed-readiness
+	# check (random HAZARD selection could pick DIAGONAL_X) — that's a
+	# separate, deliberate contract covered elsewhere, not what TEST 6 checks.
+	scene.debug_encounter_group = FortressStage.EncounterGroup.FORCE_ARMED_V
 	scene._plan_next_structural_encounter()
 	scene.structure_cooldown_timer = 0.0
 	scene.structure_state = FortressStage.TrackState.WAITING

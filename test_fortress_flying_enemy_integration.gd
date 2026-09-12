@@ -29,6 +29,18 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 
+	# CUT 0Z.1 note: this suite predates CUT 0Y's authored-timeline
+	# structure_intensity gate and never intended to exercise it. Headless
+	# tests never let real music-clock time meaningfully advance (only real
+	# elapsed audio-mixer time moves music_player's position, not the delta
+	# argument passed to manual _process() calls), so they stay pinned in
+	# Point 01's segment for their entire run. Metal has since authored Point
+	# 01 as StructureIntensity.NONE (outright spawn suppression) for their
+	# own musical reasons -- decouple this suite from that live value so it
+	# keeps testing what it always tested (structure/aerial mechanics), not
+	# Metal's current authored intensity choice.
+	scene.point_01.structure_intensity = 2 # FortressTimelinePoint.StructureIntensity.NORMAL
+
 	print("\n--- TEST 1: SCENE HIERARCHY & INDEPENDENT TRACK STATE ---")
 	var player = scene.get_node_or_null("PlayerShip") as PlayerShip
 	var targets_root = scene.get_node_or_null("Targets") as Node3D
@@ -285,19 +297,30 @@ func _init() -> void:
 		return
 	print("[TEST PASS] Double-aerial overlap strictly prevented.")
 
-	# 7. Independent Cooldown Baselines (Cut 0U: Structure 0.25–1.0s, Aerial 4.0–7.0s)
-	print("\n--- TEST 7: CUT 0U COOLDOWN BASELINES (0.25–1.0s STRUCTURAL / 4.0–7.0s AERIAL) ---")
+	# 7. Independent Cooldown Baselines (Cut 0U: Structure 0.25-1.0s scaled by
+	# CUT 0Y's STRUCTURE_INTENSITY_COOLDOWN_MULTIPLIER, Aerial 4.0-7.0s
+	# unaffected). CUT 0Z: the raw [0.25, 1.0] baseline only holds for
+	# NORMAL/HIGH intensity's <=1.0x multipliers; whichever timeline segment
+	# is live when this test runs (currently Point 01 = LOW = 1.6x, per
+	# Metal's own authoring) can validly roll up to 1.6s. Compute the
+	# expected range from the scene's OWN live multiplier table instead of a
+	# hardcoded pre-timeline constant, so this stays correct regardless of
+	# which intensity Metal authors here in the future.
+	print("\n--- TEST 7: CUT 0U/0Y COOLDOWN BASELINES (SCALED BY LIVE STRUCTURE INTENSITY / 4.0-7.0s AERIAL) ---")
 	# Structure completion
 	scene._on_structural_completed()
 	if scene.structure_state != FortressStage.TrackState.WAITING:
 		push_error("[TEST FAIL] Structure state not WAITING after completion!")
 		quit(1)
 		return
-	if scene.structure_cooldown_timer < 0.25 or scene.structure_cooldown_timer > 1.0:
-		push_error("[TEST FAIL] Structure cooldown out of [0.25, 1.0]s baseline: %.2f" % scene.structure_cooldown_timer)
+	var intensity_mult: float = FortressStage.STRUCTURE_INTENSITY_COOLDOWN_MULTIPLIER.get(scene.timeline_structure_intensity, 1.0)
+	var expected_min: float = FortressStage.MIN_STRUCTURE_COOLDOWN_SEC * intensity_mult
+	var expected_max: float = FortressStage.MAX_STRUCTURE_COOLDOWN_SEC * intensity_mult
+	if scene.structure_cooldown_timer < expected_min or scene.structure_cooldown_timer > expected_max:
+		push_error("[TEST FAIL] Structure cooldown out of [%.2f, %.2f]s baseline (intensity=%d, mult=%.2fx): %.2f" % [expected_min, expected_max, scene.timeline_structure_intensity, intensity_mult, scene.structure_cooldown_timer])
 		quit(1)
 		return
-	print("[TEST PASS] Structure cooldown verified within Cut 0U baseline 0.25–1.0s (measured: %.2fs)." % scene.structure_cooldown_timer)
+	print("[TEST PASS] Structure cooldown verified within the live intensity-scaled baseline [%.2f, %.2f]s (intensity=%d, mult=%.2fx, measured: %.2fs)." % [expected_min, expected_max, scene.timeline_structure_intensity, intensity_mult, scene.structure_cooldown_timer])
 
 	# Aerial completion
 	var active_enemies = scene.active_aerial_enemies.duplicate()

@@ -72,6 +72,45 @@ const HM1_RAYFAN_ACTIVATED_HOLD_DURATION: float = 0.8
 # instead of stacking a second tween on the same properties.
 var rayfan_visor_drop_tween: Tween = null
 
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO. Short (~6-8s) presentation bridging
+# Stage 3's hyperspace collapse and Fortress gameplay: a brief vortex-collapse
+# flash/blackout (reusing Stage3Visuals' existing exposed shader parameters
+# and the same fullscreen-ColorRect-flash idiom already used elsewhere in
+# this file -- no shader rewrite), then 3 authored comic panels, each timed to
+# its own SAM line where one exists, ending in the EXISTING
+# _transition_to_fortress() (CUT 1) unchanged. Local to this one Hero Moment
+# -- not a generalized slideshow/cinematic system.
+# CORRECTIVE MICRO-CUT (HM3 VISUAL COMPOSITION): the comic panels now
+# ACCUMULATE over the still-visible, still-animating Stage 3 vortex (no
+# opaque black backdrop) instead of replacing each other on a black
+# slideshow. HM3Overlay is repurposed as a WHITEOUT-only device (the
+# bridge into Fortress), never an opaque black one. WHITEOUT is a new
+# phase; HANDOFF is now just a brief hold at full white before the
+# existing _on_run_complete() fires.
+enum HM3Phase { NONE, COLLAPSE, PANEL_1, PANEL_2, PANEL_3, WHITEOUT, HANDOFF }
+var hm3_phase: HM3Phase = HM3Phase.NONE
+var hm3_phase_elapsed: float = 0.0
+var hm3_panel_1_hold: float = 0.0
+var hm3_panel_3_hold: float = 0.0
+var hm3_collapse_start_scale: float = 3.2
+var hm3_collapse_start_swirl: float = 5.4
+var hm3_collapse_start_ring_r: float = 0.45
+var hm3_collapse_start_distortion: float = 0.12
+var hm3_collapse_start_speed: float = 1.75
+
+const HM3_COLLAPSE_RAMP_DURATION: float = 0.45
+const HM3_PANEL_ENTRANCE_DURATION: float = 0.35
+const HM3_PANEL_SLIDE_DISTANCE: float = 140.0
+const HM3_PANEL_2_HOLD_DURATION: float = 0.8
+const HM3_WHITEOUT_DURATION: float = 0.5
+const HM3_HANDOFF_DURATION: float = 0.2
+const HM3_AUDIO_HOLD_PAD: float = 0.2
+const HM3_COLLAPSE_SWIRL_MULT: float = 3.0
+const HM3_COLLAPSE_DISTORTION_MULT: float = 4.0
+const HM3_COLLAPSE_SPEED_MULT: float = 2.5
+const HM3_COLLAPSE_TARGET_SCALE: float = 0.4
+const HM3_COLLAPSE_TARGET_RING_R: float = 0.05
+
 # HERO MOMENT 2 CUT: warp formation choreography inside the existing 8s
 # Hero Moment 2 window. Timings are elapsed-time targets (t = hero_moment_2_duration
 # - hero_moment_timer), not a rewrite of the existing countdown/trigger.
@@ -148,43 +187,23 @@ var mouse_mode_before_pause: int = Input.MOUSE_MODE_VISIBLE
 @onready var rayfan_lens_rect: TextureRect = $CanvasLayer/RayFanLens if has_node("CanvasLayer/RayFanLens") else null
 @onready var rayfan_frame_rect: TextureRect = $CanvasLayer/RayFanFrame if has_node("CanvasLayer/RayFanFrame") else null
 @onready var rayfan_hud_label: Label = $CanvasLayer/RayFanHUDLabel if has_node("CanvasLayer/RayFanHUDLabel") else null
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO overlay/panel nodes.
+@onready var hm3_overlay: ColorRect = $CanvasLayer/HM3Overlay if has_node("CanvasLayer/HM3Overlay") else null
+@onready var hm3_panel_1: TextureRect = $CanvasLayer/HM3Panel1 if has_node("CanvasLayer/HM3Panel1") else null
+@onready var hm3_panel_2: TextureRect = $CanvasLayer/HM3Panel2 if has_node("CanvasLayer/HM3Panel2") else null
+@onready var hm3_panel_3: TextureRect = $CanvasLayer/HM3Panel3 if has_node("CanvasLayer/HM3Panel3") else null
 
 # RAY-FAN MICRO-CUT: 3-state vision cycle (was a binary OFF/ON toggle).
-enum RayFanMode {
-	OFF,
-	RETINA_PROTECTION,
-	TARGET_VISION
-}
-
-const RAYFAN_LENS_PATH: String = "res://assets/Textures/ray-fan_lens.png"
-const RAYFAN_FRAME_PATH: String = "res://assets/Textures/ray-fan_frame.png"
-
-# RETINA_PROTECTION: current accepted/frozen RAY-FAN visual profile (values
-# unchanged from the previous binary ON mode).
-const RAYFAN_PROFILE = {
-	"exposure": 0.96,
-	"highlight_compression": 0.00,
-	"tint_strength": 0.00,
-	"glow_attenuation": 1.00,
-	"mask_scale": 1.34,
-	"mask_offset_y": 10.0,
-	"enemy_glow_attenuation": 0.25
-}
-
-# TARGET_VISION: initial prototype profile (Terminator/Predator-debug-like
-# combat sensor view). Not frozen -- Metal tunes further after playtest.
-const RAYFAN_TARGET_VISION_PROFILE = {
-	"exposure": 0.50,
-	"highlight_compression": 0.65,
-	"tint_strength": 0.00,
-	"glow_attenuation": 0.60,
-	"enemy_panel_attenuation": 0.15,
-	"enemy_wire_energy": 4.00,
-	"enemy_wire_color": Color(0.80, 0.95, 1.00),
-	"target_mono_strength": 0.85,
-	"target_scanline_intensity": 0.35,
-	"target_noise_strength": 0.04
-}
+# CUT 2: the enum/profile/tuning-constant definitions themselves now live in
+# res://src/rayfan_visual.gd (RayFanVisual), the single shared implementation
+# also used by FortressStage, so there is exactly one canonical definition --
+# these are aliases, not a second copy, preserving every existing external
+# reference (arena.RayFanMode, arena.RAYFAN_PROFILE, etc.) unchanged.
+const RayFanMode = RayFanVisual.Mode
+const RAYFAN_LENS_PATH: String = RayFanVisual.LENS_PATH
+const RAYFAN_FRAME_PATH: String = RayFanVisual.FRAME_PATH
+const RAYFAN_PROFILE = RayFanVisual.RETINA_PROFILE
+const RAYFAN_TARGET_VISION_PROFILE = RayFanVisual.TARGET_VISION_PROFILE
 
 var current_rayfan_mode: RayFanMode = RayFanMode.OFF
 var rayfan_enemy_energy_attenuation: float = 1.0
@@ -195,17 +214,17 @@ var rayfan_enemy_wire_energy: float = 4.5
 var rayfan_enemy_wire_color_override = null
 
 # A. ENEMY WIRE ENERGY (1.0 -> 4.5, step 0.25, initial 1.00)
-const RAYFAN_INITIAL_WIRE_ENERGY: float = 1.00
-const RAYFAN_MIN_WIRE_ENERGY: float = 1.00
-const RAYFAN_MAX_WIRE_ENERGY: float = 4.50
-const RAYFAN_STEP_WIRE_ENERGY: float = 0.25
+const RAYFAN_INITIAL_WIRE_ENERGY: float = RayFanVisual.INITIAL_WIRE_ENERGY
+const RAYFAN_MIN_WIRE_ENERGY: float = RayFanVisual.MIN_WIRE_ENERGY
+const RAYFAN_MAX_WIRE_ENERGY: float = RayFanVisual.MAX_WIRE_ENERGY
+const RAYFAN_STEP_WIRE_ENERGY: float = RayFanVisual.STEP_WIRE_ENERGY
 var rayfan_tuned_wire_energy: float = RAYFAN_INITIAL_WIRE_ENERGY
 
 # B. RAY-FAN LENS OPACITY (0.40 -> 1.00, step 0.05, initial 0.40)
-const RAYFAN_INITIAL_LENS_OPACITY: float = 0.40
-const RAYFAN_MIN_LENS_OPACITY: float = 0.40
-const RAYFAN_MAX_LENS_OPACITY: float = 1.00
-const RAYFAN_STEP_LENS_OPACITY: float = 0.05
+const RAYFAN_INITIAL_LENS_OPACITY: float = RayFanVisual.INITIAL_LENS_OPACITY
+const RAYFAN_MIN_LENS_OPACITY: float = RayFanVisual.MIN_LENS_OPACITY
+const RAYFAN_MAX_LENS_OPACITY: float = RayFanVisual.MAX_LENS_OPACITY
+const RAYFAN_STEP_LENS_OPACITY: float = RayFanVisual.STEP_LENS_OPACITY
 var rayfan_tuned_lens_opacity: float = RAYFAN_INITIAL_LENS_OPACITY
 
 # C. STAGE 3 PLANET LAVA EMISSIVE CONTRIBUTION (0.00 -> 1.00, step 0.10, initial 0.00)
@@ -252,6 +271,14 @@ var sound_heres_sam = preload("res://assets/sound/voice/heres_sam.wav")
 # HERO MOMENT 1 MICRO-CUT: RAY-FAN tutorial beat SAM lines.
 var sound_these_lights_are_killing_me = preload("res://assets/sound/voice/these_lights_are_killing_me.wav")
 var sound_oh_yeah = preload("res://assets/sound/voice/oh_yeah.wav")
+
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO. Authored comic panels + SAM lines
+# for the short Stage 3 -> Fortress presentation.
+var tex_hm3_panel_1 = preload("res://assets/Textures/fortress/fortress_intro_1.png")
+var tex_hm3_panel_2 = preload("res://assets/Textures/fortress/fortress_intro_2.png")
+var tex_hm3_panel_3 = preload("res://assets/Textures/fortress/fortress_intro_3.png")
+var sound_tracking_device_activated = preload("res://assets/sound/voice/tracking_device_activated.wav")
+var sound_music_in = preload("res://assets/sound/voice/music_in.wav")
 
 # STAGE ANNOUNCEMENTS POLISH I: Structural announcement purple-neon language
 # (STAGE N / WAVE N / COMPLETE). Not frozen -- Metal tunes exact value later.
@@ -483,7 +510,30 @@ func _show_arena_ambient_layer() -> void:
 func _on_run_complete() -> void:
 	if current_stage != StageID.STAGE_3_ARRIVAL_REVEAL:
 		return # defensive guard in case a restart happened before this fired
-	_finalize_run(current_score)
+	_transition_to_fortress()
+
+# CUT 1 (RUNTIME INTEGRATION): Stage 3's completion no longer finalizes the
+# run into Credits -- Fortress is now the next real stage of the run. This
+# reuses the EXACT same get_tree().change_scene_to_file(...) call already
+# used by the F1 debug shortcut (see _unhandled_input) rather than inventing
+# a new transfer path; per that debug entry's own long-standing behavior,
+# Fortress starts with its own fresh scene defaults (its own PlayerShip with
+# full Shield/Hull/POWER I, its own music timeline reset to Point 01) --
+# there is no existing mechanism in this codebase for carrying transient
+# run state (current_score, POWER tier, Shield/Hull) across an actual scene
+# switch (Stage 1/2/3 only ever transition internally within this same node,
+# never via change_scene_to_file), so none is invented here.
+# Stops this scene's own music explicitly first: change_scene_to_file is
+# DEFERRED (processed at end of frame), so without this the old
+# AudioStreamPlayer could still be audible for a frame or two after the
+# switch is requested, overlapping with Fortress's own music start. The
+# entire Stage 3 node tree (player, music, HUD, targets) is freed by the
+# scene switch itself, so no separate cleanup is needed to guarantee no
+# previous Stage 3 entities remain alive.
+func _transition_to_fortress() -> void:
+	if music_player:
+		music_player.stop()
+	get_tree().change_scene_to_file("res://src/fortress_stage.tscn")
 
 # PLAYER DEATH / RUN FAILURE CUT: the single convergence point for BOTH a
 # successful Stage 3 completion and a player death -- both paths snapshot a
@@ -2107,8 +2157,8 @@ func _process_stage_and_wave_flow(delta: float) -> void:
 				_start_stage(StageID.STAGE_3_HYPERSPACE)
 				
 		StageID.STAGE_3_ARRIVAL_REVEAL:
-			# Arrival at fortress entrance
-			pass
+			# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO presentation.
+			_process_hero_moment_3(delta)
 
 func _process_hero_moment_1(delta: float) -> void:
 	if not is_hero_moment_1_active:
@@ -2217,10 +2267,10 @@ func _process_hm1_rayfan_intro(delta: float) -> void:
 		HM1RayFanPhase.LIGHTS_LINE:
 			hm1_rayfan_phase_elapsed += delta
 			if hm1_rayfan_phase_elapsed >= hm1_rayfan_lights_line_duration:
-				_start_hm1_rayfan_visor_entrance()
+				_start_hm1_rayfan_wait_for_v()
 
 		HM1RayFanPhase.VISOR_ENTRANCE:
-			pass # advanced by the entrance Tween's "finished" signal
+			pass # unused: kept only so HM1RayFanPhase's ordinal values don't shift
 
 		HM1RayFanPhase.WAITING_FOR_V:
 			# The existing single global V handler (_unhandled_input ->
@@ -2235,31 +2285,24 @@ func _process_hm1_rayfan_intro(delta: float) -> void:
 			if hm1_rayfan_phase_elapsed >= hm1_rayfan_activated_hold_total:
 				_finish_hero_moment_1()
 
-# Slides the existing RayFanLens/RayFanFrame down from just above the screen
-# into their normal authored RAY-FAN position. The fullscreen filter and
-# enemy visual state are intentionally NOT touched here -- the visor is only
-# physically present; RETINA_PROTECTION engages when the player presses V.
-func _start_hm1_rayfan_visor_entrance() -> void:
-	hm1_rayfan_phase = HM1RayFanPhase.VISOR_ENTRANCE
-	hm1_rayfan_phase_elapsed = 0.0
-
-	_animate_rayfan_visor_drop_in(
-		RAYFAN_PROFILE["mask_scale"],
-		RAYFAN_PROFILE["mask_offset_y"],
-		rayfan_tuned_lens_opacity,
-		HM1_RAYFAN_VISOR_ENTRANCE_DURATION,
-		_on_hm1_rayfan_visor_settled
-	)
-
-func _on_hm1_rayfan_visor_settled() -> void:
+# RAY-FAN SEQUENCING CORRECTION: the required order is SAM's line -> PRESS V
+# shown immediately (visor still fully hidden) -> the player's actual first V
+# press is what makes the RAY-FAN visor appear (drop in) and engage. There is
+# no separate pre-shown "acquisition" drop before the prompt anymore -- the
+# normal _set_rayfan_mode(RETINA_PROTECTION) path (same as any other V press
+# in the game) is what plays the drop-in animation and sound_rayfan_visor_on,
+# exactly once, triggered directly by that press.
+func _start_hm1_rayfan_wait_for_v() -> void:
 	hm1_rayfan_phase = HM1RayFanPhase.WAITING_FOR_V
 	hm1_rayfan_phase_elapsed = 0.0
 	_show_banner("RAY-FAN™ SYSTEM READY\nPRESS [V] TO ENGAGE", STRUCTURAL_PURPLE, 999.0)
 
 # First V press of the run lands on RETINA_PROTECTION (guaranteed by the
-# Section 2 OFF baseline above) and already played Rayfan_visor_on.wav via
-# the normal _set_rayfan_mode() audio authority. oh_yeah.wav is scheduled
-# after that clip's own length so the two lines don't overlap/cut each other.
+# Section 2 OFF baseline above), which plays sound_rayfan_visor_on through
+# the normal _set_rayfan_mode() audio authority (this IS the acquisition
+# moment now -- see _start_hm1_rayfan_wait_for_v above). oh_yeah.wav is
+# scheduled after that clip's own length so the two lines don't overlap/cut
+# each other.
 func _on_hm1_rayfan_activated() -> void:
 	hm1_rayfan_phase = HM1RayFanPhase.ACTIVATED_HOLD
 	hm1_rayfan_phase_elapsed = 0.0
@@ -2381,17 +2424,15 @@ func _on_stage_completed() -> void:
 			
 		StageID.STAGE_3_HYPERSPACE:
 			current_stage = StageID.STAGE_3_ARRIVAL_REVEAL
-			_play_voice(sound_warning)
-			_show_banner("WARP COLLAPSE >>> FORTRESS ARRIVAL", Color(3.0, 2.0, 0.4), 5.0)
 			if starfield:
 				starfield.set_warp_speed(20.0, 2.0)
 			target_fov = 65.0
-			# HIGH SCORE CUT: the run genuinely completes here (Fortress is
-			# bonus scope, not implemented yet). Let the existing 5.0s
-			# arrival banner play out, then hand off to the score/leaderboard
-			# completion flow through the existing timer-scheduling pattern
-			# already used elsewhere in this file.
-			get_tree().create_timer(5.0).timeout.connect(_on_run_complete)
+			# CUT 3 (HERO MOMENT 3 -- FORTRESS INTRO): replaces the old flat
+			# "WARP COLLAPSE >>> FORTRESS ARRIVAL" banner + fixed 5s timer with
+			# a short authored presentation (vortex collapse -> 3 comic panels
+			# with their own SAM lines) that itself hands off to
+			# _on_run_complete() -> _transition_to_fortress() when done.
+			_start_hero_moment_3()
 
 func _play_voice(stream: AudioStream) -> void:
 	if audio_player and stream:
@@ -2659,23 +2700,8 @@ func _check_target_lock(from_pos: Vector3, to_pos: Vector3) -> bool:
 # ==============================================================================
 
 func _init_rayfan_playtest() -> void:
-	# Preload approved Lens texture safely
-	if ResourceLoader.exists(RAYFAN_LENS_PATH):
-		tex_rayfan_lens = load(RAYFAN_LENS_PATH)
-	else:
-		var global_p = ProjectSettings.globalize_path(RAYFAN_LENS_PATH)
-		var img = Image.load_from_file(global_p)
-		if img:
-			tex_rayfan_lens = ImageTexture.create_from_image(img)
-
-	# Preload approved Frame texture safely
-	if ResourceLoader.exists(RAYFAN_FRAME_PATH):
-		tex_rayfan_frame = load(RAYFAN_FRAME_PATH)
-	else:
-		var global_p = ProjectSettings.globalize_path(RAYFAN_FRAME_PATH)
-		var img = Image.load_from_file(global_p)
-		if img:
-			tex_rayfan_frame = ImageTexture.create_from_image(img)
+	tex_rayfan_lens = RayFanVisual.load_lens_texture()
+	tex_rayfan_frame = RayFanVisual.load_frame_texture()
 
 	# Ensure initial state is OFF with 100% clean baseline
 	_set_rayfan_mode(RayFanMode.OFF, false)
@@ -2799,6 +2825,138 @@ func _process_hero_moment_2_sam_choreography(t: float) -> void:
 		vr.rotation = Vector3.ZERO
 		vr.scale = Vector3.ONE
 
+# =========================================================================
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO
+# CORRECTIVE MICRO-CUT (HM3 VISUAL COMPOSITION): short (~6-9s) presentation
+# bridging Stage 3's hyperspace collapse and Fortress gameplay. The comic
+# panels ACCUMULATE over the still-visible, still-animating Stage 3 vortex
+# (reusing Stage3Visuals' already-exposed shader params, driven externally
+# here exactly like HM2 already does above -- no shader rewrite): PANEL_1
+# appears and stays, PANEL_2 appears alongside it and stays, PANEL_3 appears
+# below both -- never a black backdrop, never one texture replacing another.
+# HM3Overlay is now WHITEOUT-only (never opaque black) -- the sole visual
+# bridge into Fortress is VORTEX+COMIC -> WHITE -> FORTRESS. Ends by handing
+# off to the EXISTING _on_run_complete() -> _transition_to_fortress()
+# (CUT 1), unchanged.
+# =========================================================================
+func _start_hero_moment_3() -> void:
+	if player:
+		player.set_intro_locked(true)
+
+	hm3_phase = HM3Phase.COLLAPSE
+	hm3_phase_elapsed = 0.0
+	hm3_panel_1_hold = sound_tracking_device_activated.get_length() + HM3_AUDIO_HOLD_PAD
+	hm3_panel_3_hold = sound_music_in.get_length() + HM3_AUDIO_HOLD_PAD
+
+	if stage3_visuals:
+		hm3_collapse_start_scale = stage3_visuals.current_scale
+		hm3_collapse_start_swirl = stage3_visuals.current_swirl
+		hm3_collapse_start_ring_r = stage3_visuals.current_ring_r
+		hm3_collapse_start_distortion = stage3_visuals.current_distortion
+		hm3_collapse_start_speed = stage3_visuals.current_speed
+
+	# WHITEOUT-only overlay: fully transparent throughout COLLAPSE and the
+	# whole comic sequence so the vortex (and the panels over it) stay
+	# visible the entire time -- only ramped toward opaque white in the
+	# WHITEOUT phase, right before handing off to Fortress.
+	if hm3_overlay:
+		hm3_overlay.visible = true
+		hm3_overlay.color = Color(1.0, 1.0, 1.0, 0.0)
+
+	for panel in [hm3_panel_1, hm3_panel_2, hm3_panel_3]:
+		if panel:
+			panel.visible = false
+			panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+			panel.offset_left = 0.0
+			panel.offset_top = 0.0
+			panel.offset_right = 0.0
+			panel.offset_bottom = 0.0
+
+func _process_hero_moment_3(delta: float) -> void:
+	if hm3_phase == HM3Phase.NONE:
+		return
+	hm3_phase_elapsed += delta
+
+	match hm3_phase:
+		HM3Phase.COLLAPSE:
+			_process_hm3_collapse(hm3_phase_elapsed)
+			if hm3_phase_elapsed >= HM3_COLLAPSE_RAMP_DURATION:
+				_hm3_enter_phase(HM3Phase.PANEL_1)
+				_hm3_reveal_panel(hm3_panel_1, tex_hm3_panel_1, Vector2(-HM3_PANEL_SLIDE_DISTANCE, 0.0))
+				_play_voice(sound_tracking_device_activated)
+		HM3Phase.PANEL_1:
+			_hm3_update_panel_entrance(hm3_panel_1, hm3_phase_elapsed, Vector2(-HM3_PANEL_SLIDE_DISTANCE, 0.0))
+			if hm3_phase_elapsed >= hm3_panel_1_hold:
+				_hm3_enter_phase(HM3Phase.PANEL_2)
+				_hm3_reveal_panel(hm3_panel_2, tex_hm3_panel_2, Vector2(HM3_PANEL_SLIDE_DISTANCE, 0.0))
+				_show_banner("RED COMBAT SHIELD ONLINE", Color(3.0, 0.3, 0.3), 2.0)
+		HM3Phase.PANEL_2:
+			_hm3_update_panel_entrance(hm3_panel_2, hm3_phase_elapsed, Vector2(HM3_PANEL_SLIDE_DISTANCE, 0.0))
+			if hm3_phase_elapsed >= HM3_PANEL_2_HOLD_DURATION:
+				_hm3_enter_phase(HM3Phase.PANEL_3)
+				_hm3_reveal_panel(hm3_panel_3, tex_hm3_panel_3, Vector2(0.0, HM3_PANEL_SLIDE_DISTANCE))
+				_play_voice(sound_music_in)
+		HM3Phase.PANEL_3:
+			_hm3_update_panel_entrance(hm3_panel_3, hm3_phase_elapsed, Vector2(0.0, HM3_PANEL_SLIDE_DISTANCE))
+			if hm3_phase_elapsed >= hm3_panel_3_hold:
+				_hm3_enter_phase(HM3Phase.WHITEOUT)
+		HM3Phase.WHITEOUT:
+			if hm3_overlay:
+				var p = clampf(hm3_phase_elapsed / HM3_WHITEOUT_DURATION, 0.0, 1.0)
+				hm3_overlay.color = Color(1.0, 1.0, 1.0, p)
+			if hm3_phase_elapsed >= HM3_WHITEOUT_DURATION:
+				_hm3_enter_phase(HM3Phase.HANDOFF)
+		HM3Phase.HANDOFF:
+			if hm3_phase_elapsed >= HM3_HANDOFF_DURATION:
+				hm3_phase = HM3Phase.NONE
+				_on_run_complete()
+
+# Vortex keeps evolving/animating (still using only Stage3Visuals' already-
+# exposed params, still no shader rewrite) while remaining fully visible --
+# the overlay is untouched here (stays fully transparent).
+func _process_hm3_collapse(t: float) -> void:
+	if not stage3_visuals:
+		return
+	var p = clampf(t / HM3_COLLAPSE_RAMP_DURATION, 0.0, 1.0)
+	var ease_p = p * p
+	stage3_visuals.current_scale = lerpf(hm3_collapse_start_scale, HM3_COLLAPSE_TARGET_SCALE, ease_p)
+	stage3_visuals.current_swirl = lerpf(hm3_collapse_start_swirl, hm3_collapse_start_swirl * HM3_COLLAPSE_SWIRL_MULT, ease_p)
+	stage3_visuals.current_distortion = lerpf(hm3_collapse_start_distortion, hm3_collapse_start_distortion * HM3_COLLAPSE_DISTORTION_MULT, ease_p)
+	stage3_visuals.current_ring_r = lerpf(hm3_collapse_start_ring_r, HM3_COLLAPSE_TARGET_RING_R, ease_p)
+	stage3_visuals.current_speed = lerpf(hm3_collapse_start_speed, hm3_collapse_start_speed * HM3_COLLAPSE_SPEED_MULT, ease_p)
+	stage3_visuals._apply_vortex_parameters()
+
+func _hm3_enter_phase(phase: HM3Phase) -> void:
+	hm3_phase = phase
+	hm3_phase_elapsed = 0.0
+
+# Makes `panel` visible and starts its entrance (fade + slide-in from
+# `start_offset`); PREVIOUSLY revealed panels are simply never touched again,
+# so they remain exactly where their own entrance left them -- this is what
+# makes the panels ACCUMULATE instead of replacing one another.
+func _hm3_reveal_panel(panel: TextureRect, tex: Texture2D, start_offset: Vector2) -> void:
+	if not panel:
+		return
+	panel.texture = tex
+	panel.visible = true
+	panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	panel.offset_left = start_offset.x
+	panel.offset_right = start_offset.x
+	panel.offset_top = start_offset.y
+	panel.offset_bottom = start_offset.y
+
+func _hm3_update_panel_entrance(panel: TextureRect, t: float, start_offset: Vector2) -> void:
+	if not panel:
+		return
+	var p = clampf(t / HM3_PANEL_ENTRANCE_DURATION, 0.0, 1.0)
+	var ease_p = 1.0 - pow(1.0 - p, 3.0)
+	panel.modulate = Color(1.0, 1.0, 1.0, ease_p)
+	var offset = start_offset.lerp(Vector2.ZERO, ease_p)
+	panel.offset_left = offset.x
+	panel.offset_right = offset.x
+	panel.offset_top = offset.y
+	panel.offset_bottom = offset.y
+
 func _toggle_rayfan_mode() -> void:
 	match current_rayfan_mode:
 		RayFanMode.OFF:
@@ -2827,18 +2985,8 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			# is otherwise completely unchanged -- no drop-out animation).
 			if rayfan_visor_drop_tween and rayfan_visor_drop_tween.is_valid():
 				rayfan_visor_drop_tween.kill()
-			if rayfan_filter_rect:
-				rayfan_filter_rect.visible = false
-				if rayfan_filter_rect.material is ShaderMaterial:
-					var sm = rayfan_filter_rect.material as ShaderMaterial
-					sm.set_shader_parameter("filter_enabled", false)
-					sm.set_shader_parameter("target_vision_enabled", false)
-			if rayfan_lens_rect:
-				rayfan_lens_rect.visible = false
-				rayfan_lens_rect.modulate.a = 0.0
-			if rayfan_frame_rect:
-				rayfan_frame_rect.visible = false
-				rayfan_frame_rect.modulate.a = 0.0
+			RayFanVisual.disable_filter(rayfan_filter_rect)
+			RayFanVisual.hide_visor_instant(rayfan_lens_rect, rayfan_frame_rect)
 
 			# In OFF mode, enemies restore full unattenuated 100% panels, 4.5
 			# HDR wire, and their normal archetype colors (no override).
@@ -2862,17 +3010,7 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE # Fixed at 1.00
 
 			# Apply Filter Shader Parameters
-			if rayfan_filter_rect:
-				rayfan_filter_rect.visible = true
-				if rayfan_filter_rect.material is ShaderMaterial:
-					var sm = rayfan_filter_rect.material as ShaderMaterial
-					sm.set_shader_parameter("filter_enabled", true)
-					sm.set_shader_parameter("target_vision_enabled", false)
-					sm.set_shader_parameter("exposure", RAYFAN_PROFILE["exposure"])
-					sm.set_shader_parameter("highlight_compression", RAYFAN_PROFILE["highlight_compression"])
-					sm.set_shader_parameter("tint_strength", RAYFAN_PROFILE["tint_strength"])
-					sm.set_shader_parameter("glow_attenuation", RAYFAN_PROFILE["glow_attenuation"])
-
+			RayFanVisual.apply_retina_filter(rayfan_filter_rect)
 			_apply_rayfan_visor_transform(RAYFAN_PROFILE["mask_scale"], RAYFAN_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity)
 
 			# RETINA_PROTECTION preserves normal archetype colors -- no override.
@@ -2902,19 +3040,7 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat
 			current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE
 
-			if rayfan_filter_rect:
-				rayfan_filter_rect.visible = true
-				if rayfan_filter_rect.material is ShaderMaterial:
-					var sm = rayfan_filter_rect.material as ShaderMaterial
-					sm.set_shader_parameter("filter_enabled", true)
-					sm.set_shader_parameter("target_vision_enabled", true)
-					sm.set_shader_parameter("exposure", RAYFAN_TARGET_VISION_PROFILE["exposure"])
-					sm.set_shader_parameter("highlight_compression", RAYFAN_TARGET_VISION_PROFILE["highlight_compression"])
-					sm.set_shader_parameter("tint_strength", RAYFAN_TARGET_VISION_PROFILE["tint_strength"])
-					sm.set_shader_parameter("glow_attenuation", RAYFAN_TARGET_VISION_PROFILE["glow_attenuation"])
-					sm.set_shader_parameter("target_mono_strength", RAYFAN_TARGET_VISION_PROFILE["target_mono_strength"])
-					sm.set_shader_parameter("target_scanline_intensity", RAYFAN_TARGET_VISION_PROFILE["target_scanline_intensity"])
-					sm.set_shader_parameter("target_noise_strength", RAYFAN_TARGET_VISION_PROFILE["target_noise_strength"])
+			RayFanVisual.apply_target_vision_filter(rayfan_filter_rect)
 
 			# Same visor mask/lens opacity as RETINA_PROTECTION (Section 8:
 			# no independent TARGET lens tuning yet).
@@ -2944,9 +3070,11 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 
 # Shared visor Lens/Frame transform + opacity application (RETINA_PROTECTION
 # and TARGET_VISION currently use the same mask scale/offset and lens opacity).
-# RAY-FAN DROP REUSE CUT: now reuses the same drop-from-above entrance
-# language Hero Moment 1 introduced, instead of popping the visor into place
-# instantly, for every normal V-driven activation.
+# RAY-FAN DROP REUSE CUT: reuses the same drop-from-above entrance language
+# Hero Moment 1 introduced, instead of popping the visor into place
+# instantly, for every normal V-driven activation -- including Hero Moment
+# 1's own first activation, since the visor is never pre-shown before that
+# press anymore (see _start_hm1_rayfan_wait_for_v).
 func _apply_rayfan_visor_transform(mask_scale: float, mask_offset_y: float, lens_opacity: float) -> void:
 	_animate_rayfan_visor_drop_in(mask_scale, mask_offset_y, lens_opacity)
 
@@ -2954,41 +3082,14 @@ func _apply_rayfan_visor_transform(mask_scale: float, mask_offset_y: float, lens
 # settles" animation -- reused as-is by both Hero Moment 1's one-shot
 # narrative entrance and every normal V-driven RETINA_PROTECTION/
 # TARGET_VISION activation, so there is exactly one implementation instead of
-# two that could drift. Always computes its start position relative to the
-# given canonical mask_offset_y, so the visor can never accumulate offset
-# across repeated activations -- it always resolves to the authored final
-# transform. Kills any in-flight drop tween first so rapid repeated V presses
-# never stack tweens on the same properties.
+# two that could drift. CUT 2: the actual drop/snap mechanics now live in the
+# shared RayFanVisual helper (also used by FortressStage) -- this stays a
+# thin wrapper so existing call sites (including this function's own
+# recursive-looking default-duration call from _apply_rayfan_visor_transform
+# above) don't need to change.
 func _animate_rayfan_visor_drop_in(mask_scale: float, mask_offset_y: float, lens_opacity: float, duration: float = HM1_RAYFAN_VISOR_ENTRANCE_DURATION, on_finished: Callable = Callable()) -> void:
-	if rayfan_visor_drop_tween and rayfan_visor_drop_tween.is_valid():
-		rayfan_visor_drop_tween.kill()
-
-	var start_y = mask_offset_y - 700.0
-
-	if rayfan_lens_rect:
-		rayfan_lens_rect.texture = tex_rayfan_lens
-		rayfan_lens_rect.visible = true
-		rayfan_lens_rect.modulate.a = lens_opacity
-		rayfan_lens_rect.scale = Vector2(mask_scale, mask_scale)
-		rayfan_lens_rect.pivot_offset = rayfan_lens_rect.size * 0.5
-		rayfan_lens_rect.position.y = start_y
-	if rayfan_frame_rect:
-		rayfan_frame_rect.texture = tex_rayfan_frame
-		rayfan_frame_rect.visible = true
-		rayfan_frame_rect.modulate.a = 1.00
-		rayfan_frame_rect.scale = Vector2(mask_scale, mask_scale)
-		rayfan_frame_rect.pivot_offset = rayfan_frame_rect.size * 0.5
-		rayfan_frame_rect.position.y = start_y
-
-	var tween = create_tween()
-	rayfan_visor_drop_tween = tween
-	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if rayfan_lens_rect:
-		tween.tween_property(rayfan_lens_rect, "position:y", mask_offset_y, duration)
-	if rayfan_frame_rect:
-		tween.parallel().tween_property(rayfan_frame_rect, "position:y", mask_offset_y, duration)
-	if on_finished.is_valid():
-		tween.finished.connect(on_finished)
+	rayfan_visor_drop_tween = RayFanVisual.drop_in_visor(self, rayfan_lens_rect, rayfan_frame_rect, tex_rayfan_lens, tex_rayfan_frame,
+		mask_scale, mask_offset_y, lens_opacity, duration, rayfan_visor_drop_tween, on_finished)
 
 func _adjust_rayfan_wire_energy(delta: float) -> void:
 	if current_rayfan_mode != RayFanMode.RETINA_PROTECTION:
@@ -3029,11 +3130,7 @@ func _adjust_rayfan_lava_albedo_heat(delta: float) -> void:
 	_show_banner("RAY-FAN LAVA ALBEDO HEAT: %.2f" % current_lava_albedo_heat, Color(0.3, 2.2, 2.5), 0.8)
 
 func _apply_enemy_rayfan_visual_state_to_all(panel_attenuation: float, wire_energy: float, wire_color_override = null) -> void:
-	if not targets_root:
-		return
-	for child in targets_root.get_children():
-		if child is GreyboxTarget:
-			child.set_rayfan_visual_state(panel_attenuation, wire_energy, wire_color_override)
+	RayFanVisual.apply_enemy_visual_state(targets_root, panel_attenuation, wire_energy, wire_color_override)
 
 func _apply_enemy_energy_attenuation_to_all(attenuation: float) -> void:
 	_apply_enemy_rayfan_visual_state_to_all(attenuation, 1.0 + (4.5 - 1.0) * attenuation)

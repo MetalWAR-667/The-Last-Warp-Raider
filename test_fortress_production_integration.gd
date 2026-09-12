@@ -26,6 +26,11 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 
+	# CUT 0Z.1 note: decouple from Metal's current live authored Point 01
+	# StructureIntensity (NONE) -- see the identical note in
+	# test_fortress_flying_enemy_integration.gd for the full explanation.
+	scene.point_01.structure_intensity = 2 # FortressTimelinePoint.StructureIntensity.NORMAL
+
 	# --------------------------------------------------------------------------
 	# 1. Production Authorities Reused Invariants
 	# --------------------------------------------------------------------------

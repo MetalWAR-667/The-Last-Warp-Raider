@@ -1,9 +1,18 @@
 extends SceneTree
 
 # MICRO CUT: METAL MENU BARKS + MAIN MENU MUSIC LOOP
+# MICRO CUT: METAL BARK PACING + INTERACTIVE URLS
 # Focused regression coverage for the authorable bark pool, the simple
-# typewriter lifecycle, Main Menu enter/exit cleanup, and the stream-level
+# typewriter lifecycle, 4.5s post-typewriter hold, native [url] hyperlink
+# validation/dispatch, Main Menu enter/exit cleanup, and the stream-level
 # music loop authority. No gameplay systems are touched.
+
+# Test-only subclass that captures browser dispatch instead of launching a real
+# browser. Production behavior (OS.shell_open) is unchanged.
+class DispatchCaptureMenu extends MainMenu:
+	var dispatched: Array[String] = []
+	func _dispatch_bark_url(url: String) -> void:
+		dispatched.append(url)
 
 func _fail(msg: String) -> void:
 	push_error("[TEST FAIL] " + msg)
@@ -18,9 +27,15 @@ func _init() -> void:
 		return
 
 	var menu: MainMenu = menu_scene.instantiate()
+	menu.set_script(DispatchCaptureMenu)
 	root.add_child(menu)
 	await process_frame
 	await process_frame
+
+	var capture: DispatchCaptureMenu = menu as DispatchCaptureMenu
+	if not capture:
+		_fail("Could not install dispatch-capture test subclass")
+		return
 
 	if not menu.bark_bubble or not menu.bark_text:
 		_fail("BarkBubble / BarkText nodes missing on MainMenu")
@@ -31,6 +46,21 @@ func _init() -> void:
 	if not menu.bark_text.bbcode_enabled:
 		_fail("BarkText BBCode must be enabled")
 		return
+
+	# =========================================================================
+	# TEST 0: EFFECTIVE DEFAULT BARK HOLD TIME
+	# =========================================================================
+	print("\n--- TEST 0: EFFECTIVE DEFAULT HOLD TIME ---")
+	if not is_equal_approx(menu.bark_hold_time, 4.5):
+		_fail("Effective bark_hold_time should be 4.5s, got %f" % menu.bark_hold_time)
+		return
+	if menu.bark_text.mouse_filter != Control.MOUSE_FILTER_PASS:
+		_fail("BarkText mouse_filter should be PASS so links work without blocking the menu")
+		return
+	if not menu.bark_text.meta_clicked.is_connected(menu._on_bark_text_meta_clicked):
+		_fail("BarkText.meta_clicked is not connected to the bark URL handler")
+		return
+	print("[TEST PASS] Effective hold time is 4.5s; links wired with PASS mouse filter.")
 
 	# Fast, deterministic typewriter timing for the tests.
 	menu.bark_type_speed = 0.001
@@ -135,13 +165,40 @@ func _init() -> void:
 	print("[TEST PASS] Typewriter reveals progressively and resolves to exact authored BBCode text.")
 
 	# =========================================================================
-	# TEST 6: BUBBLE HIDES AFTER COMPLETION
+	# TEST 5B: BBCode URL RENDERS WITHOUT EXPOSING MARKUP
 	# =========================================================================
-	print("\n--- TEST 6: BUBBLE HIDES AFTER HOLD ---")
+	print("\n--- TEST 5B: BBCode URL RENDER ---")
+	menu.barks = ["Read the [url=https://example.com]devlog[/url] now"]
+	menu._begin_barks()
+	menu._process_barks(0.01)
+	menu._process_barks(2.0)
+	var parsed = menu.bark_text.get_parsed_text()
+	if parsed.find("[url") != -1 or parsed.find("[/url]") != -1:
+		_fail("BBCode markup leaked into rendered text: %s" % parsed)
+		return
+	if parsed.find("devlog") == -1 or parsed.find("Read the") == -1:
+		_fail("Rendered text lost its authored content: %s" % parsed)
+		return
+	print("[TEST PASS] [url] renders as plain visible text with no exposed markup.")
+
+	# =========================================================================
+	# TEST 6: FULL BARK REMAINS VISIBLE THROUGH HOLDING, THEN HIDES
+	# =========================================================================
+	print("\n--- TEST 6: VISIBLE DURING HOLD, HIDES AFTER ---")
 	menu.barks = ["BYE"]
 	menu._begin_barks()
 	menu._process_barks(0.01) # start
 	menu._process_barks(1.0)  # reveal -> HOLDING
+	if menu._bark_state != menu.BarkState.HOLDING:
+		_fail("Bark did not reach HOLDING after full reveal")
+		return
+	if not menu.bark_bubble.visible:
+		_fail("Bubble should remain visible during HOLDING")
+		return
+	menu._process_barks(0.05) # still within hold time
+	if not menu.bark_bubble.visible:
+		_fail("Bubble hid before the hold time elapsed")
+		return
 	menu._process_barks(0.2)  # exceed hold -> hide
 	if menu.bark_bubble.visible:
 		_fail("Bubble stayed visible after hold time")
@@ -149,7 +206,7 @@ func _init() -> void:
 	if menu._bark_state != menu.BarkState.WAIT:
 		_fail("Bark sequence did not return to WAIT after hiding")
 		return
-	print("[TEST PASS] Bubble hides after completion and re-arms the wait.")
+	print("[TEST PASS] Full bark stays visible through HOLDING and hides after the hold.")
 
 	# =========================================================================
 	# TEST 7: LEAVING MAIN MENU STOPS BARK ACTIVITY
@@ -277,6 +334,115 @@ func _init() -> void:
 		_fail("Main Menu did not hide on handoff")
 		return
 	print("[TEST PASS] Existing Main Menu music handoff behavior preserved.")
+
+	# =========================================================================
+	# TEST 13: URL SCHEME VALIDATION
+	# =========================================================================
+	print("\n--- TEST 13: URL SCHEME VALIDATION ---")
+	if not menu._is_allowed_bark_url("http://example.com"):
+		_fail("http:// URL should be accepted")
+		return
+	if not menu._is_allowed_bark_url("https://example.com/path"):
+		_fail("https:// URL should be accepted")
+		return
+	if not menu._is_allowed_bark_url("  https://example.com  "):
+		_fail("Surrounding whitespace should be tolerated")
+		return
+	for bad in ["javascript:alert(1)", "ftp://example.com", "file:///etc/passwd", "mailto:x@y.z", "example.com", "", "   "]:
+		if menu._is_allowed_bark_url(str(bad)):
+			_fail("Unsupported metadata should be rejected: '%s'" % str(bad))
+			return
+	print("[TEST PASS] Only non-empty http:// and https:// URLs are accepted.")
+
+	# =========================================================================
+	# TEST 14: URL DISPATCH (http/https) AND REJECTION
+	# =========================================================================
+	print("\n--- TEST 14: URL DISPATCH ---")
+	capture.dispatched.clear()
+	if not menu._open_bark_url("https://example.com/a"):
+		_fail("_open_bark_url rejected a valid https URL")
+		return
+	if capture.dispatched != ["https://example.com/a"]:
+		_fail("https URL was not dispatched exactly once: %s" % str(capture.dispatched))
+		return
+	capture.dispatched.clear()
+	if not menu._open_bark_url("http://example.com/b"):
+		_fail("_open_bark_url rejected a valid http URL")
+		return
+	if capture.dispatched != ["http://example.com/b"]:
+		_fail("http URL was not dispatched exactly once: %s" % str(capture.dispatched))
+		return
+	capture.dispatched.clear()
+	if menu._open_bark_url("javascript:alert(1)"):
+		_fail("_open_bark_url accepted an unsupported scheme")
+		return
+	if menu._open_bark_url(""):
+		_fail("_open_bark_url accepted empty metadata")
+		return
+	if not capture.dispatched.is_empty():
+		_fail("Unsupported/empty metadata reached browser dispatch: %s" % str(capture.dispatched))
+		return
+	print("[TEST PASS] http/https dispatch exactly once; unsupported/empty never dispatch.")
+
+	# =========================================================================
+	# TEST 15: META CLICK GATING (HOLDING ONLY)
+	# =========================================================================
+	print("\n--- TEST 15: META CLICK GATING ---")
+	menu._stop_barks()
+	capture.dispatched.clear()
+	menu._on_bark_text_meta_clicked("https://example.com/gated")
+	if not capture.dispatched.is_empty():
+		_fail("Link click dispatched while the bark was inactive")
+		return
+	menu.barks = ["[url=https://example.com]x[/url]"]
+	menu._begin_barks()
+	menu._process_barks(0.01)
+	menu._process_barks(2.0) # fully reveal -> HOLDING
+	if menu._bark_state != menu.BarkState.HOLDING:
+		_fail("Bark did not reach HOLDING for click gating test")
+		return
+	capture.dispatched.clear()
+	menu._on_bark_text_meta_clicked("https://example.com/ok")
+	if capture.dispatched != ["https://example.com/ok"]:
+		_fail("Link click during HOLDING did not dispatch: %s" % str(capture.dispatched))
+		return
+	print("[TEST PASS] Links only dispatch while the bark is fully revealed (HOLDING).")
+
+	# =========================================================================
+	# TEST 16: STOPPING BARKS REMOVES INTERACTIVE STATE
+	# =========================================================================
+	print("\n--- TEST 16: STOP REMOVES INTERACTIVE STATE ---")
+	menu._stop_barks()
+	if menu.bark_bubble.visible:
+		_fail("Bubble still visible after _stop_barks")
+		return
+	if menu.bark_text.is_visible_in_tree():
+		_fail("BarkText still visible in tree after _stop_barks (invisible input risk)")
+		return
+	capture.dispatched.clear()
+	menu._on_bark_text_meta_clicked("https://example.com/after-stop")
+	if not capture.dispatched.is_empty():
+		_fail("Link click dispatched after barks were stopped")
+		return
+	print("[TEST PASS] Stopping barks hides the bubble and disables link interaction.")
+
+	# =========================================================================
+	# TEST 17: LEAVING MAIN MENU LEAVES NO INVISIBLE INPUT BLOCKER
+	# =========================================================================
+	print("\n--- TEST 17: NO INPUT BLOCKER AFTER MENU EXIT ---")
+	menu.barks = ["X"]
+	menu.bark_interval_min = 100.0
+	menu.bark_interval_max = 100.0
+	menu.start_menu_sequence()
+	menu.skip_splash()
+	menu._process(0.01)
+	menu.selected_option = menu.MenuOption.START_GAME
+	menu._activate_selected_option()
+	menu._process(menu.MENU_MUSIC_FADE_OUT_DURATION + 0.05)
+	if menu.bark_bubble.visible or menu.bark_text.is_visible_in_tree():
+		_fail("Bark UI left an interactive/visible region after Main Menu exit")
+		return
+	print("[TEST PASS] No invisible bark input region remains after leaving Main Menu.")
 
 	menu.queue_free()
 	await process_frame

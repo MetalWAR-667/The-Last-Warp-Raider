@@ -50,7 +50,7 @@ const float OVAL_RY = 1.8; // conduits are placed in the SAME oval-weighted angu
 // --- False curve / structural twist (shader-space only; gameplay coordinates
 // are untouched) ---
 uniform int curve_mode : hint_range(0, 2) = 0; // 0=STRAIGHT, 1=LEFT, 2=RIGHT — legacy/back-compat direction display only; NOT read by fragment() below (see curve_amount)
-uniform int twist_mode : hint_range(0, 2) = 0; // 0=OFF, 1=MODERATE, 2=STRONG
+uniform int twist_mode : hint_range(0, 2) = 0; // 0=OFF, 1=MODERATE, 2=STRONG — legacy/back-compat display only; NOT read by fragment() below (see twist_amount)
 
 // CUT 0W: continuous signed curve amplitude, driven every frame from
 // fortress_stage.gd's ENTER/HOLD/EXIT envelope (smoothstep-eased, never
@@ -58,10 +58,17 @@ uniform int twist_mode : hint_range(0, 2) = 0; // 0=OFF, 1=MODERATE, 2=STRONG
 // smoothly instead of switching instantly between 0/-0.45/+0.45.
 uniform float curve_amount : hint_range(-1.0, 1.0) = 0.0;
 
+// CUT 0Y: continuous twist amount, driven every frame from
+// fortress_stage.gd's authored-timeline/debug-override smoothstep transition
+// (same pattern as curve_amount above). Replaces the old twist_mode ternary —
+// twist can now animate smoothly and be placed musically instead of only
+// ever being a static OFF/MODERATE/STRONG snap.
+uniform float twist_amount : hint_range(0.0, 2.0) = 0.0;
+
 const float CURVE_FREQ = 0.35;      // how quickly the bend saturates with depth
 const float CURVE_STRENGTH_REFERENCE = 0.45; // validated target max amplitude — now supplied continuously via the `curve_amount` uniform above (see FortressStage.CURVE_TARGET_AMOUNT); kept here as documented reference only, not read below
-const float TWIST_MODERATE = 0.06;  // radians of rotation per unit of accumulated depth `d`
-const float TWIST_STRONG = 1.6;     // several full turns over the loop's depth range -> visible orbit
+const float TWIST_MODERATE_REFERENCE = 0.06; // validated moderate playable twist — now supplied continuously via the `twist_amount` uniform above; kept here as documented reference only, not read below
+const float TWIST_STRONG_REFERENCE = 1.6;    // validated strong/PAPILLA-territory twist — several full turns over the loop's depth range -> visible orbit; reference only, not read below
 
 vec2 rotate2D(vec2 v, float a) {
 	float ca = cos(a);
@@ -171,9 +178,9 @@ void fragment() {
 	vec2 I = FRAGCOORD.xy;
 	float t = TIME * 0.8; // Ambient fog/color breathing + q.z surface-detail phase — NOT the travel authority
 
-	// CUT 0W: `curve_amount` is now the continuous uniform declared above (no
-	// longer derived from curve_mode here) — see the uniform's comment.
-	float twist_amount = (twist_mode == 1) ? TWIST_MODERATE : ((twist_mode == 2) ? TWIST_STRONG : 0.0);
+	// CUT 0W/0Y: `curve_amount` and `twist_amount` are now the continuous
+	// uniforms declared above (no longer derived from curve_mode/twist_mode
+	// here) — see each uniform's comment.
 
 	vec4 O = vec4(0.0);
 	float d = 0.0; // CUT 0V.3: pure per-ray march accumulator again — untouched by travel speed (see uniform note above)

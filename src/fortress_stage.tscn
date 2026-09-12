@@ -1,9 +1,146 @@
-[gd_scene load_steps=8 format=3 uid="uid://df7s8v2q9k51n"]
+[gd_scene format=3 uid="uid://df7s8v2rak51n"]
 
-[ext_resource type="Script" path="res://src/fortress_stage.gd" id="1_stage"]
+[ext_resource type="Script" uid="uid://wwj1dymp8yls" path="res://src/fortress_stage.gd" id="1_stage"]
+[ext_resource type="Script" uid="uid://cplne45eplrih" path="res://src/fortress_timeline_point.gd" id="2_kyxbs"]
 [ext_resource type="PackedScene" uid="uid://86db6ds32rak" path="res://src/player_ship.tscn" id="2_player"]
 [ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="3_reticle"]
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="4_font"]
+[ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
+
+[sub_resource type="Resource" id="Resource_kyxbs"]
+script = ExtResource("2_kyxbs")
+travel_speed = 800.0
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_guafs"]
+script = ExtResource("2_kyxbs")
+time_sec = 10.0
+travel_speed = 240.0
+twist_amount = 0.16
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p03"]
+script = ExtResource("2_kyxbs")
+time_sec = 14.0
+travel_speed = 480.0
+
+[sub_resource type="Resource" id="Resource_p04"]
+script = ExtResource("2_kyxbs")
+time_sec = 28.0
+travel_speed = 600.0
+twist_amount = 0.62
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p05"]
+script = ExtResource("2_kyxbs")
+time_sec = 33.0
+travel_speed = 800.0
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p06"]
+script = ExtResource("2_kyxbs")
+time_sec = 42.0
+travel_speed = 1000.0
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p07"]
+script = ExtResource("2_kyxbs")
+time_sec = 60.0
+travel_speed = 1500.0
+twist_amount = 0.25
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p08"]
+script = ExtResource("2_kyxbs")
+time_sec = 70.0
+travel_speed = 2000.0
+curve_amount = -0.41
+twist_amount = 0.66
+
+[sub_resource type="Resource" id="Resource_p09"]
+script = ExtResource("2_kyxbs")
+time_sec = 80.0
+travel_speed = 2000.0
+curve_amount = 0.3799999999999999
+twist_amount = 0.8
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p10"]
+script = ExtResource("2_kyxbs")
+time_sec = 85.0
+travel_speed = 800.0
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p11"]
+script = ExtResource("2_kyxbs")
+time_sec = 95.0
+travel_speed = 1000.0
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p12"]
+script = ExtResource("2_kyxbs")
+time_sec = 110.0
+travel_speed = 2000.0
+curve_amount = 0.25
+twist_amount = 0.14
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p13"]
+script = ExtResource("2_kyxbs")
+time_sec = 120.0
+travel_speed = 2000.0
+curve_amount = -0.52
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p14"]
+script = ExtResource("2_kyxbs")
+time_sec = 130.0
+travel_speed = 800.0
+
+[sub_resource type="Resource" id="Resource_p15"]
+script = ExtResource("2_kyxbs")
+time_sec = 138.0
+travel_speed = 1300.0
+curve_amount = -0.31000000000000005
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p16"]
+script = ExtResource("2_kyxbs")
+time_sec = 160.0
+travel_speed = 1000.0
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p17"]
+script = ExtResource("2_kyxbs")
+time_sec = 175.0
+travel_speed = 2000.0
+curve_amount = -0.72
+twist_amount = 1.6600000000000001
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p18"]
+script = ExtResource("2_kyxbs")
+time_sec = 180.0
+travel_speed = 2000.0
+curve_amount = -0.25
+structure_intensity = 0
+
+[sub_resource type="Resource" id="Resource_p19"]
+script = ExtResource("2_kyxbs")
+time_sec = 184.0
+travel_speed = 2000.0
+curve_amount = 0.29000000000000004
+twist_amount = 1.3
+structure_intensity = 3
+
+[sub_resource type="Resource" id="Resource_p20"]
+script = ExtResource("2_kyxbs")
+time_sec = 193.0
+travel_speed = 2000.0
+curve_amount = -0.32999999999999996
+twist_amount = 0.58
+structure_intensity = 0
+papilla = true
 
 [sub_resource type="Environment" id="Environment_fortress"]
 background_mode = 1
@@ -25,40 +162,84 @@ size = Vector2(2, 2)
 inner_radius = 0.9
 outer_radius = 1.1
 
-[node name="FortressStage" type="Node3D"]
-script = ExtResource("1_stage")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fortress_rayfan_filter"]
+shader = ExtResource("5_rayfan_filtersh")
+shader_parameter/filter_enabled = false
+shader_parameter/exposure = 1.0
+shader_parameter/highlight_compression = 0.0
+shader_parameter/tint_color = Color(0.12, 0.22, 0.32, 1)
+shader_parameter/tint_strength = 0.0
+shader_parameter/glow_attenuation = 1.0
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="FortressStage" type="Node3D" unique_id=329125798]
+script = ExtResource("1_stage")
+x_slow_speed = 45.0
+x_slowdown_delay = 2.6
+armed_speed = 400.0
+unarmed_hazard_speed = 1000.0
+speed_transition_time = 0.8
+point_01 = SubResource("Resource_kyxbs")
+point_02 = SubResource("Resource_guafs")
+point_03 = SubResource("Resource_p03")
+point_04 = SubResource("Resource_p04")
+point_05 = SubResource("Resource_p05")
+point_06 = SubResource("Resource_p06")
+point_07 = SubResource("Resource_p07")
+point_08 = SubResource("Resource_p08")
+point_09 = SubResource("Resource_p09")
+point_10 = SubResource("Resource_p10")
+point_11 = SubResource("Resource_p11")
+point_12 = SubResource("Resource_p12")
+point_13 = SubResource("Resource_p13")
+point_14 = SubResource("Resource_p14")
+point_15 = SubResource("Resource_p15")
+point_16 = SubResource("Resource_p16")
+point_17 = SubResource("Resource_p17")
+point_18 = SubResource("Resource_p18")
+point_19 = SubResource("Resource_p19")
+point_20 = SubResource("Resource_p20")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1292253518]
 environment = SubResource("Environment_fortress")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=891426361]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 10, 20, 10)
 light_color = Color(0.8, 0.9, 1, 1)
 light_energy = 0.7
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=670886258]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 12)
 current = true
 fov = 65.0
 
-[node name="FullscreenQuad" type="MeshInstance3D" parent="."]
+[node name="FullscreenQuad" type="MeshInstance3D" parent="." unique_id=1599481071]
 extra_cull_margin = 16384.0
 mesh = SubResource("QuadMesh_fullscreen")
 
-[node name="PlayerShip" parent="." instance=ExtResource("2_player")]
+[node name="PlayerShip" parent="." unique_id=1591606416 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
 
-[node name="Reticle3DMarker" type="MeshInstance3D" parent="."]
+[node name="Reticle3DMarker" type="MeshInstance3D" parent="." unique_id=2083055009]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, -40)
 mesh = SubResource("TorusMesh_reticle")
 
-[node name="HazardContainer" type="Node3D" parent="."]
+[node name="HazardContainer" type="Node3D" parent="." unique_id=355487903]
 
-[node name="Targets" type="Node3D" parent="."]
+[node name="Targets" type="Node3D" parent="." unique_id=602095474]
 
-[node name="CanvasLayer" type="CanvasLayer" parent="."]
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=866811925]
 
-[node name="ScreenHitFlash" type="ColorRect" parent="CanvasLayer"]
+[node name="RayFanRetinaFilter" type="ColorRect" parent="CanvasLayer" unique_id=-1849201948]
+visible = false
+material = SubResource("ShaderMaterial_fortress_rayfan_filter")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ScreenHitFlash" type="ColorRect" parent="CanvasLayer" unique_id=1149721016]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -67,7 +248,16 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 0, 0, 0)
 
-[node name="AimReticle" type="Control" parent="CanvasLayer"]
+[node name="EntryWhiteout" type="ColorRect" parent="CanvasLayer" unique_id=1149721017]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="AimReticle" type="Control" parent="CanvasLayer" unique_id=101623896]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -77,7 +267,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3_reticle")
 
-[node name="StageLabel" type="Label" parent="CanvasLayer"]
+[node name="StageLabel" type="Label" parent="CanvasLayer" unique_id=1063192539]
 offset_left = 13.0
 offset_top = 15.0
 offset_right = 493.0
@@ -86,7 +276,7 @@ theme_override_fonts/font = ExtResource("4_font")
 text = "FORTRESS RUN
 INFILTRATION"
 
-[node name="WaveLabel" type="Label" parent="CanvasLayer"]
+[node name="WaveLabel" type="Label" parent="CanvasLayer" unique_id=1336111745]
 offset_left = 13.0
 offset_top = 70.0
 offset_right = 393.0
@@ -94,7 +284,7 @@ offset_bottom = 95.0
 theme_override_fonts/font = ExtResource("4_font")
 text = "SECTOR: CLEAR"
 
-[node name="ScoreLabel" type="Label" parent="CanvasLayer"]
+[node name="ScoreLabel" type="Label" parent="CanvasLayer" unique_id=1849555059]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -107,7 +297,7 @@ theme_override_fonts/font = ExtResource("4_font")
 text = "SCORE 000000"
 horizontal_alignment = 2
 
-[node name="PowerLabel" type="Label" parent="CanvasLayer"]
+[node name="PowerLabel" type="Label" parent="CanvasLayer" unique_id=1679403442]
 offset_left = 13.0
 offset_top = 100.0
 offset_right = 493.0
@@ -115,7 +305,7 @@ offset_bottom = 125.0
 theme_override_fonts/font = ExtResource("4_font")
 text = "WEAPON: POWER I"
 
-[node name="PowerBar" type="ProgressBar" parent="CanvasLayer"]
+[node name="PowerBar" type="ProgressBar" parent="CanvasLayer" unique_id=201868014]
 offset_left = 13.0
 offset_top = 128.0
 offset_right = 233.0
@@ -123,7 +313,7 @@ offset_bottom = 138.0
 max_value = 11.0
 show_percentage = false
 
-[node name="RollLabel" type="Label" parent="CanvasLayer"]
+[node name="RollLabel" type="Label" parent="CanvasLayer" unique_id=957743427]
 offset_left = 13.0
 offset_top = 146.0
 offset_right = 393.0
@@ -131,7 +321,7 @@ offset_bottom = 170.0
 theme_override_fonts/font = ExtResource("4_font")
 text = "ROLL: [READY] (Shift / Q / E)"
 
-[node name="DebugLabel" type="Label" parent="CanvasLayer"]
+[node name="DebugLabel" type="Label" parent="CanvasLayer" unique_id=1665599804]
 visible = false
 offset_left = 13.0
 offset_top = 180.0
@@ -142,3 +332,44 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("4_font")
 text = "FORTRESS DEBUG"
+
+[node name="ClockLabel" type="Label" parent="CanvasLayer" unique_id=-505751692]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -110.0
+offset_top = 15.0
+offset_right = 110.0
+offset_bottom = 65.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.1, 0.1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 32
+text = "00:00.00"
+horizontal_alignment = 1
+
+[node name="RayFanLens" type="TextureRect" parent="CanvasLayer" unique_id=-1498102941]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RayFanFrame" type="TextureRect" parent="CanvasLayer" unique_id=-1498102942]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+

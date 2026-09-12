@@ -40,10 +40,11 @@ const MENU_MUSIC_FADE_OUT_DURATION: float = 0.50
 # ==============================================================================
 @export_category("Metal Menu Barks")
 @export_multiline var barks: Array[String] = [
-	"Hi!, Im Metal.\n\nA dude at home trying to make stuff!",
-	"I’m also working on\n[url=https://metalwar.itch.io/lands-of-folklore]*Lands of Folklore*[/url]\n\nWell, at least I’m trying to.",
-	"Sometimes I stop building Lands of Folklore and dig into how the old RPGs did it.\n\nThat's [url=https://metalwar.itch.io/lands-of-folklore]RPG Archaeology[/url].",
-	"[url=https://github.com/MetalWAR-667/toroidAMP]ToroidAMP[/url].\n is a music player that does other stuff besides playing music. ",
+	"[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0][wave amp=50.0 freq=3.0 connected=1]\nHi!, Im Metal.\n\nA dude at home trying to make stuff!\n",
+	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]I’m also working on\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]Lands of Folklore[/rainbow]\n\nWell, at least I’m trying to.[/wave]\n\n[url=https://metalwar.itch.io/lands-of-folklore]*VISIT HERE!*[/url]",
+	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]\nSometimes I study old RPGs to find out how they were made.\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]RPG Archaeology[/rainbow]\n[/wave]\n[url=https://metalwar-667.github.io/RPG-Archaeology]*VISIT HERE!*[/url]",
+	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]\nOne weekend I was bored, so I created a little music player that does a few other things as well...\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]ToroidAMP[/rainbow]\n\n[/wave][url=https://github.com/MetalWAR-667/toroidAMP]*VISIT HERE!*[/url]",
+	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]Whilst I’m learning Godot and getting to grips with it, I’m publishing a few experiments on\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]Itch.io[/rainbow]\n\n[/wave][url=https://metalwar.itch.io]*VISIT HERE!*[/url]",
 	"We came for the beer.\nWe stayed for the neon lights.",
 	"This ship runs on beer\nand bad decisions.",
 	"Min-Ja is running late for the prologue.\nMaybe she'll make it for Part II",
@@ -58,10 +59,13 @@ const MENU_MUSIC_FADE_OUT_DURATION: float = 0.50
 # Seconds per revealed character for the simple typewriter.
 @export var bark_type_speed: float = 0.025
 # Seconds the fully-typed bubble stays on screen before hiding.
-@export var bark_hold_time: float = 3.0
+@export var bark_hold_time: float = 4.5
 # Random idle wait between barks (seconds).
 @export var bark_interval_min: float = 5.0
 @export var bark_interval_max: float = 9.0
+
+# Native [url] BBCode links in a bark may only ever open normal web URLs.
+const ALLOWED_BARK_URL_PREFIXES: Array[String] = ["http://", "https://"]
 
 # MAIN MENU POLISH II: Focus/Confirm glitch + UI audio timing.
 const FOCUS_GLITCH_DURATION: float = 0.10
@@ -184,6 +188,10 @@ func _ready() -> void:
 	_apply_menu_glow_base(exit_option_label)
 
 	_connect_mouse_signals()
+
+	# Native RichTextLabel hyperlinks: authoring [url=...] in a bark is enough.
+	if bark_text and not bark_text.meta_clicked.is_connected(_on_bark_text_meta_clicked):
+		bark_text.meta_clicked.connect(_on_bark_text_meta_clicked)
 
 # Old-school arcade breathing glow: cheap halo via font_shadow (offset 0,0 +
 # wide shadow_outline_size), set once. Only the shadow's alpha and color
@@ -673,3 +681,37 @@ func _hide_bark() -> void:
 	_bark_state = BarkState.WAIT
 	_bark_timer = 0.0
 	_bark_wait_time = randf_range(bark_interval_min, bark_interval_max)
+
+# ==============================================================================
+# METAL MENU BARKS -- NATIVE [url] HYPERLINKS
+# Only normal web URLs are ever handed to the OS. Everything else is ignored.
+# ==============================================================================
+
+# True only for non-empty http:// or https:// URLs (surrounding space ignored).
+func _is_allowed_bark_url(url: String) -> bool:
+	var trimmed := url.strip_edges()
+	if trimmed.is_empty():
+		return false
+	for prefix in ALLOWED_BARK_URL_PREFIXES:
+		if trimmed.begins_with(prefix):
+			return true
+	return false
+
+# Validates then dispatches. Returns false (and does nothing) for anything else.
+func _open_bark_url(url: String) -> bool:
+	if not _is_allowed_bark_url(url):
+		return false
+	_dispatch_bark_url(url.strip_edges())
+	return true
+
+# Single seam for the actual OS launch so tests can verify dispatch without
+# opening a real browser. Production behavior is exactly OS.shell_open(url).
+func _dispatch_bark_url(url: String) -> void:
+	OS.shell_open(url)
+
+# Native RichTextLabel link click. Links are only actionable once the bark is
+# fully revealed (HOLDING) -- simple and avoids partial-reveal edge cases.
+func _on_bark_text_meta_clicked(meta: Variant) -> void:
+	if _bark_state != BarkState.HOLDING:
+		return
+	_open_bark_url(str(meta))

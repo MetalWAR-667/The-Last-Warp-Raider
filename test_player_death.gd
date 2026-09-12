@@ -238,21 +238,36 @@ func _init() -> void:
 	print("[TEST PASS] Qualifying death score is inserted into the persisted leaderboard.")
 
 	# =========================================================================
-	# TEST 11: SUCCESSFUL STAGE 3 COMPLETION STILL REACHES THE SAME SCREEN
+	# TEST 11: SUCCESSFUL STAGE 3 COMPLETION NOW GOES TO FORTRESS, NOT CREDITS
 	# =========================================================================
-	print("\n--- TEST 11: SUCCESSFUL COMPLETION STILL WORKS (SHARED _finalize_run) ---")
+	# CUT 1 (RUNTIME INTEGRATION): this is a DELIBERATE behavior change.
+	# Successful Stage 3 completion (_on_run_complete) no longer shares
+	# _finalize_run with the death path -- it now hands off to FortressStage
+	# via the same get_tree().change_scene_to_file(...) mechanism the F1
+	# debug shortcut already used. The death path below (Hull reaching 0)
+	# is completely unaffected: it still calls _finalize_run directly and
+	# still reaches the High Score/Credits screen, which is exactly why this
+	# suite's OTHER tests (death-triggered completion) keep passing unchanged.
+	print("\n--- TEST 11: SUCCESSFUL COMPLETION NOW ROUTES TO FORTRESS, NOT CREDITS ---")
 	arena.high_score_credits.close()
 	arena._start_stage(arena.StageID.STAGE_1_DEEP_SPACE)
 	await process_frame
 	arena.current_score = 500
 	arena.current_stage = arena.StageID.STAGE_3_ARRIVAL_REVEAL
 	arena._on_run_complete()
-	await process_frame
-	if not arena.high_score_credits.is_open:
-		push_error("[TEST FAIL] Successful Stage 3 completion should still reach the High Score/Credits screen")
+	if arena.high_score_credits.is_open:
+		push_error("[TEST FAIL] Successful Stage 3 completion should NO LONGER reach the High Score/Credits screen directly")
 		quit(1)
 		return
-	print("[TEST PASS] Successful Stage 3 completion still reaches the same High Score/Credits screen via the shared finalize path.")
+	print("[TEST PASS] Successful Stage 3 completion no longer opens the High Score/Credits screen.")
+	await process_frame
+	await process_frame
+	await process_frame
+	if not (current_scene and current_scene.get_script() and current_scene.get_script().resource_path == "res://src/fortress_stage.gd"):
+		push_error("[TEST FAIL] Successful Stage 3 completion should hand off to FortressStage (res://src/fortress_stage.tscn)!")
+		quit(1)
+		return
+	print("[TEST PASS] Successful Stage 3 completion hands off to FortressStage via change_scene_to_file.")
 
 	# =========================================================================
 	# TEST 2 (exactly-once): A SECOND take_damage()/signal CANNOT double-fire

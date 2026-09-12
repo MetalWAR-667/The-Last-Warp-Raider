@@ -1,6 +1,13 @@
 extends Node3D
 class_name FortressStage
 
+# CUT 0Y: explicit preload rather than relying on FortressTimelinePoint's
+# global class_name registration — the global class cache is only rebuilt by
+# the editor scanning the project, which a fresh headless script invocation
+# (as used by the automated test suite) does not do, causing "not declared in
+# the current scope" parse errors if referenced by bare class_name alone.
+const FortressTimelinePoint = preload("res://src/fortress_timeline_point.gd")
+
 # ==============================================================================
 # THE LAST WARP RAIDER — FORTRESS RUN
 # CUT 0N — PRODUCTION INTEGRATION I
@@ -24,6 +31,26 @@ class_name FortressStage
 const HAZARD_SETPIECE_SPEED: float = 160.0 # Validated fast spatial dodge pressure (VERTICAL / HORIZONTAL)
 const DIAGONAL_X_SPEED: float = 60.0       # Validated slower approach for spatial reading of X (CUT 0S)
 const ARMED_SETPIECE_SPEED: float = 60.0   # Validated slow armed combat pressure
+
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO. "PARTY'S OVER" plays a short beat
+# after the BSO starts (see _init_music()) -- this is the ONE authoritative
+# Fortress music start either way (normal HM3 run or direct F1 debug entry),
+# since it lives entirely inside this scene's own _ready().
+const FORTRESS_INTRO_STINGER_DELAY: float = 0.2
+
+# CORRECTIVE MICRO-CUT (HM3 VISUAL COMPOSITION): brief, always-applied fade
+# from the EntryWhiteout overlay -- purely cosmetic (input/gameplay are
+# never gated on it), so direct debug entry stays immediately usable.
+const FORTRESS_ENTRY_WHITEOUT_FADE_DURATION: float = 0.35
+
+# CUT 3: RED COMBAT SHIELD -- Fortress-only VISUAL identity for the existing
+# ShieldEnvelope (base_field_color/rim_color/impact_color are plain exported
+# Color properties whose setters only touch shader params -- no HP, damage,
+# invulnerability, regen, or collision change). Red equivalents of
+# ShieldEnvelope's own default blue palette, same HDR magnitude.
+const FORTRESS_SHIELD_BASE_COLOR: Color = Color(1.0, 0.08, 0.08, 1.0)
+const FORTRESS_SHIELD_RIM_COLOR: Color = Color(3.0, 0.25, 0.2, 1.0)
+const FORTRESS_SHIELD_IMPACT_COLOR: Color = Color(4.0, 1.2, 1.0, 1.0)
 
 # CUT 0V — Dynamic global travel speed (visual tunnel motion dramaturgy only;
 # fully independent of the validated structural approach speeds above).
@@ -131,6 +158,152 @@ var target_scene = preload("res://src/greybox_target.tscn")
 @export var aim_depth: float = 40.0
 @export var debug_rng_seed: int = -1
 
+# CUT 0X.2 — Inspector-facing tuning surface for the CUT 0X/0X.1 encounter
+# presentation speed grammar. Defaults reproduce CUT 0X.1 behavior exactly;
+# these exported properties ARE the runtime authority (the old hardcoded
+# PRESENTATION_*/X_SLOWDOWN_DELAY_SEC constants are gone — no duplicate
+# source of truth). Physical structure/enemy/projectile velocities, turret
+# timing, and cooldowns are deliberately NOT exposed here — perceptual speed
+# only.
+@export_category("Fortress Speed Feel")
+## Perceptual travel target once the X reveal delay expires (visual/perceptual
+## only — never touches the physical DIAGONAL_X_SPEED).
+@export_range(20.0, 200.0, 5.0) var x_slow_speed: float = 60.0
+## Seconds from the X-containing encounter's ACTUAL release/spawn (not
+## selection, not cooldown-ready, not curve-straightening) until deceleration
+## toward X Slow Speed begins.
+## NOTE: default is 6.0 (Metal's manually-tuned value going into this cut,
+## already above the originally suggested 0-4 slider range) — "or_greater"
+## keeps the 0-4 slider granularity for typical adjustments without silently
+## clamping that default down to 4.0.
+@export_range(0.0, 4.0, 0.1, "or_greater") var x_slowdown_delay: float = 6.0
+## Perceptual travel target for ARMED V/H structural encounters (combat/aiming stability).
+@export_range(100.0, 500.0, 10.0) var armed_speed: float = 250.0
+## Perceptual travel target for UNARMED V/H HAZARD encounters (no DIAGONAL_X piece) — pure reflex/high-speed dodge.
+@export_range(250.0, 1000.0, 25.0) var unarmed_hazard_speed: float = 800.0
+## How long the smooth ease from the current perceived travel speed to a new
+## presentation target takes (separate from X Slowdown Delay, which is WHEN
+## the X braking starts — this is how long the transition itself takes).
+@export_range(0.25, 4.0, 0.05) var speed_transition_time: float = 1.5
+
+# ==============================================================================
+# CUT 0Y — AUTHORED MUSIC TIMELINE (foundation)
+# ==============================================================================
+# Exactly 10 Inspector-editable points, clocked directly off
+# music_player.get_playback_position() (see _evaluate_timeline). Each point's
+# time_sec is authored BY EAR by Metal — never computed, evenly spaced, beat-
+# quantized, or BPM-derived. Continuous fields (travel_speed, curve_amount,
+# twist_amount) are smoothstep-interpolated between neighboring points;
+# discrete fields (structure_intensity, papilla) use SEGMENT semantics — point
+# N's discrete values hold from point N's time_sec until point N+1's.
+#
+# This is the new BASE authority for speed/curve/twist during normal
+# FREE_FLIGHT play, replacing CUT 0V.4's music-phase table and CUT 0W's
+# alternating curve test sequence as the primary source (those are NOT
+# deleted — they remain as the legacy/base fallback used only if the timeline
+# is authored with invalid — decreasing — point order). CUT 0X/0X.1's
+# structural-encounter presentation safety override (clean-read speed/curve,
+# and now twist) still takes priority over the timeline whenever a structural
+# encounter needs to be read — timeline is DESIRED presentation, existing
+# gameplay safety remains final permission to spawn. Full priority order (see
+# _process_travel_speed / _process_curve_choreography / _process_twist_choreography):
+#   DEBUG OVERRIDE  >  STRUCTURAL PRESENTATION SAFETY  >  AUTHORED TIMELINE  >  legacy/base fallback
+#
+# Placeholder defaults below are inert bootstrap values (simple round-number,
+# evenly-spaced timestamps — deliberately NOT how a real author would place
+# them, so their placeholder nature is obvious) so the feature works and is
+# visibly demonstrable out of the box. They carry NO musical intent; Metal is
+# expected to overwrite every field by ear. This is authored ONCE here as a
+# literal static default, not computed at runtime.
+static func _make_point(t: float, spd: float, curve: float, twist: float, intensity: FortressTimelinePoint.StructureIntensity, papilla: bool) -> FortressTimelinePoint:
+	var p := FortressTimelinePoint.new()
+	p.time_sec = t
+	p.travel_speed = spd
+	p.curve_amount = curve
+	p.twist_amount = twist
+	p.structure_intensity = intensity
+	p.papilla = papilla
+	return p
+
+@export_category("Fortress Music Timeline")
+@export var point_01: FortressTimelinePoint = _make_point(0.0,   120.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_02: FortressTimelinePoint = _make_point(20.0,  250.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_03: FortressTimelinePoint = _make_point(40.0,  350.0, -0.45, 0.0,  FortressTimelinePoint.StructureIntensity.LOW,    false)
+@export var point_04: FortressTimelinePoint = _make_point(60.0,  120.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.HIGH,   false)
+@export var point_05: FortressTimelinePoint = _make_point(80.0,  500.0, 0.45,  0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_06: FortressTimelinePoint = _make_point(100.0, 250.0, 0.0,   0.06, FortressTimelinePoint.StructureIntensity.HIGH,   false)
+@export var point_07: FortressTimelinePoint = _make_point(120.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.HIGH,   false)
+@export var point_08: FortressTimelinePoint = _make_point(140.0, 100.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.LOW,    false)
+@export var point_09: FortressTimelinePoint = _make_point(160.0, 650.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_10: FortressTimelinePoint = _make_point(180.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.HIGH,   false)
+# CUT 0Z.1: point_11..point_20 double the authoring resolution so authored
+# HOLD sections (two consecutive points sharing a value, e.g. curve=0.83 held
+# across a whole segment) no longer compete with earlier points for the same
+# 10 slots. Same inert bootstrap-placeholder convention as point_01..point_10
+# above: simple round-number timestamps continuing past point_10's, carrying
+# no musical intent -- Metal is expected to overwrite every field by ear.
+@export var point_11: FortressTimelinePoint = _make_point(200.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_12: FortressTimelinePoint = _make_point(220.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_13: FortressTimelinePoint = _make_point(240.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_14: FortressTimelinePoint = _make_point(260.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_15: FortressTimelinePoint = _make_point(280.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_16: FortressTimelinePoint = _make_point(300.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_17: FortressTimelinePoint = _make_point(320.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_18: FortressTimelinePoint = _make_point(340.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_19: FortressTimelinePoint = _make_point(360.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+@export var point_20: FortressTimelinePoint = _make_point(380.0, 800.0, 0.0,   0.0,  FortressTimelinePoint.StructureIntensity.NORMAL, false)
+
+const DEBUG_TWIST_NONE: float = -1.0 # sentinel: no override, follow authored/legacy twist
+const TWIST_MODERATE_PRESET: float = 0.06
+const TWIST_STRONG_PRESET: float = 1.6
+
+# Structural pressure multipliers applied to the EXISTING validated cooldown
+# roll (MIN/MAX_STRUCTURE_COOLDOWN_SEC) at roll time — NOT a new spawn
+# director, just a scalar on the existing randf_range. NONE is handled
+# separately (outright suppression), so its multiplier entry is unused/moot.
+const STRUCTURE_INTENSITY_COOLDOWN_MULTIPLIER: Dictionary = {
+	FortressTimelinePoint.StructureIntensity.NONE: 1.0,
+	FortressTimelinePoint.StructureIntensity.LOW: 1.6,
+	FortressTimelinePoint.StructureIntensity.NORMAL: 1.0,
+	FortressTimelinePoint.StructureIntensity.HIGH: 0.6,
+}
+
+var timeline_points: Array[FortressTimelinePoint] = [] # built from point_01..point_20 in slot order (see _build_timeline)
+var timeline_valid_order: bool = true
+var timeline_invalid_reason: String = "" # CUT 0Y.1: "" when valid, else "EMPTY POINT 0N" / "INVALID RESOURCE (POINT 0N)" / "INVALID ORDER"
+var timeline_segment_label: String = "P01"
+# CUT 0Z.2: diagnostic-only bookkeeping (F3 display), set alongside the
+# existing resolution logic in _evaluate_timeline but never read by it or by
+# any presentation/gameplay code -- purely for Metal to see which point is
+# active, what's next, and the segment's real start/end seconds.
+var timeline_current_point_index: int = 0 # 0-based index into timeline_points
+var timeline_next_point_index: int = -1 # -1 when there is no next point (HOLD past the last point, or invalid)
+var timeline_segment_start_time: float = 0.0
+var timeline_segment_end_time: float = 0.0 # equals start_time when holding at/past the last point (no next point)
+var timeline_target_speed: float = 120.0
+var timeline_target_curve: float = 0.0
+var timeline_target_twist: float = 0.0
+var timeline_structure_intensity: FortressTimelinePoint.StructureIntensity = FortressTimelinePoint.StructureIntensity.NORMAL
+var timeline_papilla: bool = false
+
+# CUT 0Z: PAPILLA is Metal's name for the existing strong-twist distortion
+# effect (TWIST_STRONG_PRESET, the same value the [J] DEBUG cycle's "Strong"
+# option already drives) — NOT a separate shader effect and NOT "extreme
+# twist" typed by hand into a point's own twist_amount. resolved_papilla is
+# the one final ON/OFF authority (DEBUG > TIMELINE > LEGACY-always-OFF); when
+# ON it forces the SAME twist target pipeline to TWIST_STRONG_PRESET,
+# overriding that segment's own authored twist_amount for the duration.
+var resolved_papilla: bool = false
+var papilla_source: String = "LEGACY"
+
+var debug_force_twist_amount: float = DEBUG_TWIST_NONE
+var twist_amount_target: float = 0.0
+var twist_current_amount: float = 0.0
+var twist_transition_start_amount: float = 0.0
+var twist_transition_start_time: float = 0.0
+var _twist_elapsed_clock: float = 0.0
+var _twist_active_source: String = "" # CUT 0Y.2: which branch last drove twist_amount_target (see _set_twist_target)
+
 const TUNNEL_RADIUS: float = 15.5
 const SPAWN_Z: float = -220.0
 const DESPAWN_Z: float = 20.0
@@ -169,6 +342,10 @@ var twist_mode: TwistMode = TwistMode.OFF
 const CURVE_TARGET_AMOUNT: float = 0.45 # validated study target (shader-study CURVE_STRENGTH_REFERENCE)
 const CURVE_TRANSITION_DURATION: float = 1.25 # ENTER/EXIT ease time, ~1.0-1.5s per spec
 const CURVE_ACTIVE_THRESHOLD: float = 0.05 # abs(curve_amount) at/under this = "structurally straight"
+# CUT 0Y: twist is now a real, timeline-authored continuous value (previously
+# always OFF/0.0), so it can now ALSO make a structure unreadable the same way
+# curve can — extend the exact same clean-read gate to it.
+const TWIST_ACTIVE_THRESHOLD: float = 0.03 # twist_current_amount at/under this = "structurally readable"
 
 # Temporary deterministic TEST sequence only (NOT final music choreography —
 # that belongs to a later Fortress choreography pass): STRAIGHT -> LEFT
@@ -186,9 +363,57 @@ var curve_current_amount: float = 0.0
 var curve_transition_start_amount: float = 0.0
 var curve_transition_start_time: float = 0.0
 var _curve_elapsed_clock: float = 0.0 # monotonic; never wrapped, used only for transition timing
+var _curve_active_source: String = "" # CUT 0Y.2: which branch last drove curve_amount_target (see _set_curve_target)
 var curve_test_time: float = 0.0 # wrapped every CURVE_TEST_CYCLE_DURATION; drives the auto test sequence
 var curve_phase_name: String = "STRAIGHT"
 var debug_force_curve_dir: int = DEBUG_CURVE_NONE # -1=LEFT, 0=STRAIGHT, 1=RIGHT, DEBUG_CURVE_NONE=auto sequence
+
+# ==============================================================================
+# CUT 0X — ENCOUNTER-DRIVEN PRESENTATION
+# ==============================================================================
+# NEW CORE RULE: the next structural encounter determines the presentation
+# (curve + travel speed) required to read it — not the other way around.
+# Presentation supports gameplay; gameplay geometry is never bent to match it.
+#
+# CUT 0V.4's music choreography is preserved in full as the BASE/DESIRED speed
+# (see base_travel_speed below) — it keeps evaluating every frame and is what
+# FREE_FLIGHT returns control to. Encounter presentation is a TEMPORARY
+# override on top of it, exactly like the existing debug speed override, and
+# uses the same "never snap, ease toward whatever the current target is"
+# pattern already validated for curves in CUT 0W.
+#
+# No new state machine needed for "is a structural encounter demanding
+# presentation right now": derivable from EXISTING structure-track state
+# (structure_state, structure_cooldown_timer, planned_has_diagonal_x) plus one
+# flag describing the encounter that is CURRENTLY active (current_setpiece_is_x
+# — planned_has_diagonal_x has already moved on to describe the FOLLOWING
+# encounter by the time one is active, since _spawn_structural_encounter()
+# re-plans immediately after spawning). CUT 0X.1 adds a small classification
+# enum (PresentationEncounterType) so each encounter can get its own speed
+# personality instead of a flat X/non-X split — still just a pure function of
+# existing state, no new tracked mode.
+# CUT 0X.2: the presentation speed targets/durations formerly hardcoded here
+# (PRESENTATION_ARMED_SPEED, PRESENTATION_EXTREME_SPEED, PRESENTATION_X_SPEED,
+# PRESENTATION_SPEED_TRANSITION_DURATION, X_SLOWDOWN_DELAY_SEC) are now the
+# exported "Fortress Speed Feel" Inspector properties declared near the top of
+# the file (armed_speed, unarmed_hazard_speed, x_slow_speed,
+# speed_transition_time, x_slowdown_delay) — those are the sole runtime
+# authority now, no duplicate constants left behind.
+
+enum PresentationEncounterType { NONE = 0, X = 1, UNARMED_VH = 2, ARMED_VH = 3 }
+
+var current_setpiece_is_x: bool = false # true while the currently ACTIVE encounter is an X-containing HAZARD burst
+var x_reveal_elapsed: float = 0.0 # CUT 0X.1: seconds since the current X encounter was actually released/spawned; 0 unless ACTIVE and X (see _process_travel_speed) — always a fresh window per encounter, never inherited
+
+var base_travel_speed: float = TRAVEL_SPEED_SLOW # CUT 0V.4 music-evaluated BASE/DESIRED speed — never overwritten by presentation
+var base_travel_speed_target: float = TRAVEL_SPEED_CRUISE
+var base_travel_phase_name: String = CHOREOGRAPHY_PHASES[0]["name"]
+
+var _speed_elapsed_clock: float = 0.0 # monotonic; used only for the presentation<->base speed transition timing
+var _speed_ease_target: float = TRAVEL_SPEED_SLOW
+var _speed_ease_start_amount: float = TRAVEL_SPEED_SLOW
+var _speed_ease_start_time: float = 0.0
+var _speed_active_source: String = "" # CUT 0Y.2: which branch last drove _speed_ease_target (see _process_travel_speed)
 
 # Independent Structure Track State
 var structure_state: TrackState = TrackState.WAITING
@@ -252,6 +477,15 @@ const HUD_GLOW_SPEED = 2.5
 @onready var reticle_ui: AimReticle = $CanvasLayer/AimReticle
 @onready var reticle_3d_marker: MeshInstance3D = $Reticle3DMarker
 @onready var screen_hit_flash: ColorRect = $CanvasLayer/ScreenHitFlash
+# CORRECTIVE MICRO-CUT (HM3 VISUAL COMPOSITION): a small self-contained
+# "fade in from white" on scene entry, decoupled from GreyboxArena entirely
+# (no cross-scene flag/state) -- this is what lets the HM3 whiteout (which
+# ends the previous scene on a fully opaque white frame) resolve into
+# Fortress with no intervening black frame, while an identical, brief,
+# input-non-blocking fade also plays on a direct debug entry (see
+# FORTRESS_ENTRY_WHITEOUT_FADE_DURATION -- short enough not to read as an
+# "unwanted long white screen").
+@onready var entry_whiteout: ColorRect = $CanvasLayer/EntryWhiteout if has_node("CanvasLayer/EntryWhiteout") else null
 @onready var fullscreen_quad: MeshInstance3D = $FullscreenQuad
 @onready var hazard_container: Node3D = $HazardContainer
 @onready var targets_root: Node3D = $Targets if has_node("Targets") else null
@@ -264,6 +498,42 @@ const HUD_GLOW_SPEED = 2.5
 @onready var power_bar: ProgressBar = $CanvasLayer/PowerBar
 @onready var roll_label: Label = $CanvasLayer/RollLabel
 @onready var debug_label: Label = $CanvasLayer/DebugLabel
+@onready var clock_label: Label = $CanvasLayer/ClockLabel
+
+# CUT 2 (RAY-FAN FORTRESS INTEGRATION): reuses the exact same RayFanVisual
+# presentation mechanics (res://src/rayfan_visual.gd) already used by
+# GreyboxArena's Stage 1/2/3 RAY-FAN -- not a second implementation. Only the
+# scene-local glue differs: Fortress has no GreyboxTarget enemies (so
+# TARGET_VISION's enemy-highlighting effect is simply a no-op here -- Fortress
+# enemy visuals are untouched by design) and no Stage 3 lava/atmosphere hooks.
+@onready var rayfan_filter_rect: ColorRect = $CanvasLayer/RayFanRetinaFilter
+@onready var rayfan_lens_rect: TextureRect = $CanvasLayer/RayFanLens
+@onready var rayfan_frame_rect: TextureRect = $CanvasLayer/RayFanFrame
+var rayfan_sfx_player: AudioStreamPlayer = null
+var sound_rayfan_visor_on = preload("res://assets/sound/fx/Rayfan_visor_on.wav")
+var sound_rayfan_view_change = preload("res://assets/sound/fx/change_rayfan_view.wav")
+
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO stinger. Played once, shortly after
+# BSO start, via the EXISTING rayfan_sfx_player (CUT 2) rather than a new
+# dedicated AudioStreamPlayer.
+var sound_partys_over = preload("res://assets/sound/voice/partys_over.wav")
+var tex_rayfan_lens: Texture2D = null
+var tex_rayfan_frame: Texture2D = null
+const RayFanMode = RayFanVisual.Mode
+var current_rayfan_mode: RayFanMode = RayFanMode.OFF
+var rayfan_visor_drop_tween: Tween = null
+var rayfan_tuned_lens_opacity: float = RayFanVisual.INITIAL_LENS_OPACITY
+var rayfan_tuned_wire_energy: float = RayFanVisual.INITIAL_WIRE_ENERGY
+# FORTRESS ENEMY VISUAL PARITY: mirrors GreyboxArena's own three vars of the
+# same name exactly. GreyboxTarget._setup_visual() looks these up generically
+# (get_tree().get_first_node_in_group("arena"), duck-typed via `in`) so a
+# flying enemy spawned WHILE RAY-FAN is already active picks up the correct
+# visual state immediately, the same as in Stage 1-3 -- no changes needed in
+# greybox_target.gd itself, this only makes FortressStage participate in
+# that already-existing, already-generic mechanism.
+var rayfan_enemy_energy_attenuation: float = 1.0
+var rayfan_enemy_wire_energy: float = 4.5
+var rayfan_enemy_wire_color_override = null
 
 var mat_hull: ShaderMaterial
 var reticle_3d_mat: StandardMaterial3D
@@ -299,8 +569,16 @@ const SAMPLE_BUFFER_SIZE: int = 90
 var frame_time_samples: Array[float] = []
 var sample_insert_idx: int = 0
 var show_debug_hud: bool = false
+var show_clock_hud: bool = false # [F2]: standalone red on-screen music clock
 
 func _ready() -> void:
+	# FORTRESS ENEMY VISUAL PARITY: joins the same "arena" group GreyboxArena
+	# already uses -- GreyboxTarget._setup_visual() looks up
+	# get_tree().get_first_node_in_group("arena") generically (duck-typed via
+	# `in`, no type check) to apply the CURRENT RAY-FAN visual state to a
+	# freshly-spawned enemy. Zero changes needed in greybox_target.gd itself.
+	add_to_group("arena")
+
 	if debug_rng_seed >= 0:
 		_rng.seed = debug_rng_seed
 	else:
@@ -316,8 +594,14 @@ func _ready() -> void:
 	_setup_player()
 	_init_canonical_aim()
 
+	_init_music()
+	_init_rayfan()
+	_play_fortress_intro_stinger()
+	_start_entry_whiteout_fade()
+	_build_timeline() # before the first cooldown roll, so it reflects the authored intensity from frame 0
+
 	# Initialize independent cooldown tracks
-	structure_cooldown_target = _rng.randf_range(MIN_STRUCTURE_COOLDOWN_SEC, MAX_STRUCTURE_COOLDOWN_SEC)
+	structure_cooldown_target = _roll_structure_cooldown()
 	structure_cooldown_timer = structure_cooldown_target
 	structure_state = TrackState.WAITING
 
@@ -325,10 +609,10 @@ func _ready() -> void:
 	aerial_cooldown_timer = aerial_cooldown_target
 	aerial_state = TrackState.WAITING
 
-	_init_music()
 	_plan_next_structural_encounter()
 	_reset_travel_speed_sequence()
 	_reset_curve_sequence()
+	_reset_twist_sequence()
 
 func _init_music() -> void:
 	if not music_player:
@@ -341,6 +625,117 @@ func _init_music() -> void:
 		music_player.stream = stream
 		add_child(music_player)
 	music_player.play(0.0)
+
+# CUT 3: HERO MOMENT 3 -- FORTRESS INTRO. "PARTY'S OVER" fires once, a short
+# beat after the BSO start above -- this fires identically on every entry
+# path (normal HM3 run and direct F1 debug entry alike), since it's driven
+# entirely by this scene's own _ready(), not by any transient state owned by
+# GreyboxArena/Stage 3.
+func _play_fortress_intro_stinger() -> void:
+	get_tree().create_timer(FORTRESS_INTRO_STINGER_DELAY).timeout.connect(_on_fortress_intro_stinger_timeout)
+
+func _on_fortress_intro_stinger_timeout() -> void:
+	if rayfan_sfx_player and sound_partys_over:
+		rayfan_sfx_player.stream = sound_partys_over
+		rayfan_sfx_player.play()
+
+# CORRECTIVE MICRO-CUT (HM3 VISUAL COMPOSITION): fades EntryWhiteout out from
+# opaque white -- the exact color/alpha the PREVIOUS scene's HM3 whiteout
+# ends on -- so the Stage3->Fortress transition resolves white-to-Fortress
+# with no black frame in between. Runs identically on a direct debug entry
+# (no HM3 dependency), where it just reads as a brief, non-blocking fade-in.
+func _start_entry_whiteout_fade() -> void:
+	if not entry_whiteout:
+		return
+	entry_whiteout.color = Color(1.0, 1.0, 1.0, 1.0)
+	var tween = create_tween()
+	tween.tween_property(entry_whiteout, "color:a", 0.0, FORTRESS_ENTRY_WHITEOUT_FADE_DURATION)
+
+# CUT 2 (RAY-FAN FORTRESS INTEGRATION): a dedicated SFX player for the two
+# existing RAY-FAN cues, independent of music_player -- Fortress's timeline
+# clock remains driven exclusively by music_player's own playback position
+# (CUT 0Z.3), untouched by this.
+func _init_rayfan() -> void:
+	if not rayfan_sfx_player:
+		rayfan_sfx_player = AudioStreamPlayer.new()
+		rayfan_sfx_player.name = "RayFanSfxPlayer"
+		rayfan_sfx_player.bus = &"Master"
+		add_child(rayfan_sfx_player)
+	tex_rayfan_lens = RayFanVisual.load_lens_texture()
+	tex_rayfan_frame = RayFanVisual.load_frame_texture()
+	_set_rayfan_mode(RayFanMode.OFF, false)
+
+# Mirrors GreyboxArena's _toggle_rayfan_mode exactly (same Mode enum, same
+# 3-state cycle) -- see rayfan_visual.gd for the shared implementation notes.
+func _toggle_rayfan_mode() -> void:
+	match current_rayfan_mode:
+		RayFanMode.OFF:
+			_set_rayfan_mode(RayFanMode.RETINA_PROTECTION)
+		RayFanMode.RETINA_PROTECTION:
+			_set_rayfan_mode(RayFanMode.TARGET_VISION)
+		RayFanMode.TARGET_VISION:
+			_set_rayfan_mode(RayFanMode.OFF)
+
+# CUT 2 (RAY-FAN FORTRESS INTEGRATION): mirrors GreyboxArena's _set_rayfan_mode
+# using the SAME shared RayFanVisual filter/visor mechanics and the SAME two
+# sound cues -- deliberately omits GreyboxTarget enemy-attenuation and Stage 3
+# lava/atmosphere hooks (Fortress has neither concept; those are unaffected,
+# per this cut's explicit scope). No Hero Moment 1-style tutorial exists in
+# Fortress, so there is no "already dropped, don't replay" case to guard
+# against here -- every activation plays the normal drop-in entrance.
+func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
+	var previous_mode = current_rayfan_mode
+	current_rayfan_mode = new_mode
+
+	match current_rayfan_mode:
+		RayFanMode.OFF:
+			if rayfan_visor_drop_tween and rayfan_visor_drop_tween.is_valid():
+				rayfan_visor_drop_tween.kill()
+			RayFanVisual.disable_filter(rayfan_filter_rect)
+			RayFanVisual.hide_visor_instant(rayfan_lens_rect, rayfan_frame_rect)
+			# FORTRESS ENEMY VISUAL PARITY: restores full unattenuated panels,
+			# 4.5 HDR wire, and normal archetype colors -- exactly mirrors
+			# GreyboxArena's OFF branch (see _apply_enemy_rayfan_visual_state_to_all).
+			# Also updates the three rayfan_enemy_* vars below (mirroring
+			# GreyboxArena's own state) so a flying enemy spawned AFTER this
+			# point picks up the correct (unattenuated) state immediately via
+			# GreyboxTarget._setup_visual()'s existing "arena" group lookup.
+			rayfan_enemy_energy_attenuation = 1.0
+			rayfan_enemy_wire_energy = 4.5
+			rayfan_enemy_wire_color_override = null
+			RayFanVisual.apply_enemy_visual_state(targets_root, rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
+		RayFanMode.RETINA_PROTECTION:
+			RayFanVisual.apply_retina_filter(rayfan_filter_rect)
+			rayfan_visor_drop_tween = RayFanVisual.drop_in_visor(self, rayfan_lens_rect, rayfan_frame_rect, tex_rayfan_lens, tex_rayfan_frame,
+				RayFanVisual.RETINA_PROFILE["mask_scale"], RayFanVisual.RETINA_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity,
+				RayFanVisual.VISOR_ENTRANCE_DURATION, rayfan_visor_drop_tween)
+			# FORTRESS ENEMY VISUAL PARITY: same fixed 25% panel attenuation
+			# and tuned wire energy RETINA_PROTECTION already uses in
+			# Stage 1-3, applied to Fortress's own GreyboxTarget flying
+			# enemies (root cause of this bug: this call was simply missing).
+			rayfan_enemy_energy_attenuation = RayFanVisual.RETINA_PROFILE["enemy_glow_attenuation"]
+			rayfan_enemy_wire_energy = rayfan_tuned_wire_energy
+			rayfan_enemy_wire_color_override = null
+			RayFanVisual.apply_enemy_visual_state(targets_root, rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
+		RayFanMode.TARGET_VISION:
+			RayFanVisual.apply_target_vision_filter(rayfan_filter_rect)
+			rayfan_visor_drop_tween = RayFanVisual.drop_in_visor(self, rayfan_lens_rect, rayfan_frame_rect, tex_rayfan_lens, tex_rayfan_frame,
+				RayFanVisual.RETINA_PROFILE["mask_scale"], RayFanVisual.RETINA_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity,
+				RayFanVisual.VISOR_ENTRANCE_DURATION, rayfan_visor_drop_tween)
+			# FORTRESS ENEMY VISUAL PARITY: same fixed TARGET_VISION enemy
+			# profile (panel attenuation, wire energy, bright sensor-contact
+			# wire color override) already used in Stage 1-3.
+			rayfan_enemy_energy_attenuation = RayFanVisual.TARGET_VISION_PROFILE["enemy_panel_attenuation"]
+			rayfan_enemy_wire_energy = RayFanVisual.TARGET_VISION_PROFILE["enemy_wire_energy"]
+			rayfan_enemy_wire_color_override = RayFanVisual.TARGET_VISION_PROFILE["enemy_wire_color"]
+			RayFanVisual.apply_enemy_visual_state(targets_root, rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
+
+	if show_feedback and previous_mode != current_rayfan_mode and rayfan_sfx_player:
+		if previous_mode == RayFanMode.OFF and current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
+			rayfan_sfx_player.stream = sound_rayfan_visor_on
+		else:
+			rayfan_sfx_player.stream = sound_rayfan_view_change
+		rayfan_sfx_player.play()
 
 func _init_hull_material() -> void:
 	# ==========================================================================
@@ -371,11 +766,207 @@ func _apply_curve_twist() -> void:
 		mat_hull.set_shader_parameter("curve_mode", int(curve_mode))
 		mat_hull.set_shader_parameter("twist_mode", int(twist_mode))
 
+# ==============================================================================
+# CUT 0Y — AUTHORED MUSIC TIMELINE
+# ==============================================================================
+
+# CUT 0Y.1: classifies a single raw point_0N value BEFORE it is placed into the
+# strictly-typed timeline_points array. Returns "" when p is a genuine
+# FortressTimelinePoint resource, "EMPTY" when the Inspector slot is null (a
+# resource-serialization/UID-resolution failure previously left slots
+# <empty>), or "INVALID_RESOURCE" when p is some other non-null object (a
+# corrupted scene reference pointing at the wrong script/type). Kept as its
+# own function so resource-integrity handling is unit-testable directly,
+# without needing to defeat the exported property's static typing.
+func _classify_timeline_point(p) -> String:
+	if p == null:
+		return "EMPTY"
+	if not is_instance_of(p, FortressTimelinePoint):
+		return "INVALID_RESOURCE"
+	return ""
+
+# Populates timeline_points from point_01..point_20 IN INSPECTOR SLOT ORDER
+# (never reordered) and validates (a) every slot holds an actual, non-null
+# FortressTimelinePoint resource and (b) time_sec is non-decreasing across
+# that order. Called once at _ready() and again on [R] reset (Inspector edits
+# only take effect on the next scene run anyway, so no need to rebuild
+# mid-play). CUT 0Y.1: hardened against a stale/partial resource load (e.g. a
+# UID cache miss leaving a slot null) so a broken Inspector state degrades to
+# the existing safe Point-01-fallback instead of crashing.
+func _build_timeline() -> void:
+	var raw_points: Array = [point_01, point_02, point_03, point_04, point_05, point_06, point_07, point_08, point_09, point_10,
+		point_11, point_12, point_13, point_14, point_15, point_16, point_17, point_18, point_19, point_20]
+	timeline_points.clear()
+	timeline_valid_order = true
+	timeline_invalid_reason = ""
+	for i in range(raw_points.size()):
+		var reason := _classify_timeline_point(raw_points[i])
+		if reason == "EMPTY":
+			timeline_valid_order = false
+			timeline_invalid_reason = "EMPTY POINT %02d" % (i + 1)
+			push_warning("[FORTRESS TIMELINE] Point %02d is empty (null resource) in the Inspector. Timeline held at Point 01 until fixed." % (i + 1))
+			return
+		if reason == "INVALID_RESOURCE":
+			timeline_valid_order = false
+			timeline_invalid_reason = "INVALID RESOURCE (POINT %02d)" % (i + 1)
+			push_warning("[FORTRESS TIMELINE] Point %02d does not hold a FortressTimelinePoint resource. Timeline held at Point 01 until fixed." % (i + 1))
+			return
+		timeline_points.append(raw_points[i])
+	for i in range(timeline_points.size() - 1):
+		if timeline_points[i + 1].time_sec < timeline_points[i].time_sec:
+			timeline_valid_order = false
+			timeline_invalid_reason = "INVALID ORDER"
+			push_warning("[FORTRESS TIMELINE] Invalid point order: Point %02d (time_sec=%.2f) comes before Point %02d (time_sec=%.2f). Timeline held at Point 01 until fixed in the Inspector." % [i + 2, timeline_points[i + 1].time_sec, i + 1, timeline_points[i].time_sec])
+			return
+
+# CUT 0Y: applies the current segment's authored STRUCTURE_INTENSITY as a
+# scalar multiplier on the EXISTING validated cooldown roll — not a new spawn
+# director, just a knob on the existing randf_range. NONE is handled
+# separately as an outright suppression in are_structural_setpieces_allowed();
+# the multiplier here is moot for NONE (nothing will spawn regardless).
+func _roll_structure_cooldown() -> float:
+	var mult: float = STRUCTURE_INTENSITY_COOLDOWN_MULTIPLIER.get(timeline_structure_intensity, 1.0)
+	return _rng.randf_range(MIN_STRUCTURE_COOLDOWN_SEC, MAX_STRUCTURE_COOLDOWN_SEC) * mult
+
+# Pure function of music_pos: writes timeline_target_speed/curve/twist
+# (smoothstep-interpolated between the two neighboring points) and
+# timeline_structure_intensity/timeline_papilla (SEGMENT semantics: point N's
+# discrete values hold from point N's time_sec until point N+1's) plus
+# timeline_segment_label for F3. If the authored order is invalid, freezes on
+# Point 01's values as a safe, non-crashing degenerate fallback (see
+# _build_timeline) — F3 shows "INVALID POINT ORDER" in this case.
+func _evaluate_timeline(music_pos: float) -> void:
+	if not timeline_valid_order or timeline_points.is_empty():
+		var p0: FortressTimelinePoint = timeline_points[0] if not timeline_points.is_empty() else null
+		timeline_target_speed = p0.travel_speed if p0 else base_travel_speed
+		timeline_target_curve = p0.curve_amount if p0 else 0.0
+		timeline_target_twist = p0.twist_amount if p0 else 0.0
+		timeline_structure_intensity = p0.structure_intensity if p0 else FortressTimelinePoint.StructureIntensity.NORMAL
+		timeline_papilla = p0.papilla if p0 else false
+		timeline_segment_label = "INVALID"
+		timeline_current_point_index = 0
+		timeline_next_point_index = -1
+		timeline_segment_start_time = p0.time_sec if p0 else 0.0
+		timeline_segment_end_time = timeline_segment_start_time
+		return
+
+	var last_idx = timeline_points.size() - 1
+	if music_pos <= timeline_points[0].time_sec:
+		var p: FortressTimelinePoint = timeline_points[0]
+		timeline_target_speed = p.travel_speed
+		timeline_target_curve = p.curve_amount
+		timeline_target_twist = p.twist_amount
+		timeline_structure_intensity = p.structure_intensity
+		timeline_papilla = p.papilla
+		timeline_segment_label = "P01"
+		timeline_current_point_index = 0
+		timeline_next_point_index = 1 if timeline_points.size() > 1 else -1
+		timeline_segment_start_time = p.time_sec
+		timeline_segment_end_time = timeline_points[1].time_sec if timeline_points.size() > 1 else p.time_sec
+		return
+
+	if music_pos >= timeline_points[last_idx].time_sec:
+		var p: FortressTimelinePoint = timeline_points[last_idx]
+		timeline_target_speed = p.travel_speed
+		timeline_target_curve = p.curve_amount
+		timeline_target_twist = p.twist_amount
+		timeline_structure_intensity = p.structure_intensity
+		timeline_papilla = p.papilla
+		timeline_segment_label = "P%02d_HOLD" % (last_idx + 1)
+		timeline_current_point_index = last_idx
+		timeline_next_point_index = -1
+		timeline_segment_start_time = p.time_sec
+		timeline_segment_end_time = p.time_sec
+		return
+
+	for i in range(timeline_points.size() - 1):
+		var a: FortressTimelinePoint = timeline_points[i]
+		var b: FortressTimelinePoint = timeline_points[i + 1]
+		if music_pos >= a.time_sec and music_pos < b.time_sec:
+			var span = b.time_sec - a.time_sec
+			var frac = clampf((music_pos - a.time_sec) / span, 0.0, 1.0) if span > 0.0 else 1.0
+			var eased = frac * frac * (3.0 - 2.0 * frac) # smoothstep, consistent with existing Fortress presentation easing
+			timeline_target_speed = lerpf(a.travel_speed, b.travel_speed, eased)
+			timeline_target_curve = lerpf(a.curve_amount, b.curve_amount, eased)
+			timeline_target_twist = lerpf(a.twist_amount, b.twist_amount, eased)
+			# Discrete: SEGMENT semantics — point i's values hold for this whole segment.
+			timeline_structure_intensity = a.structure_intensity
+			timeline_papilla = a.papilla
+			timeline_segment_label = "P%02d->P%02d" % [i + 1, i + 2]
+			timeline_current_point_index = i
+			timeline_next_point_index = i + 1
+			timeline_segment_start_time = a.time_sec
+			timeline_segment_end_time = b.time_sec
+			return
+
 # CUT 0W: gated on the CONTINUOUS curve amplitude, not the discrete curve_mode
 # enum — a setpiece must not spawn while the tunnel is still visibly mid-bend
 # during the ENTER/EXIT ease, which a pure enum check can't see.
+# CUT 0X.1: the earlier extra "X must ease down near 60 before releasing" gate
+# is REMOVED — X no longer decelerates before release at all (see
+# PresentationEncounterType.X below), so there is nothing to wait for there
+# anymore. Curve-straightness is the only clean-read requirement for every
+# encounter type now, exactly as CUT 0X intended for V/H.
+# CUT 0Y: also requires twist near 0 (same reasoning as curve — TIMELINE is
+# desired presentation, this gate remains the final permission to spawn), and
+# an authored STRUCTURE_INTENSITY of NONE outright suppresses spawning for
+# that segment regardless of curve/twist/cooldown state.
 func are_structural_setpieces_allowed() -> bool:
-	return absf(curve_current_amount) <= CURVE_ACTIVE_THRESHOLD
+	if timeline_structure_intensity == FortressTimelinePoint.StructureIntensity.NONE:
+		return false
+	if absf(curve_current_amount) > CURVE_ACTIVE_THRESHOLD:
+		return false
+	if absf(twist_current_amount) > TWIST_ACTIVE_THRESHOLD:
+		return false
+	return true
+
+# ==============================================================================
+# CUT 0X / 0X.1 — ENCOUNTER PRESENTATION HELPERS
+# ==============================================================================
+
+# True whenever a structural encounter is either ACTIVE (mid-flight) or
+# WAITING with its cooldown already elapsed (selected/pending, blocked only on
+# presentation) — the window where curve/speed presentation must serve that
+# encounter's read requirement instead of running free-flight.
+func _structural_presentation_needed() -> bool:
+	return structure_state == TrackState.ACTIVE or (structure_state == TrackState.WAITING and structure_cooldown_timer <= 0.0)
+
+# CUT 0X.1: classifies the encounter currently demanding presentation (see
+# above) into its speed personality. Uses current_setpiece_is_x/current_setpiece_has_turret
+# while ACTIVE (planned_* fields have already moved on to describe the
+# FOLLOWING encounter by then) and planned_has_diagonal_x/planned_is_armed
+# while WAITING-and-pending (not yet spawned, so still accurate). X always
+# wins: an X-containing HAZARD is classified X regardless of piece count or
+# what else it contains, never UNARMED_VH.
+func _presentation_encounter_type() -> PresentationEncounterType:
+	if structure_state == TrackState.ACTIVE:
+		if current_setpiece_is_x:
+			return PresentationEncounterType.X
+		elif current_setpiece_has_turret:
+			return PresentationEncounterType.ARMED_VH
+		else:
+			return PresentationEncounterType.UNARMED_VH
+	elif structure_state == TrackState.WAITING and structure_cooldown_timer <= 0.0:
+		if planned_has_diagonal_x:
+			return PresentationEncounterType.X
+		elif planned_is_armed:
+			return PresentationEncounterType.ARMED_VH
+		else:
+			return PresentationEncounterType.UNARMED_VH
+	return PresentationEncounterType.NONE
+
+# Convenience boolean used by curve choreography's HUD phase label — a thin
+# wrapper over the canonical classifier above.
+func _presentation_encounter_is_x() -> bool:
+	return _presentation_encounter_type() == PresentationEncounterType.X
+
+# CUT 0X eligibility scaffold for a later Twist/PAPILLA_MODE cut — not used
+# for any behavior yet, just exposed so that cut doesn't have to rediscover
+# this logic. Spectacle is disallowed exactly during presentation-needed
+# windows (prepare / active clean-read / X slow-motion / curve forced
+# straight for an encounter) and allowed during genuine FREE_FLIGHT.
+func is_spectacle_allowed() -> bool:
+	return not _structural_presentation_needed()
 
 # ==============================================================================
 # CUT 0W — FALSE CURVE CHOREOGRAPHY (structural breathing sectors)
@@ -388,6 +979,7 @@ func _reset_curve_sequence() -> void:
 	curve_current_amount = 0.0
 	curve_transition_start_amount = 0.0
 	curve_transition_start_time = 0.0
+	_curve_active_source = ""
 	curve_mode = CurveMode.STRAIGHT
 	curve_phase_name = "STRAIGHT"
 	debug_force_curve_dir = DEBUG_CURVE_NONE
@@ -415,29 +1007,84 @@ func _evaluate_curve_test_segment(t: float) -> Dictionary:
 		return {"target": CURVE_TARGET_AMOUNT, "phase": "RIGHT"}
 	return {"target": 0.0, "phase": "STRAIGHT"} # unreachable given the fmod wrap; safe fallback
 
-func _set_curve_target(new_target: float) -> void:
-	if new_target != curve_amount_target:
+# CUT 0Y.2: source_label identifies WHICH branch below is driving new_target
+# ("DEBUG" / "STRUCTURAL" / "TIMELINE" / "LEGACY"). This distinction is the
+# fix for a real bug (reported as "the shader doesn't respond to a raised
+# twist/curve slider at the authored second"): the ORIGINAL version keyed the
+# never-snap transition purely off "did the numeric target change", which is
+# correct for a genuinely DISCRETE target (a DEBUG toggle, or the LEGACY step
+# function) but breaks for the AUTHORED TIMELINE's target, which changes by a
+# tiny amount EVERY frame by design (see _evaluate_timeline's own per-frame
+# smoothstep interpolation). Under the old code, every frame's tiny change
+# was treated as a brand-new discrete jump, resetting
+# curve_transition_start_time to "now" every frame — so frac stayed at ~0.0
+# forever and curve_current_amount never actually moved.
+#
+# Fix: only re-arm the catch-up ease's start snapshot when the ACTIVE SOURCE
+# itself changes (a real handoff, e.g. DEBUG releasing back to TIMELINE, or
+# STRUCTURAL safety kicking in) or when a genuinely discrete non-timeline
+# target changes (DEBUG cycling direction, or the LEGACY step function
+# advancing to its next phase). While the source stays the SAME and is
+# TIMELINE, the start snapshot is left untouched entirely: the existing
+# frac/eased/lerp math in _process_curve_choreography keeps climbing 0->1 on
+# its own over CURVE_TRANSITION_DURATION (a normal smooth catch-up right
+# after the handoff), and once frac naturally saturates at 1.0 it reduces to
+# lerp(start, curve_amount_target, 1.0) == curve_amount_target every frame —
+# i.e. a live, direct mirror of the (still continuously moving)
+# timeline_target_curve, with zero extra snap. (An earlier version of this
+# fix forced frac to 1.0 immediately on every same-source TIMELINE frame,
+# which caused a one-frame smooth nudge followed by an instant snap on the
+# very next frame — this version lets the catch-up complete naturally
+# instead.)
+func _set_curve_target(new_target: float, source_label: String) -> void:
+	if source_label != _curve_active_source:
 		curve_transition_start_amount = curve_current_amount
 		curve_transition_start_time = _curve_elapsed_clock
-		curve_amount_target = new_target
+	elif source_label != "TIMELINE" and new_target != curve_amount_target:
+		curve_transition_start_amount = curve_current_amount
+		curve_transition_start_time = _curve_elapsed_clock
+	_curve_active_source = source_label
+	curve_amount_target = new_target
 
 func _process_curve_choreography(delta: float) -> void:
 	_curve_elapsed_clock += delta
 
 	if debug_force_curve_dir != DEBUG_CURVE_NONE:
-		# DEBUG OVERRIDE — bypasses the automatic test sequence entirely, but
-		# still goes through the same smoothstep transition (no snap).
-		_set_curve_target(float(debug_force_curve_dir) * CURVE_TARGET_AMOUNT)
+		# DEBUG OVERRIDE — bypasses everything else entirely, but still goes
+		# through the same smoothstep transition (no snap).
+		_set_curve_target(float(debug_force_curve_dir) * CURVE_TARGET_AMOUNT, "DEBUG")
 		if debug_force_curve_dir == 0:
 			curve_phase_name = "DEBUG_STRAIGHT"
 		elif debug_force_curve_dir < 0:
 			curve_phase_name = "DEBUG_LEFT"
 		else:
 			curve_phase_name = "DEBUG_RIGHT"
+	elif timeline_valid_order:
+		# CUT 0Z: AUTHORED TIMELINE is now PRIMARY presentation authority
+		# whenever it's valid — it WINS even while a structural encounter is
+		# prepping or active. Gameplay safety no longer bends presentation to
+		# fit a structure; instead are_structural_setpieces_allowed() (still
+		# gated on this same curve_current_amount) simply holds the structure
+		# WAITING until an authored segment brings curve back under threshold
+		# on its own. See are_structural_setpieces_allowed() and
+		# _process()'s spawn-trigger check.
+		_set_curve_target(timeline_target_curve, "TIMELINE")
+		curve_phase_name = "TIMELINE_%s" % timeline_segment_label
+	elif _structural_presentation_needed():
+		# LEGACY FALLBACK (CUT 0X), reachable only while the timeline is
+		# INVALID: an already-selected structural encounter needs a clean
+		# read — force the curve back toward STRAIGHT so it can spawn.
+		_set_curve_target(0.0, "STRUCTURAL_LEGACY")
+		curve_phase_name = "PREPARE_X" if _presentation_encounter_is_x() else "PREPARE_STRUCTURE"
 	else:
+		# LEGACY FALLBACK — the temporary CUT 0W test sequence (simple
+		# alternating LEFT/RIGHT loop), used only while the authored timeline
+		# has invalid (decreasing) point order. Its clock only advances here,
+		# so it naturally pauses whenever it isn't the active source and
+		# resumes where it left off if control returns to it.
 		curve_test_time = fmod(curve_test_time + delta, CURVE_TEST_CYCLE_DURATION)
 		var seg: Dictionary = _evaluate_curve_test_segment(curve_test_time)
-		_set_curve_target(seg["target"])
+		_set_curve_target(seg["target"], "LEGACY")
 		curve_phase_name = seg["phase"]
 
 	var frac = clampf((_curve_elapsed_clock - curve_transition_start_time) / CURVE_TRANSITION_DURATION, 0.0, 1.0)
@@ -451,33 +1098,138 @@ func _process_curve_choreography(delta: float) -> void:
 		mat_hull.set_shader_parameter("curve_mode", int(curve_mode))
 
 # ==============================================================================
+# CUT 0Y — AUTHORED TWIST CHOREOGRAPHY (mirrors curve exactly)
+# ==============================================================================
+# Twist was previously never automated (always OFF, manual [J] cycling only).
+# CUT 0Y makes it a real continuous, timeline-authored value for the first
+# time, using the identical priority/easing pattern already validated for
+# curve: DEBUG OVERRIDE > structural presentation safety (forces 0, since a
+# twisted structure is just as unreadable as a curved one) > AUTHORED TIMELINE
+# > legacy fallback (0.0 — twist's prior permanent default).
+
+func _reset_twist_sequence() -> void:
+	_twist_elapsed_clock = 0.0
+	twist_amount_target = 0.0
+	twist_current_amount = 0.0
+	twist_transition_start_amount = 0.0
+	twist_transition_start_time = 0.0
+	_twist_active_source = ""
+	twist_mode = TwistMode.OFF
+	debug_force_twist_amount = DEBUG_TWIST_NONE
+	if mat_hull:
+		mat_hull.set_shader_parameter("twist_amount", 0.0)
+		mat_hull.set_shader_parameter("twist_mode", int(twist_mode))
+
+# CUT 0Y.2: mirrors _set_curve_target's fix exactly — see its comment for the
+# full explanation. Only a genuine authority handoff (source_label changes)
+# or a discrete non-timeline value change re-arms the catch-up ease's start
+# snapshot; while the source stays TIMELINE, the snapshot is left alone and
+# the existing frac/eased/lerp math naturally saturates to a direct,
+# frame-by-frame mirror of timeline_target_twist once the handoff's catch-up
+# completes.
+func _set_twist_target(new_target: float, source_label: String) -> void:
+	if source_label != _twist_active_source:
+		twist_transition_start_amount = twist_current_amount
+		twist_transition_start_time = _twist_elapsed_clock
+	elif source_label != "TIMELINE" and new_target != twist_amount_target:
+		twist_transition_start_amount = twist_current_amount
+		twist_transition_start_time = _twist_elapsed_clock
+	_twist_active_source = source_label
+	twist_amount_target = new_target
+
+func _process_twist_choreography(delta: float) -> void:
+	_twist_elapsed_clock += delta
+
+	# CUT 0Z: resolve PAPILLA's own ON/OFF authority first (DEBUG > TIMELINE >
+	# LEGACY-always-OFF) — this decides whether the twist target below gets
+	# forced to TWIST_STRONG_PRESET (the "existing strong distortion effect")
+	# regardless of the segment's own authored twist_amount.
+	if debug_force_twist_amount != DEBUG_TWIST_NONE:
+		papilla_source = "DEBUG"
+		resolved_papilla = is_equal_approx(debug_force_twist_amount, TWIST_STRONG_PRESET)
+	elif timeline_valid_order:
+		papilla_source = "TIMELINE"
+		resolved_papilla = timeline_papilla
+	else:
+		papilla_source = "LEGACY"
+		resolved_papilla = false
+
+	if debug_force_twist_amount != DEBUG_TWIST_NONE:
+		# DEBUG OVERRIDE — unchanged: an explicit numeric override (including
+		# Metal cycling [J] to the Strong preset, which IS "papilla via debug")
+		# always wins outright.
+		_set_twist_target(debug_force_twist_amount, "DEBUG")
+	elif timeline_valid_order:
+		# CUT 0Z: AUTHORED TIMELINE is primary presentation authority — no
+		# structural-safety zeroing here anymore (see _process_curve_choreography's
+		# matching comment). PAPILLA ON overrides this segment's own numeric
+		# twist_amount with the fixed strong-distortion preset; PAPILLA OFF
+		# just follows the authored value normally.
+		_set_twist_target(TWIST_STRONG_PRESET if timeline_papilla else timeline_target_twist, "TIMELINE")
+	else:
+		# LEGACY FALLBACK: twist was never automated before CUT 0Y (always
+		# OFF outside manual [J] cycling), so its only meaningful fallback
+		# value while the timeline is invalid is still 0.0.
+		_set_twist_target(0.0, "LEGACY")
+
+	var frac = clampf((_twist_elapsed_clock - twist_transition_start_time) / CURVE_TRANSITION_DURATION, 0.0, 1.0)
+	var eased = frac * frac * (3.0 - 2.0 * frac) # smoothstep: no snap transitions
+	twist_current_amount = lerpf(twist_transition_start_amount, twist_amount_target, eased)
+
+	# Legacy discrete display bucketing only (F3's existing TWIST:OFF/MODERATE/STRONG
+	# text) — not read by the shader, which now uses the continuous uniform directly.
+	if absf(twist_current_amount) < 0.03:
+		twist_mode = TwistMode.OFF
+	elif absf(twist_current_amount) < 0.5:
+		twist_mode = TwistMode.MODERATE
+	else:
+		twist_mode = TwistMode.STRONG
+
+	if mat_hull:
+		mat_hull.set_shader_parameter("twist_amount", twist_current_amount)
+		mat_hull.set_shader_parameter("twist_mode", int(twist_mode))
+
+# ==============================================================================
 # CUT 0V.4 — MUSIC-SYNCED TRAVEL SPEED CHOREOGRAPHY
 # ==============================================================================
 
 func _reset_travel_speed_sequence() -> void:
-	# No local sequence timer to reset: the choreography clock IS
+	# No local sequence timer to reset for the BASE speed: its clock IS
 	# music_player.get_playback_position(), which music_player.play(0.0)
 	# (called by _ready/[R]/F1-fresh-entry) already resets to 0:00. These
-	# defensive resets just avoid a stale value being visible for one frame.
+	# defensive resets just avoid a stale value being visible for one frame,
+	# and also reset the CUT 0X presentation-vs-base easing state.
+	base_travel_speed = CHOREOGRAPHY_PHASES[0]["from"]
+	base_travel_speed_target = CHOREOGRAPHY_PHASES[0]["to"]
+	base_travel_phase_name = CHOREOGRAPHY_PHASES[0]["name"]
 	current_travel_speed = CHOREOGRAPHY_PHASES[0]["from"]
 	travel_speed_target = CHOREOGRAPHY_PHASES[0]["to"]
 	travel_speed_phase_name = CHOREOGRAPHY_PHASES[0]["name"]
 	travel_z_offset = 0.0
+	_speed_elapsed_clock = 0.0
+	_speed_ease_target = CHOREOGRAPHY_PHASES[0]["from"]
+	_speed_ease_start_amount = CHOREOGRAPHY_PHASES[0]["from"]
+	_speed_ease_start_time = 0.0
+	_speed_active_source = ""
+	x_reveal_elapsed = 0.0 # CUT 0X.1: defensive reset — no stale/inherited X reveal progress across a reset
 	if mat_hull:
 		mat_hull.set_shader_parameter("travel_z_offset", travel_z_offset)
 
-# Looks up the authored speed/phase for a given MUSIC-CLOCK time (seconds).
-# Pure function of `music_pos` — never accumulates local state — so clearing a
-# debug override always resumes exactly the phase the music is currently in,
-# never phase 0.
+# Looks up the authored speed/phase for a given MUSIC-CLOCK time (seconds) and
+# writes it into base_travel_speed/base_travel_speed_target/base_travel_phase_name
+# — the CUT 0V.4 BASE/DESIRED speed, preserved and evaluated every frame
+# regardless of what's actually driving current_travel_speed this frame (see
+# _process_travel_speed). Pure function of `music_pos` — never accumulates
+# local state — so this always reflects exactly the phase the music is
+# currently in, with no drift.
 func _evaluate_choreography_phase(music_pos: float) -> void:
 	var last_phase: Dictionary = CHOREOGRAPHY_PHASES[CHOREOGRAPHY_PHASES.size() - 1]
 	if music_pos >= last_phase["end"]:
 		# Past the authored map (matches the existing 03:30 marker): hold the
 		# final authored speed. No Hero Moment / post-03:30 behavior here.
-		current_travel_speed = last_phase["to"]
-		travel_speed_target = last_phase["to"]
-		travel_speed_phase_name = "%s_HOLD" % last_phase["name"]
+		base_travel_speed = last_phase["to"]
+		base_travel_speed_target = last_phase["to"]
+		base_travel_phase_name = "%s_HOLD" % last_phase["name"]
 		return
 
 	for phase in CHOREOGRAPHY_PHASES:
@@ -486,26 +1238,145 @@ func _evaluate_choreography_phase(music_pos: float) -> void:
 		if music_pos >= p_start and music_pos < p_end:
 			var local_frac = clampf((music_pos - p_start) / (p_end - p_start), 0.0, 1.0)
 			var eased = local_frac * local_frac * (3.0 - 2.0 * local_frac) # smoothstep: no snap transitions
-			current_travel_speed = lerpf(phase["from"], phase["to"], eased)
-			travel_speed_target = phase["to"]
-			travel_speed_phase_name = phase["name"]
+			base_travel_speed = lerpf(phase["from"], phase["to"], eased)
+			base_travel_speed_target = phase["to"]
+			base_travel_phase_name = phase["name"]
 			return
 
 	# Before the first phase's start (shouldn't happen; first phase starts at 0.0).
-	current_travel_speed = CHOREOGRAPHY_PHASES[0]["from"]
-	travel_speed_target = CHOREOGRAPHY_PHASES[0]["from"]
-	travel_speed_phase_name = "PRE_BUILD"
+	base_travel_speed = CHOREOGRAPHY_PHASES[0]["from"]
+	base_travel_speed_target = CHOREOGRAPHY_PHASES[0]["from"]
+	base_travel_phase_name = "PRE_BUILD"
+
+# CUT 0Z.3: the timeline clock. While the Fortress track is actually
+# playing, this is simply its real position. The instant it finishes
+# naturally (loop_mode is LOOP_DISABLED, so playing flips false on its own),
+# HOLD at the stream's real duration instead of snapping back to 0.0 — 0.0
+# is reserved for an explicit [R] restart, which calls music_player.play(0.0)
+# itself (immediately setting playing=true again), so this never confuses
+# "just restarted" with "finished playing". Root-caused in CUT 0Z.2: without
+# this hold, everything Metal authors near/after the track's real duration
+# was unreachable, since the perceived clock reset to 0 the moment the track
+# ended rather than holding at the end where it belongs.
+func _current_music_pos() -> float:
+	if not music_player:
+		return 0.0
+	if music_player.playing:
+		return music_player.get_playback_position()
+	return music_player.stream.get_length() if music_player.stream else 0.0
 
 func _process_travel_speed(delta: float) -> void:
+	_speed_elapsed_clock += delta
+
+	# 1. BASE/DESIRED speed — CUT 0V.4 preserved verbatim, always evaluated
+	# from the music clock even when something else is actually driving
+	# current_travel_speed this frame. Never destroyed: FREE_FLIGHT returns
+	# control to this value.
+	var music_pos: float = _current_music_pos()
+	_evaluate_choreography_phase(music_pos)
+	_evaluate_timeline(music_pos) # CUT 0Y: shared by speed/curve/twist processing this same frame
+
 	if debug_force_travel_speed >= 0.0:
-		# DEBUG OVERRIDE — bypasses the authored choreography entirely, but does
-		# NOT touch the music clock, so clearing it resumes the correct phase.
+		# DEBUG OVERRIDE — unchanged from CUT 0V.4: bypasses everything
+		# (base AND CUT 0X presentation), snaps instantly, and does NOT touch
+		# the music clock, so clearing it resumes the correct phase.
 		current_travel_speed = debug_force_travel_speed
 		travel_speed_target = debug_force_travel_speed
 		travel_speed_phase_name = "DEBUG_OVERRIDE"
+		_speed_ease_target = debug_force_travel_speed
+		_speed_ease_start_amount = debug_force_travel_speed
+		_speed_ease_start_time = _speed_elapsed_clock
+		_speed_active_source = "DEBUG" # so releasing DEBUG is detected as a source change and eases back smoothly
 	else:
-		var music_pos: float = music_player.get_playback_position() if (music_player and music_player.playing) else 0.0
-		_evaluate_choreography_phase(music_pos)
+		# 2. CUT 0Z: while the AUTHORED TIMELINE is valid, it is PRIMARY
+		# presentation authority, full stop — ARMED/UNARMED/X's old speed
+		# personalities (and the plain CUT 0V.4 base) are NOT consulted at
+		# all here; they only apply as LEGACY FALLBACK once the timeline is
+		# invalid. enc_type/x_reveal_elapsed bookkeeping still runs
+		# unconditionally below (cheap, and keeps state correct if the
+		# timeline later becomes invalid mid-run).
+		var enc_type := _presentation_encounter_type()
+
+		# X reveal-delay bookkeeping: the delay only counts up once the X
+		# encounter is actually ACTIVE (released/spawned into the world) — not
+		# while merely selected/pending/cooldown-ready/curve-straightening.
+		# Resets to 0 the instant it's not an active X encounter, so a
+		# following X always gets a fresh full window, never inherited
+		# progress or a stale timer.
+		if enc_type == PresentationEncounterType.X and structure_state == TrackState.ACTIVE:
+			x_reveal_elapsed += delta
+		else:
+			x_reveal_elapsed = 0.0
+
+		var desired_target: float
+		var desired_phase_name: String
+		var desired_source: String
+		if timeline_valid_order:
+			desired_target = timeline_target_speed
+			desired_phase_name = "TIMELINE_%s" % timeline_segment_label
+			desired_source = "TIMELINE"
+		else:
+			match enc_type:
+				PresentationEncounterType.X:
+					# LEGACY FALLBACK (CUT 0X.1), reachable only while the
+					# timeline is INVALID. X ALWAYS WINS its own grammar:
+					# reveal first (does NOT decelerate merely because it was
+					# selected or released), then — only once actually
+					# released AND the reveal window has elapsed — smooth
+					# deceleration toward x_slow_speed. During reveal, HOLD
+					# whatever travel_speed_target already was (this var's
+					# value from last frame, read before this frame
+					# reassigns it below) rather than falling back to
+					# base_travel_speed: if the player was just at 800 from a
+					# preceding UNARMED_VH HAZARD, X must keep rushing in at
+					# 800, not drop to base the instant it's selected.
+					desired_source = "X"
+					if x_reveal_elapsed >= x_slowdown_delay:
+						desired_target = x_slow_speed
+						desired_phase_name = "X_SLOWDOWN"
+					else:
+						desired_target = travel_speed_target
+						desired_phase_name = "X_REVEAL"
+				PresentationEncounterType.UNARMED_VH:
+					desired_target = unarmed_hazard_speed
+					desired_phase_name = "PRESENT_EXTREME"
+					desired_source = "UNARMED_VH"
+				PresentationEncounterType.ARMED_VH:
+					desired_target = armed_speed
+					desired_phase_name = "PRESENT_ARMED"
+					desired_source = "ARMED_VH"
+				_: # NONE — legacy CUT 0V.4 base_travel_speed fallback.
+					desired_target = base_travel_speed
+					desired_phase_name = base_travel_phase_name
+					desired_source = "LEGACY"
+
+		# 3. Never snap: ease current_travel_speed toward whatever the desired
+		# target is, restarting the ease from wherever we currently are
+		# whenever that target changes (same pattern as CUT 0W's curve ease).
+		# CUT 0Y.2: this must be keyed off a SOURCE change (or a genuinely
+		# discrete non-timeline value change), not a raw value change — see
+		# _set_curve_target's comment for the full bug explanation. desired_source
+		# stays the single stable label "TIMELINE" across every segment (never
+		# the per-segment phase name), so crossing an authored point does NOT
+		# spuriously re-arm a catch-up right at the authored second; only a
+		# genuine authority handoff (DEBUG/X/ARMED/etc. <-> TIMELINE) does. While
+		# the source stays TIMELINE, the ease start snapshot is left alone: frac
+		# naturally saturates to 1.0 over speed_transition_time after the
+		# handoff, after which current_travel_speed directly mirrors the
+		# (still continuously moving) timeline_target_speed each frame.
+		if desired_source != _speed_active_source:
+			_speed_ease_start_amount = current_travel_speed
+			_speed_ease_start_time = _speed_elapsed_clock
+		elif desired_source != "TIMELINE" and desired_target != _speed_ease_target:
+			_speed_ease_start_amount = current_travel_speed
+			_speed_ease_start_time = _speed_elapsed_clock
+		_speed_active_source = desired_source
+		_speed_ease_target = desired_target
+		var frac = clampf((_speed_elapsed_clock - _speed_ease_start_time) / speed_transition_time, 0.0, 1.0)
+		var eased = frac * frac * (3.0 - 2.0 * frac) # smoothstep: no snap transitions
+		current_travel_speed = lerpf(_speed_ease_start_amount, desired_target, eased)
+		travel_speed_target = desired_target
+		travel_speed_phase_name = desired_phase_name
 
 	# Drive the tunnel's forward-motion visual read (see CUT 0V.3 shader note); independent of structural approach speeds.
 	# CUT 0V.3a: grows unbounded, no wrap — see TRAVEL_Z_OFFSET_RATE comment above.
@@ -564,6 +1435,16 @@ func _setup_player() -> void:
 	var hitbox = player.get_node_or_null("HitBoxArea")
 	if hitbox and not hitbox.area_entered.is_connected(_on_structure_hit):
 		hitbox.area_entered.connect(_on_structure_hit)
+
+	# CUT 3: RED COMBAT SHIELD -- Fortress-only visual identity. PlayerShip's
+	# own _ready()/_setup_visual() (which sets current_shield_visual) has
+	# already run by this point, since Godot fires child _ready() before the
+	# parent's. VISUAL ONLY: no HP/damage/invulnerability/regen/collision
+	# change -- Stage 1-3 keep the existing (blue) shield appearance.
+	if player.current_shield_visual:
+		player.current_shield_visual.base_field_color = FORTRESS_SHIELD_BASE_COLOR
+		player.current_shield_visual.rim_color = FORTRESS_SHIELD_RIM_COLOR
+		player.current_shield_visual.impact_color = FORTRESS_SHIELD_IMPACT_COLOR
 
 func _on_player_damaged() -> void:
 	if screen_hit_flash and player:
@@ -1069,6 +1950,7 @@ func _spawn_structural_encounter() -> void:
 		current_setpiece_has_turret = false
 		current_setpiece_count = planned_pieces_data.size()
 		current_setpiece_speed = DIAGONAL_X_SPEED if planned_has_diagonal_x else HAZARD_SETPIECE_SPEED
+		current_setpiece_is_x = planned_has_diagonal_x # CUT 0X: describes the encounter now ACTIVE, unlike planned_has_diagonal_x which moves on below
 
 		# Anti-starvation update on spawn:
 		if planned_has_diagonal_x:
@@ -1116,6 +1998,7 @@ func _spawn_structural_encounter() -> void:
 		current_setpiece_speed = ARMED_SETPIECE_SPEED
 		current_setpiece_has_turret = true
 		current_setpiece_count = 1
+		current_setpiece_is_x = false # ARMED is never X-flagged; presented like V/H (CUT 0X)
 
 		var item = planned_pieces_data[0]
 		var p_type: String = item["type"]
@@ -1254,7 +2137,8 @@ func _on_structural_completed() -> void:
 	_clear_active_pieces()
 	current_setpiece_speed = HAZARD_SETPIECE_SPEED
 	current_setpiece_has_turret = false
-	structure_cooldown_target = _rng.randf_range(MIN_STRUCTURE_COOLDOWN_SEC, MAX_STRUCTURE_COOLDOWN_SEC)
+	current_setpiece_is_x = false # CUT 0X: back to FREE_FLIGHT eligibility once no encounter is active/pending
+	structure_cooldown_target = _roll_structure_cooldown()
 	structure_cooldown_timer = structure_cooldown_target
 	structure_state = TrackState.WAITING
 
@@ -1279,6 +2163,7 @@ func _process(delta: float) -> void:
 	_process_aiming_and_reticle(delta)
 	_process_travel_speed(delta)
 	_process_curve_choreography(delta)
+	_process_twist_choreography(delta)
 
 	# 1. Structure Track Update (Cooldown continues during curves; spawning held until allowed sector returns)
 	match structure_state:
@@ -1332,7 +2217,7 @@ func _process_hud_text() -> void:
 	if stage_label:
 		stage_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
 		stage_label.add_theme_color_override("font_shadow_color", glow_color)
-		stage_label.text = "FORTRESS RUN\nINFILTRATION"
+		stage_label.text = "STAGE 4\nFORTRESS RUN"
 
 	if wave_label:
 		wave_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
@@ -1352,6 +2237,9 @@ func _process_hud_text() -> void:
 	if score_label:
 		score_label.text = "SCORE %06d" % current_score
 
+	if clock_label and show_clock_hud:
+		clock_label.text = _format_mmss(_current_music_pos())
+
 	if debug_label and show_debug_hud:
 		var avg_ms = _get_avg_frame_ms()
 		var avg_fps = 1000.0 / avg_ms if avg_ms > 0.001 else 0.0
@@ -1364,7 +2252,7 @@ func _process_hud_text() -> void:
 		var hull_str = "HULL: %d/%d" % [player.current_hull, player.max_hull] if player else "-/-"
 		var shield_str = "SHIELD: ACTIVE" if (player and player.is_shield_active) else "SHIELD: DOWN"
 
-		var current_pos: float = music_player.get_playback_position() if (music_player and music_player.playing) else 0.0
+		var current_pos: float = _current_music_pos() # CUT 0Z.3: holds at stream_len after natural end, not 0.0
 		var stream_len: float = music_player.stream.get_length() if (music_player and music_player.stream) else 0.0
 		var cur_m = int(current_pos) / 60
 		var cur_s = int(current_pos) % 60
@@ -1384,17 +2272,83 @@ func _process_hud_text() -> void:
 		var next_struct_str = planned_summary_str if structure_state == TrackState.WAITING else "(ACTIVE IN FLIGHT)"
 		var override_str = "NONE" if debug_force_travel_speed < 0.0 else "%.0f" % debug_force_travel_speed
 
+		var enc_type := _presentation_encounter_type()
+		var presentation_str: String
+		var struct_type_str: String
+		match enc_type:
+			PresentationEncounterType.X:
+				presentation_str = "X_SLOW"
+				struct_type_str = "X"
+			PresentationEncounterType.ARMED_VH:
+				presentation_str = "STRUCTURE"
+				struct_type_str = "ARMED"
+			PresentationEncounterType.UNARMED_VH:
+				presentation_str = "STRUCTURE"
+				struct_type_str = "HAZARD"
+			_:
+				presentation_str = "FREE"
+				struct_type_str = "-"
+		var x_reveal_str: String
+		if enc_type != PresentationEncounterType.X:
+			x_reveal_str = "IDLE"
+		elif x_reveal_elapsed >= x_slowdown_delay:
+			x_reveal_str = "SLOWING"
+		else:
+			x_reveal_str = "%.2f...0.00" % (x_slowdown_delay - x_reveal_elapsed)
+
+		var timeline_label_str = ("INVALID (%s)" % timeline_invalid_reason) if not timeline_valid_order else timeline_segment_label
+		var intensity_str = ["NONE", "LOW", "NORMAL", "HIGH"][clampi(timeline_structure_intensity, 0, 3)]
+
+		# CUT 0Z: authority-aware diagnostics — TL (authored timeline value) vs
+		# FINAL (resolved value actually sent to the shader) vs SRC (which
+		# branch is currently driving FINAL). Lets Metal directly see whether
+		# TIMELINE PRESENTATION is actually winning, instead of inferring it
+		# from behavior.
+		var papilla_tl_str = "ON" if timeline_papilla else "OFF"
+		var papilla_final_str = "ON" if resolved_papilla else "OFF"
+
+		# CUT 0Z.2: music-clock / timeline diagnostics, so Metal can directly
+		# see (a) the real audible position/length/remaining time of the
+		# Fortress track, (b) the exact T value fed into _evaluate_timeline
+		# this frame plus the current segment's authored FROM/TO seconds, and
+		# (c) which point is active right now and which one is next -- rather
+		# than inferring any of this from behavior. Diagnostic only; nothing
+		# below this comment changes timeline/curve/twist/speed/papilla
+		# resolution.
+		var music_rem = maxf(0.0, stream_len - current_pos)
+		# CUT 0Z.3: MM:SS.xx alongside raw seconds -- display formatting only.
+		# FortressTimelinePoint.time_sec and every internal comparison remain
+		# plain seconds; nothing here feeds back into authoring or evaluation.
+		var cur_point_str = "P%02d @ %s (%.2fs)" % [timeline_current_point_index + 1, _format_mmss(timeline_segment_start_time), timeline_segment_start_time]
+		var next_point_str = "P%02d @ %s (%.2fs)" % [timeline_next_point_index + 1, _format_mmss(timeline_segment_end_time), timeline_segment_end_time] if timeline_next_point_index >= 0 else "-- (final/invalid)"
+
 		debug_label.text = "FORTRESS DEBUG [F3 to Hide]\n" \
+			+ "TECLAS RAPIDAS - CURVAS=K TWIST=J SPEED=8 9 6" \
 			+ "MODE: %s [1..5, 0:Dyn] | SPEED: %.0f u/s | VISUAL: %s\n" % [mode_name, current_setpiece_speed, visual_str] \
 			+ "STRUCTURE: %s (CD: %.1fs) | AERIAL: %s (CD: %.1fs)\n" % [struct_status_str, structure_cooldown_timer, aerial_status_str, aerial_cooldown_timer] \
 			+ "NEXT STRUCTURE: %s | X STARVATION: %d / 3\n" % [next_struct_str, x_starvation_count] \
 			+ "%s | %s\n" % [music_str, final_marker_str] \
 			+ "STATUS: %s | %s | %s | NO_PRESSURE: %.1fs\n" % [picked_target_info_str, shield_str, hull_str, no_pressure_time] \
-			+ "TRAVEL SPEED: %.1f | SPEED TARGET: %.1f | SPEED PHASE: %s\n" % [current_travel_speed, travel_speed_target, travel_speed_phase_name] \
-			+ "SPEED OVERRIDE: %s | [8]Slow60 [9]VeryFast500 [6]Extreme800 [7]Clear [-/=]Step\n" % override_str \
-			+ "CURVE: %s | CURVE AMOUNT: %.3f (%s) | [K]Cycle  [=Left  ]=Right  \\=Straight  '=Auto\n" % [curve_str, curve_current_amount, curve_phase_name] \
+			+ "SPEED: TL %.0f / FINAL %.0f / SRC %s | OVERRIDE: %s | [8]Slow60 [9]VeryFast500 [6]Extreme800 [7]Clear [-/=]Step\n" % [timeline_target_speed, current_travel_speed, _speed_active_source, override_str] \
+			+ "CURVE: TL %.3f / FINAL %.3f / SRC %s | [K]Cycle  [=Left  ]=Right  \\=Straight  '=Auto\n" % [timeline_target_curve, curve_current_amount, _curve_active_source] \
+			+ "TWIST: TL %.3f / FINAL %.3f / SRC %s | [J] Cycle Off/Mod/Strong/Auto\n" % [timeline_target_twist, twist_current_amount, _twist_active_source] \
+			+ "PAPILLA: TL %s / FINAL %s / SRC %s\n" % [papilla_tl_str, papilla_final_str, papilla_source] \
+			+ "TIMELINE: %s | STRUCTURES: %s\n" % [timeline_label_str, intensity_str] \
+			+ "MUSIC POS: %s (%.2fs) | LEN: %s (%.2fs) | REM: %s (%.2fs)\n" % [_format_mmss(current_pos), current_pos, _format_mmss(stream_len), stream_len, _format_mmss(music_rem), music_rem] \
+			+ "TIMELINE T: %s (%.2fs) | SEG FROM: %s (%.2fs) | SEG TO: %s (%.2fs)\n" % [_format_mmss(current_pos), current_pos, _format_mmss(timeline_segment_start_time), timeline_segment_start_time, _format_mmss(timeline_segment_end_time), timeline_segment_end_time] \
+			+ "CURRENT POINT: %s | NEXT POINT: %s\n" % [cur_point_str, next_point_str] \
+			+ "LEGACY (when TL invalid): PRESENTATION %s | TYPE %s | X REVEAL %s\n" % [presentation_str, struct_type_str, x_reveal_str] \
 			+ "LAST BURST: %s\n" % last_completed_setpiece_summary \
 			+ "FPS: %.1f (%.2f ms) | [K] Curve (%d) | [J] Twist (%d)" % [avg_fps, avg_ms, int(curve_mode), int(twist_mode)]
+
+# CUT 0Z.3: pure display formatting (MM:SS.xx) for F3 diagnostics only.
+# FortressTimelinePoint.time_sec and every internal timeline comparison
+# remain plain seconds -- this never feeds back into authoring or evaluation.
+func _format_mmss(t: float) -> String:
+	var total_seconds: float = maxf(0.0, t)
+	var m: int = int(total_seconds) / 60
+	var s: float = fmod(total_seconds, 60.0)
+	return "%02d:%05.2f" % [m, s]
 
 func _record_frame_sample(delta: float) -> void:
 	if frame_time_samples.size() < SAMPLE_BUFFER_SIZE:
@@ -1418,6 +2372,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			show_debug_hud = not show_debug_hud
 			if debug_label:
 				debug_label.visible = show_debug_hud
+		# Toggle standalone red on-screen music clock ([F2])
+		elif event.keycode == KEY_F2:
+			show_clock_hud = not show_clock_hud
+			if clock_label:
+				clock_label.visible = show_clock_hud
+		# CUT 2: RAY-FAN vision cycle ([V]) -- same existing gameplay system
+		# and semantics as Stage 1/2/3 (see _set_rayfan_mode above).
+		elif event.keycode == KEY_V:
+			_toggle_rayfan_mode()
 		# Encounter Group Hotkeys ([1]..[5], [0]: Dynamic)
 		elif event.keycode == KEY_1:
 			debug_encounter_group = EncounterGroup.FORCE_HAZARD
@@ -1450,10 +2413,21 @@ func _unhandled_input(event: InputEvent) -> void:
 				debug_force_curve_dir = -1
 			else:
 				debug_force_curve_dir = 1
-		# Twist Mode Cycle ([J]: Off -> Moderate -> Strong -> Off)
+		# Twist Debug Cycle ([J]: Auto/Timeline -> Off -> Moderate -> Strong -> Auto/Timeline)
+		# CUT 0Y: twist is now continuous and timeline-authored, so [J] cycles
+		# a smooth DEBUG override through preset amounts (mirroring [K] for
+		# curve) instead of snapping a discrete legacy enum. Cycling back to
+		# "Auto" clears the override and resumes the authored timeline (or the
+		# structural-safety/legacy fallback, per the normal priority order).
 		elif event.keycode == KEY_J:
-			twist_mode = ((twist_mode + 1) % 3) as TwistMode
-			_apply_curve_twist()
+			if debug_force_twist_amount == DEBUG_TWIST_NONE:
+				debug_force_twist_amount = 0.0
+			elif debug_force_twist_amount == 0.0:
+				debug_force_twist_amount = TWIST_MODERATE_PRESET
+			elif debug_force_twist_amount == TWIST_MODERATE_PRESET:
+				debug_force_twist_amount = TWIST_STRONG_PRESET
+			else:
+				debug_force_twist_amount = DEBUG_TWIST_NONE
 		# CUT 0W DEBUG CURVE OVERRIDE — direct force, for perceptual testing only.
 		# Every digit 0-9 is already bound (encounter groups / travel-speed
 		# debug), so these are the nearest unused keys, grouped like the
@@ -1498,7 +2472,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			x_starvation_count = 0
 			current_setpiece_speed = HAZARD_SETPIECE_SPEED
 			current_setpiece_has_turret = false
-			structure_cooldown_target = _rng.randf_range(MIN_STRUCTURE_COOLDOWN_SEC, MAX_STRUCTURE_COOLDOWN_SEC)
+			_build_timeline() # CUT 0Y: re-validate order + re-read Inspector values on reset
+			structure_cooldown_target = _roll_structure_cooldown()
 			structure_cooldown_timer = structure_cooldown_target
 			structure_state = TrackState.WAITING
 			aerial_cooldown_target = _rng.randf_range(MIN_AERIAL_COOLDOWN_SEC, MAX_AERIAL_COOLDOWN_SEC)
@@ -1507,5 +2482,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_plan_next_structural_encounter()
 			_reset_travel_speed_sequence()
 			_reset_curve_sequence()
+			_reset_twist_sequence()
 			if music_player:
 				music_player.play(0.0)

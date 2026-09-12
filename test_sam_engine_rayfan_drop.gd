@@ -222,26 +222,32 @@ func _init() -> void:
 	# =========================================================================
 	# TEST B12/B13: HERO MOMENT 1 BEHAVIOR + AUDIO REMAIN INTACT
 	# =========================================================================
+	# SEQUENCING CORRECTION: SAM's line -> PRESS V is shown IMMEDIATELY (no
+	# pre-shown visor drop) -> the player's actual first V press is what
+	# drives the visor drop-in through the exact same shared _set_rayfan_mode
+	# path exercised by TEST B above. Re-run the existing dedicated HM1
+	# regression test in-process is not practical from here; instead verify
+	# the reused entry point still drives the HM1 state machine correctly.
 	print("\n--- TEST B12/B13: HERO MOMENT 1 + AUDIO UNCHANGED (regression) ---")
-	# Re-run the existing dedicated HM1 regression test in-process is not
-	# practical from here; instead verify the specific reused entry point
-	# still drives the HM1 state machine correctly end-to-end.
 	arena.hm1_rayfan_phase = arena.HM1RayFanPhase.NONE
-	arena._start_hm1_rayfan_visor_entrance()
-	if arena.hm1_rayfan_phase != arena.HM1RayFanPhase.VISOR_ENTRANCE:
-		push_error("[TEST FAIL] HM1's own visor entrance call should still enter VISOR_ENTRANCE phase")
-		quit(1)
-		return
-	await arena.get_tree().create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.1).timeout
+	arena._start_hm1_rayfan_wait_for_v()
 	if arena.hm1_rayfan_phase != arena.HM1RayFanPhase.WAITING_FOR_V:
-		push_error("[TEST FAIL] HM1's visor entrance should still settle into WAITING_FOR_V via the shared drop helper's on_finished callback")
+		push_error("[TEST FAIL] HM1's wait-for-V entry point should go directly to WAITING_FOR_V (no pre-shown visor drop)")
 		quit(1)
 		return
+	if arena.rayfan_lens_rect.visible:
+		push_error("[TEST FAIL] The visor should NOT be visible yet -- only the player's actual V press shows it")
+		quit(1)
+		return
+	# The player's first V press now drives the drop-in through the exact
+	# same shared _set_rayfan_mode()/RayFanVisual path as any other toggle.
+	arena._set_rayfan_mode(arena.RayFanMode.RETINA_PROTECTION)
+	await arena.get_tree().create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.1).timeout
 	if absf(arena.rayfan_lens_rect.position.y - final_y) > 0.5:
-		push_error("[TEST FAIL] HM1's own entrance should still resolve to the exact canonical transform")
+		push_error("[TEST FAIL] HM1's first V press should still resolve to the exact canonical transform")
 		quit(1)
 		return
-	print("[TEST PASS] Hero Moment 1's own visor entrance still drives its narrative state machine correctly through the shared drop helper.")
+	print("[TEST PASS] Hero Moment 1's wait-for-V phase shows no visor until the player's actual V press, which then drives it through the shared drop helper.")
 	arena._set_rayfan_mode(arena.RayFanMode.OFF)
 
 	print("\n========================================================")
