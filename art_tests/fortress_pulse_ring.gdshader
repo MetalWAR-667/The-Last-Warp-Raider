@@ -1,4 +1,4 @@
-﻿shader_type spatial;
+shader_type spatial;
 render_mode blend_add, cull_disabled, depth_draw_never;
 
 // =====================================================

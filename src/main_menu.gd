@@ -31,6 +31,38 @@ const MENU_END_SCALE_MULTIPLIER: float = 1.00
 
 const MENU_MUSIC_FADE_OUT_DURATION: float = 0.50
 
+# ==============================================================================
+# METAL MENU BARKS
+# Lightweight, authorable incidental one-liners Metal says while the Main Menu
+# is active. Each Array entry is exactly ONE bark. Edit the Array directly in
+# the Inspector: change Size, type a line, run the game. No dialogue framework,
+# no custom Resource, no database -- just a local exported pool.
+# ==============================================================================
+@export_category("Metal Menu Barks")
+@export_multiline var barks: Array[String] = [
+	"Hi!, Im Metal.\n\nA dude at home trying to make stuff!",
+	"I’m also working on\n[url=https://metalwar.itch.io/lands-of-folklore]*Lands of Folklore*[/url]\n\nWell, at least I’m trying to.",
+	"Sometimes I stop building Lands of Folklore and dig into how the old RPGs did it.\n\nThat's [url=https://metalwar.itch.io/lands-of-folklore]RPG Archaeology[/url].",
+	"[url=https://github.com/MetalWAR-667/toroidAMP]ToroidAMP[/url].\n is a music player that does other stuff besides playing music. ",
+	"We came for the beer.\nWe stayed for the neon lights.",
+	"This ship runs on beer\nand bad decisions.",
+	"Min-Ja is running late for the prologue.\nMaybe she'll make it for Part II",
+	"If it moves, SHOOT IT.\nIf it's a beer, DRINK IT.",
+	"SAM doesn't talk much. He'd rather drink beer.",
+	"We could have added a volume control. The budget went to neon instead.",
+	"If it bleeds, it can die. If it glows, hide your beer.",
+	
+]
+
+@export_category("Metal Bark Tuning")
+# Seconds per revealed character for the simple typewriter.
+@export var bark_type_speed: float = 0.025
+# Seconds the fully-typed bubble stays on screen before hiding.
+@export var bark_hold_time: float = 3.0
+# Random idle wait between barks (seconds).
+@export var bark_interval_min: float = 5.0
+@export var bark_interval_max: float = 9.0
+
 # MAIN MENU POLISH II: Focus/Confirm glitch + UI audio timing.
 const FOCUS_GLITCH_DURATION: float = 0.10
 const CONFIRM_GLITCH_DURATION: float = 0.18
@@ -58,11 +90,28 @@ enum MenuState {
 	COMPLETED
 }
 
+# Metal bark sequence states (local, Main Menu presentation only).
+enum BarkState {
+	IDLE,
+	WAIT,
+	TYPING,
+	HOLDING
+}
+
 var current_state: MenuState = MenuState.INACTIVE
 var elapsed_time: float = 0.0
 var state_timer: float = 0.0
 var selected_option: int = 0
 var is_starting_game: bool = false
+
+# Bark runtime state. Driven entirely from _process so it can never outlive the
+# Main Menu's own state machine (no free-standing Timer/Tween callbacks).
+var _barks_running: bool = false
+var _bark_state: int = BarkState.IDLE
+var _bark_timer: float = 0.0
+var _bark_wait_time: float = 0.0
+var _bark_typed: float = 0.0
+var _bark_last_index: int = -1
 
 var is_fading_audio: bool = false
 var audio_fade_timer: float = 0.0
@@ -90,6 +139,8 @@ var authored_main_art_scale: Vector2 = Vector2.ONE
 @onready var music_player: AudioStreamPlayer = $MusicPlayer
 @onready var focus_audio_player: AudioStreamPlayer = $FocusAudioPlayer
 @onready var confirm_audio_player: AudioStreamPlayer = $ConfirmAudioPlayer
+@onready var bark_bubble: PanelContainer = $BarkBubble
+@onready var bark_text: RichTextLabel = $BarkBubble/BarkText
 
 var music_track = preload("res://assets/sound/music/Vector Beer Tank Arcade Battalion.ogg")
 var sound_focus = preload("res://assets/sound/ui/focus.mp3")
@@ -117,6 +168,15 @@ func _ready() -> void:
 		authored_main_art_scale = main_artwork.scale
 	if music_player:
 		music_player.volume_db = initial_music_volume_db
+
+	# Stream-level loop authority: the Main Menu track loops itself seamlessly
+	# for as long as the menu owns the music player. Mirrors the existing
+	# Stage 1/3 convention in greybox_arena.gd -- no Timer/finished->play() hack.
+	if music_track is AudioStreamOggVorbis:
+		music_track.loop = true
+
+	if bark_bubble:
+		bark_bubble.visible = false
 
 	_apply_menu_glow_base(start_option_label)
 	_apply_menu_glow_base(high_score_option_label)
@@ -179,7 +239,11 @@ func start_menu_sequence() -> void:
 		music_player.volume_db = initial_music_volume_db
 		music_player.stop()
 		music_player.play()
-		
+
+	# Clean bark state on every (re-)entry so returning to the menu can never
+	# stack sequences or resurrect a stale line.
+	_stop_barks()
+
 	current_state = MenuState.SPLASH
 
 func _process(delta: float) -> void:
@@ -212,6 +276,17 @@ func _process(delta: float) -> void:
 		if p >= 1.0:
 			music_player.stop()
 			is_fading_audio = false
+
+	# Metal menu barks: presentation belongs to the visible Main Menu only.
+	# If the menu stops being the active visible screen (start transition,
+	# high score overlay, hidden), stop cleanly. Re-entry re-arms via
+	# start_menu_sequence() -> _stop_barks(), so only one sequence can exist.
+	if _barks_running and (not visible or current_state != MenuState.MENU_ACTIVE):
+		_stop_barks()
+	if visible and current_state == MenuState.MENU_ACTIVE:
+		if not _barks_running:
+			_begin_barks()
+		_process_barks(delta)
 
 func _process_splash(delta: float) -> void:
 	if not metallabs_logo:
@@ -502,4 +577,99 @@ func _finish_menu_and_start_game() -> void:
 	ArcadeCursor.disable() # hand off to the existing gameplay reticle/aiming system
 	if music_player:
 		music_player.stop()
+	_stop_barks()
 	start_game_requested.emit()
+
+# ==============================================================================
+# METAL MENU BARKS -- SELECTION + TYPEWRITER
+# Small, self-contained, driven from _process. One sequence at a time.
+# ==============================================================================
+
+# Arm the bark sequence for a fresh Main Menu visit.
+func _begin_barks() -> void:
+	_barks_running = true
+	_bark_state = BarkState.WAIT
+	_bark_timer = 0.0
+	_bark_typed = 0.0
+	_bark_last_index = -1
+	_bark_wait_time = randf_range(bark_interval_min, bark_interval_max)
+	if bark_bubble:
+		bark_bubble.visible = false
+	if bark_text:
+		bark_text.visible_characters = 0
+
+# Stop/hide immediately. Safe to call repeatedly and from any state.
+func _stop_barks() -> void:
+	_barks_running = false
+	_bark_state = BarkState.IDLE
+	_bark_timer = 0.0
+	_bark_typed = 0.0
+	_bark_last_index = -1
+	if bark_bubble:
+		bark_bubble.visible = false
+	if bark_text:
+		bark_text.visible_characters = 0
+
+# Random index that never repeats the previous bark when more than one exists.
+func _pick_bark_index() -> int:
+	var count = barks.size()
+	if count <= 1:
+		return 0
+	var idx = randi_range(0, count - 1)
+	while idx == _bark_last_index:
+		idx = randi_range(0, count - 1)
+	_bark_last_index = idx
+	return idx
+
+func _process_barks(delta: float) -> void:
+	match _bark_state:
+		BarkState.WAIT:
+			_bark_timer += delta
+			if _bark_timer >= _bark_wait_time:
+				_start_bark()
+		BarkState.TYPING:
+			var total = bark_text.get_total_character_count() if bark_text else 0
+			# RichTextLabel may not have parsed the freshly-assigned text yet on
+			# the first TYPING frame; wait rather than instantly "completing".
+			if total <= 0:
+				return
+			_bark_typed += delta / maxf(bark_type_speed, 0.0001)
+			var shown = clampi(int(_bark_typed), 0, total)
+			if bark_text:
+				bark_text.visible_characters = shown
+			if shown >= total:
+				if bark_text:
+					bark_text.visible_characters = -1
+				_bark_state = BarkState.HOLDING
+				_bark_timer = 0.0
+		BarkState.HOLDING:
+			_bark_timer += delta
+			if _bark_timer >= bark_hold_time:
+				_hide_bark()
+
+func _start_bark() -> void:
+	# Empty pool: nothing to say. Idle safely and wait again (never busy-loop).
+	if barks.is_empty():
+		_bark_state = BarkState.WAIT
+		_bark_timer = 0.0
+		_bark_wait_time = randf_range(bark_interval_min, bark_interval_max)
+		return
+
+	var idx = _pick_bark_index()
+	if bark_text:
+		bark_text.text = barks[idx]
+		bark_text.visible_characters = 0
+		# Force RichTextLabel to parse the freshly-assigned text now so the
+		# first TYPING frame sees a non-zero character count.
+		bark_text.get_total_character_count()
+	_bark_typed = 0.0
+	if bark_bubble:
+		bark_bubble.visible = true
+	_bark_state = BarkState.TYPING
+
+func _hide_bark() -> void:
+	if bark_bubble:
+		bark_bubble.visible = false
+	_bark_state = BarkState.WAIT
+	_bark_timer = 0.0
+	_bark_wait_time = randf_range(bark_interval_min, bark_interval_max)
