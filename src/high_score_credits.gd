@@ -22,12 +22,12 @@ enum ScreenState { NONE, NAME_ENTRY, RESULT }
 # Visual-only Node3D scripts (no Area3D/CollisionShape3D/AI/weapons) reused
 # purely for decoration. Six subjects: five enemy archetypes + the player ship.
 const SHOWCASE_SCRIPTS: Array = [
-	preload("res://art_tests/stinger_mesh_visual.gd"),
-	preload("res://art_tests/raider_mesh_visual.gd"),
-	preload("res://art_tests/rammer_mesh_visual.gd"),
-	preload("res://art_tests/weaver_mesh_visual.gd"),
-	preload("res://art_tests/interceptor_mesh_visual.gd"),
-	preload("res://art_tests/toroid_player_mesh_visual.gd"),
+	preload("res://src/stinger_mesh_visual.gd"),
+	preload("res://src/raider_mesh_visual.gd"),
+	preload("res://src/rammer_mesh_visual.gd"),
+	preload("res://src/weaver_mesh_visual.gd"),
+	preload("res://src/interceptor_mesh_visual.gd"),
+	preload("res://src/toroid_player_mesh_visual.gd"),
 ]
 const SHOWCASE_FADE_DURATION: float = 0.4
 const SHOWCASE_DISPLAY_DURATION: float = 3.5

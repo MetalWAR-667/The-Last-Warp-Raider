@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://86db6ds32rak"]
 
 [ext_resource type="Script" uid="uid://b28ftyabqnema" path="res://src/player_ship.gd" id="1_ship"]
-[ext_resource type="Script" uid="uid://d1d0r8jc2tsm0" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_visual"]
-[ext_resource type="Script" uid="uid://77ij0ms5gdi3" path="res://art_tests/shield_envelope.gd" id="3_shield"]
+[ext_resource type="Script" uid="uid://d1d0r8jc2tsm0" path="res://src/toroid_player_mesh_visual.gd" id="2_visual"]
+[ext_resource type="Script" uid="uid://77ij0ms5gdi3" path="res://src/shield_envelope.gd" id="3_shield"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(2.4, 0.8, 2)

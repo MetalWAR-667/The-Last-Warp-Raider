@@ -438,7 +438,7 @@ func _destroy_turret() -> void:
 					grand_child.set_deferred("disabled", true)
 	
 	# Spawn geometric disassembly burst
-	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst_script = preload("res://src/enemy_destruction_burst.gd")
 	if burst_script:
 		var burst = burst_script.new()
 		var scene_root = get_tree().current_scene if get_tree().current_scene else get_tree().root

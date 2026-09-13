@@ -236,11 +236,11 @@ func can_cause_collision_damage() -> bool:
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 
 const VISUAL_SCRIPTS := {
-	Archetype.STINGER: preload("res://art_tests/stinger_mesh_visual.gd"),
-	Archetype.RAIDER: preload("res://art_tests/raider_mesh_visual.gd"),
-	Archetype.RAMMER: preload("res://art_tests/rammer_mesh_visual.gd"),
-	Archetype.WEAVER: preload("res://art_tests/weaver_mesh_visual.gd"),
-	Archetype.INTERCEPTOR: preload("res://art_tests/interceptor_mesh_visual.gd"),
+	Archetype.STINGER: preload("res://src/stinger_mesh_visual.gd"),
+	Archetype.RAIDER: preload("res://src/raider_mesh_visual.gd"),
+	Archetype.RAMMER: preload("res://src/rammer_mesh_visual.gd"),
+	Archetype.WEAVER: preload("res://src/weaver_mesh_visual.gd"),
+	Archetype.INTERCEPTOR: preload("res://src/interceptor_mesh_visual.gd"),
 }
 
 var current_visual: Node3D = null
@@ -927,7 +927,7 @@ func _destroy() -> void:
 	var cur_vel = committed_velocity if state == EntityState.COMMITTED_PASS else Vector3.ZERO
 	
 	# 2. Spawn approved geometric disassembly burst into scene tree
-	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst_script = preload("res://src/enemy_destruction_burst.gd")
 	var burst = burst_script.new()
 	var arena = get_tree().get_first_node_in_group("arena")
 	if arena:

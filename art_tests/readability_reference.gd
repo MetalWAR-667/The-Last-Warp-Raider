@@ -25,11 +25,11 @@ func _ready() -> void:
 
 func _build_enemy_references() -> void:
 	var archetypes = [
-		{"name": "STINGER", "script": "res://art_tests/stinger_mesh_visual.gd", "pos": Vector3(-9.0, 3.5, -35.0)},
-		{"name": "RAIDER", "script": "res://art_tests/raider_mesh_visual.gd", "pos": Vector3(-4.5, -3.0, -32.0)},
-		{"name": "RAMMER", "script": "res://art_tests/rammer_mesh_visual.gd", "pos": Vector3(0.0, 4.2, -28.0)},
-		{"name": "WEAVER", "script": "res://art_tests/weaver_mesh_visual.gd", "pos": Vector3(4.5, -3.0, -36.0)},
-		{"name": "INTERCEPTOR", "script": "res://art_tests/interceptor_mesh_visual.gd", "pos": Vector3(9.0, 3.5, -34.0)}
+		{"name": "STINGER", "script": "res://src/stinger_mesh_visual.gd", "pos": Vector3(-9.0, 3.5, -35.0)},
+		{"name": "RAIDER", "script": "res://src/raider_mesh_visual.gd", "pos": Vector3(-4.5, -3.0, -32.0)},
+		{"name": "RAMMER", "script": "res://src/rammer_mesh_visual.gd", "pos": Vector3(0.0, 4.2, -28.0)},
+		{"name": "WEAVER", "script": "res://src/weaver_mesh_visual.gd", "pos": Vector3(4.5, -3.0, -36.0)},
+		{"name": "INTERCEPTOR", "script": "res://src/interceptor_mesh_visual.gd", "pos": Vector3(9.0, 3.5, -34.0)}
 	]
 	
 	for entry in archetypes:

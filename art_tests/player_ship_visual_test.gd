@@ -1,6 +1,6 @@
 extends Node3D
 
-const ToroidPlayerMeshVisual = preload("res://art_tests/toroid_player_mesh_visual.gd")
+const ToroidPlayerMeshVisual = preload("res://src/toroid_player_mesh_visual.gd")
 
 # ==============================================================================
 # PLAYER SHIP VISUAL LAB 01B — TEST SCENE CONTROLLER

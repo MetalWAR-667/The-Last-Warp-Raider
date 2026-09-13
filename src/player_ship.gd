@@ -231,13 +231,13 @@ func _setup_visual() -> void:
 			elif child is ShieldEnvelope:
 				current_shield_visual = child
 	if current_visual == null and visual_root:
-		var visual_script = preload("res://art_tests/toroid_player_mesh_visual.gd")
+		var visual_script = preload("res://src/toroid_player_mesh_visual.gd")
 		current_visual = visual_script.new()
 		if "auto_rotate" in current_visual:
 			current_visual.auto_rotate = false
 		visual_root.add_child(current_visual)
 	if current_shield_visual == null and visual_root:
-		var shield_script = preload("res://art_tests/shield_envelope.gd")
+		var shield_script = preload("res://src/shield_envelope.gd")
 		current_shield_visual = shield_script.new()
 		visual_root.add_child(current_shield_visual)
 	

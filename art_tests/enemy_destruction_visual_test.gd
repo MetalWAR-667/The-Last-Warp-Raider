@@ -15,18 +15,18 @@ extends Node3D
 
 const ARCHETYPES = ["stinger", "raider", "rammer", "weaver", "interceptor"]
 const ARCHETYPE_SCRIPTS = {
-	"stinger": preload("res://art_tests/stinger_mesh_visual.gd"),
-	"raider": preload("res://art_tests/raider_mesh_visual.gd"),
-	"rammer": preload("res://art_tests/rammer_mesh_visual.gd"),
-	"weaver": preload("res://art_tests/weaver_mesh_visual.gd"),
-	"interceptor": preload("res://art_tests/interceptor_mesh_visual.gd")
+	"stinger": preload("res://src/stinger_mesh_visual.gd"),
+	"raider": preload("res://src/raider_mesh_visual.gd"),
+	"rammer": preload("res://src/rammer_mesh_visual.gd"),
+	"weaver": preload("res://src/weaver_mesh_visual.gd"),
+	"interceptor": preload("res://src/interceptor_mesh_visual.gd")
 }
 
 @onready var ship_mount: Node3D = $ShipMount
 @onready var camera: Camera3D = $Camera3D
 @onready var info_label: Label = $CanvasLayer/InfoLabel
 
-var destruction_burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+var destruction_burst_script = preload("res://src/enemy_destruction_burst.gd")
 
 var current_archetype_idx: int = 0
 var current_ship_node: Node3D = null

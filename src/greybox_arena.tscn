@@ -12,7 +12,7 @@
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="9_y2shs"]
 [ext_resource type="PackedScene" uid="uid://sutycsk0ipf2" path="res://src/story_intro.tscn" id="10_story_intro"]
 [ext_resource type="PackedScene" uid="uid://bxejvqg8u1q2f" path="res://src/main_menu.tscn" id="11_main_menu"]
-[ext_resource type="Shader" uid="uid://ps4xn6ti348d" path="res://art_tests/rayfan_retina_filter.gdshader" id="12_filtersh"]
+[ext_resource type="Shader" uid="uid://ps4xn6ti348d" path="res://src/rayfan_retina_filter.gdshader" id="12_filtersh"]
 [ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="13_pause_menu"]
 [ext_resource type="PackedScene" uid="uid://5wh8pbmwbint" path="res://src/high_score_credits.tscn" id="14_high_score_credits"]
 [ext_resource type="PackedScene" path="res://src/godot_splash.tscn" id="15_godot_splash"]

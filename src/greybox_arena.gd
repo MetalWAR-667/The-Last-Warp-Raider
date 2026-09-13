@@ -674,7 +674,7 @@ func _play_player_death_sequence(run_final_score: int) -> void:
 	# visual language as a Bastard kill: kill flash, faceted fragments flung
 	# radially, energy sparks) at the player's own position/identity, instead
 	# of building a new destruction framework.
-	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst_script = preload("res://src/enemy_destruction_burst.gd")
 	var burst = burst_script.new()
 	add_child(burst)
 	burst.process_mode = Node.PROCESS_MODE_ALWAYS

@@ -911,13 +911,11 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 		rayfan_sfx_player.play()
 
 func _init_hull_material() -> void:
-	# ==========================================================================
-	# TEMPORARY_REFERENCE_VISUAL
-	# DO_NOT_SHIP
-	# Visual placeholder from reference research study. Clean-room shader pending.
-	# ==========================================================================
+	# Production Fortress hull backdrop — project-authored, clean-room shader
+	# (res://src/fortress_hull.gdshader). No dependency on the development
+	# reference-shader tree.
 	mat_hull = ShaderMaterial.new()
-	mat_hull.shader = preload("res://reference_shaders/test_reference_heavy_oval_industrial.gdshader")
+	mat_hull.shader = preload("res://src/fortress_hull.gdshader")
 
 	# Validated conduit baseline calibration
 	mat_hull.set_shader_parameter("tube_magenta_angle", -2.450)
@@ -1773,7 +1771,7 @@ func _play_player_death_sequence(run_final_score: int) -> void:
 
 	# Reuse the exact same geometric enemy-destruction burst authority
 	# GreyboxArena's own player death uses, at the player's own position.
-	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst_script = preload("res://src/enemy_destruction_burst.gd")
 	var burst = burst_script.new()
 	add_child(burst)
 	burst.process_mode = Node.PROCESS_MODE_ALWAYS

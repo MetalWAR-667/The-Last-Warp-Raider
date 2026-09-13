@@ -1,7 +1,7 @@
 extends Node3D
 
-const ToroidPlayerMeshVisual = preload("res://art_tests/toroid_player_mesh_visual.gd")
-const ShieldEnvelope = preload("res://art_tests/shield_envelope.gd")
+const ToroidPlayerMeshVisual = preload("res://src/toroid_player_mesh_visual.gd")
+const ShieldEnvelope = preload("res://src/shield_envelope.gd")
 
 # ==============================================================================
 # SHIELD VISUAL LAB 01 — TEST SCENE CONTROLLER

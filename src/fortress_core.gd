@@ -9,7 +9,7 @@ class_name FortressCore
 # is its one damageable weak point. Built from cheap primitive meshes
 # (SphereMesh + TorusMesh) with unshaded HDR emissive materials, same
 # lightweight technique already used by the archetype visual scripts (e.g.
-# art_tests/stinger_mesh_visual.gd) -- no shader work, no physics simulation,
+# src/stinger_mesh_visual.gd) -- no shader work, no physics simulation,
 # no reusable-architecture ambitions. This is a setpiece for one cut.
 # ==============================================================================
 

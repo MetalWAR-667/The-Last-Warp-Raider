@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c3v8mam2t7k4n"]
 
 [ext_resource type="Script" uid="uid://rc2huyuxsa0a" path="res://art_tests/interceptor_visual_test.gd" id="1_controller"]
-[ext_resource type="Script" uid="uid://cfi1cbl5edkyj" path="res://art_tests/interceptor_mesh_visual.gd" id="2_mesh_visual"]
+[ext_resource type="Script" uid="uid://cfi1cbl5edkyj" path="res://src/interceptor_mesh_visual.gd" id="2_mesh_visual"]
 
 [sub_resource type="Environment" id="Environment_lab"]
 background_mode = 1

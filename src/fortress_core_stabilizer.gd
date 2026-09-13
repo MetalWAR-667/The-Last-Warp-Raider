@@ -172,7 +172,7 @@ func _destroy_stabilizer() -> void:
 	# Reuse the existing destruction burst presentation ("existing explosion
 	# presentation if suitable") -- "stinger" is the existing burst's red
 	# color, matching this Stabilizer's CUT 5 hostile-red identity.
-	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst_script = preload("res://src/enemy_destruction_burst.gd")
 	if burst_script:
 		var burst = burst_script.new()
 		var scene_root = get_tree().current_scene if get_tree().current_scene else get_tree().root

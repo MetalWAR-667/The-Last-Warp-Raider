@@ -1,11 +1,11 @@
 [gd_scene load_steps=9 format=3 uid="uid://d1g5f7v8k9m3q"]
 
 [ext_resource type="Script" path="res://art_tests/enemy_fleet_visual_test.gd" id="1_controller"]
-[ext_resource type="Script" path="res://art_tests/stinger_mesh_visual.gd" id="2_stinger"]
-[ext_resource type="Script" path="res://art_tests/raider_mesh_visual.gd" id="3_raider"]
-[ext_resource type="Script" path="res://art_tests/rammer_mesh_visual.gd" id="4_rammer"]
-[ext_resource type="Script" path="res://art_tests/weaver_mesh_visual.gd" id="5_weaver"]
-[ext_resource type="Script" path="res://art_tests/interceptor_mesh_visual.gd" id="6_interceptor"]
+[ext_resource type="Script" path="res://src/stinger_mesh_visual.gd" id="2_stinger"]
+[ext_resource type="Script" path="res://src/raider_mesh_visual.gd" id="3_raider"]
+[ext_resource type="Script" path="res://src/rammer_mesh_visual.gd" id="4_rammer"]
+[ext_resource type="Script" path="res://src/weaver_mesh_visual.gd" id="5_weaver"]
+[ext_resource type="Script" path="res://src/interceptor_mesh_visual.gd" id="6_interceptor"]
 
 [sub_resource type="Environment" id="Environment_fleet_lab"]
 background_mode = 1

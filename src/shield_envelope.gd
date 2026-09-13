@@ -70,7 +70,7 @@ var state_timer: float = 0.0
 
 var mesh_instance: MeshInstance3D = null
 var shader_mat: ShaderMaterial = null
-var shield_shader = preload("res://art_tests/shield_envelope.gdshader")
+var shield_shader = preload("res://src/shield_envelope.gdshader")
 
 func _ready() -> void:
 	_setup_mesh()

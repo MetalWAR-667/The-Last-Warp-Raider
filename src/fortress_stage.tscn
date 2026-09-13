@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="3_reticle"]
 [ext_resource type="Script" uid="uid://bhs58ldke1n4i" path="res://src/rayfan_target_markers.gd" id="3_rayfan_markers"]
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="4_font"]
-[ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
+[ext_resource type="Shader" path="res://src/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
 [ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="6_pause_menu"]
 [ext_resource type="Script" path="res://src/sam_lives_display.gd" id="7_sam_lives"]
 

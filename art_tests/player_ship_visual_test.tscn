@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bvecfvb4ja1fi"]
 
 [ext_resource type="Script" uid="uid://dgw6thxbfw702" path="res://art_tests/player_ship_visual_test.gd" id="1_controller"]
-[ext_resource type="Script" uid="uid://d1d0r8jc2tsm0" path="res://art_tests/toroid_player_mesh_visual.gd" id="2_player_visual"]
+[ext_resource type="Script" uid="uid://d1d0r8jc2tsm0" path="res://src/toroid_player_mesh_visual.gd" id="2_player_visual"]
 
 [sub_resource type="Environment" id="Environment_lab"]
 background_mode = 1
