@@ -204,6 +204,7 @@ func _init() -> void:
 	print("\n--- INTEGRATION TEST: COMPLETE STARTUP CHAIN (MAIN MENU -> STORY INTRO -> RUN INTRO) ---")
 	var arena_scene = load("res://src/greybox_arena.tscn")
 	var arena = arena_scene.instantiate()
+	arena.photosensitivity_warning_enabled = false
 	arena.main_menu_enabled = true
 	arena.godot_splash_enabled = false
 	arena.story_intro_enabled = true

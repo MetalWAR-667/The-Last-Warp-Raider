@@ -262,6 +262,79 @@ func _init() -> void:
 		return
 	print("[TEST PASS] Starting a new run restarts the tutorial cleanly with no stale state from the previous run.")
 
+	# =========================================================================
+	# TEST 16: RELEASE POLISH CUT 1 -- PAUSE OPENS DURING THE TUTORIAL, FREEZES
+	# PROGRESSION, AND RESUMES TO THE SAME STEP
+	# Previously _can_open_pause_menu() had an explicit `if tutorial_active:
+	# return false` guard, so ESC never opened anything during the Tutorial.
+	# =========================================================================
+	print("\n--- TEST 16: TUTORIAL PAUSE OPENS, FREEZES PROGRESSION, RESUMES CLEANLY ---")
+	var arena_p = _new_arena(true)
+	await process_frame
+	await process_frame
+	arena_p._process_run_intro(14.0)
+	await process_frame
+	if not arena_p.tutorial_active or arena_p.tutorial_step != arena_p.TutorialStep.MOVEMENT:
+		push_error("[TEST FAIL] Test setup: expected Tutorial active on MOVEMENT")
+		quit(1)
+		return
+	if not arena_p._can_open_pause_menu():
+		push_error("[TEST FAIL] Pause Menu should now be openable during the Tutorial")
+		quit(1)
+		return
+	arena_p._open_pause_menu()
+	if not paused or not arena_p.pause_menu.visible:
+		push_error("[TEST FAIL] Opening Pause during the Tutorial should pause the tree and show the Pause Menu")
+		quit(1)
+		return
+	var step_before_pause = arena_p.tutorial_step
+	var distance_before_pause = arena_p.tutorial_movement_distance
+	# A real engine-level timer (process_always = true) proves real time
+	# passes here without relying on any manually-invoked _process() call,
+	# which would bypass real SceneTree pause semantics entirely.
+	await create_timer(0.2, true).timeout
+	if arena_p.tutorial_step != step_before_pause or arena_p.tutorial_movement_distance != distance_before_pause:
+		push_error("[TEST FAIL] Tutorial progression must not advance while paused")
+		quit(1)
+		return
+	arena_p._on_pause_resume_requested()
+	if paused or arena_p.pause_menu.visible:
+		push_error("[TEST FAIL] Resume should unpause the tree and hide the Pause Menu")
+		quit(1)
+		return
+	if arena_p.tutorial_step != step_before_pause:
+		push_error("[TEST FAIL] Resume should return to the exact same tutorial step")
+		quit(1)
+		return
+	print("[TEST PASS] Pause opens during the Tutorial, freezes progression via the real tree pause, and Resume returns to the same step.")
+
+	# =========================================================================
+	# TEST 17: PAUSING DURING THE COMPLETE HOLD DOES NOT FINISH THE TUTORIAL
+	# SceneTree.create_timer() defaults process_always to true; the COMPLETE-
+	# hold timer now explicitly passes false so pausing during that final
+	# hold cannot silently finish/clean up the tutorial in the background.
+	# =========================================================================
+	print("\n--- TEST 17: PAUSE DURING COMPLETE HOLD DOES NOT FINISH THE TUTORIAL ---")
+	arena_p.tutorial_step = arena_p.TutorialStep.BARREL_ROLL
+	arena_p._tutorial_advance_from_barrel_roll() # the exact call that starts the COMPLETE hold timer
+	if arena_p.tutorial_step != arena_p.TutorialStep.COMPLETE or not arena_p.tutorial_active:
+		push_error("[TEST FAIL] Test setup: expected the tutorial to reach COMPLETE and still be active during the hold")
+		quit(1)
+		return
+	arena_p._open_pause_menu()
+	await create_timer(arena_p.TUTORIAL_COMPLETE_HOLD + 0.3, true).timeout
+	if not arena_p.tutorial_active:
+		push_error("[TEST FAIL] The COMPLETE hold must not finish the tutorial while paused")
+		quit(1)
+		return
+	arena_p._on_pause_resume_requested()
+	await create_timer(arena_p.TUTORIAL_COMPLETE_HOLD + 0.3, true).timeout
+	if arena_p.tutorial_active:
+		push_error("[TEST FAIL] The COMPLETE hold should finish the tutorial normally once resumed")
+		quit(1)
+		return
+	print("[TEST PASS] Pausing during the COMPLETE hold prevents the tutorial from finishing in the background; it completes normally once resumed.")
+
 	print("\n========================================================")
 	print("ALL PLAYABLE METAL TUTORIAL TESTS PASSED CLEANLY.")
 	print("========================================================")

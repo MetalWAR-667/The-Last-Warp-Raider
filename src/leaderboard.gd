@@ -29,9 +29,9 @@ const FACTORY_ENTRIES: Array = [
 	{"name": "MINJA", "score": 13000},
 	{"name": "METAL", "score": 11000},
 	{"name": "LUMEN", "score": 9000},
-	{"name": "R-9A", "score": 7200},
+	{"name": "BYDONEVERWINS", "score": 7200},
 	{"name": "JACKBURTON", "score": 5600},
-	{"name": "JARVIS", "score": 4200},
+	{"name": "ED-2099", "score": 4200},
 	{"name": "LOGGRAINS", "score": 3000},
 	{"name": "NISHIKADO", "score": 2000},
 ]

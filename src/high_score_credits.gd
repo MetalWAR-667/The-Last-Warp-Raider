@@ -93,6 +93,15 @@ func close() -> void:
 		ui.visible = false
 	set_process(false)
 	_stop_showcases()
+	# RELEASE POLISH CUT 1: every fresh opening must start from the canonical
+	# initial showcase pairing/cycle position, not wherever the previous
+	# viewing session's cycle had advanced to -- credits_content's own scroll
+	# position is already reset unconditionally by _show_result() on every
+	# open, but the showcase index/elapsed were never restored here.
+	showcase_left_state["index"] = 0
+	showcase_left_state["elapsed"] = 0.0
+	showcase_right_state["index"] = 3
+	showcase_right_state["elapsed"] = 0.0
 
 # --- Internal state transitions ----------------------------------------------
 

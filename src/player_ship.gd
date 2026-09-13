@@ -11,6 +11,14 @@ class_name PlayerShip
 @export var fire_rate: float = 0.12 # Fast arcade rate
 var fire_cooldown: float = 0.0
 
+# CUT 5 (FORTRESS CLIMAX): optional external movement/fire-projectile-speed
+# multiplier, defaulting to 1.0 (zero behavior change for Stage 1-3 or any
+# caller that never touches it). Set by FortressStage during the climactic
+# local slow-motion beat -- deliberately NOT Engine.time_scale, so input
+# responsiveness/fire-rate/music are unaffected, only outgoing movement and
+# laser velocity read this.
+var external_speed_multiplier: float = 1.0
+
 # Health / Hit feedback (CUT 6K: 1-hit Shield, 3-hit Hull)
 @export var max_shield: int = 1
 var current_shield: int = 1 # 1 = ACTIVE, 0 = DOWN
@@ -394,9 +402,9 @@ func _handle_movement(delta: float) -> void:
 		move_input = move_input.normalized()
 	
 	var prev_pos = position
-	var effective_speed = move_speed
+	var effective_speed = move_speed * external_speed_multiplier
 	if is_barrel_rolling:
-		effective_speed = move_speed * 1.35
+		effective_speed = move_speed * 1.35 * external_speed_multiplier
 		# If moving laterally, impulse along roll
 		if move_input.x != 0.0:
 			position.x += move_input.x * effective_speed * delta
@@ -457,6 +465,8 @@ func fire() -> void:
 	var laser = laser_scene.instantiate() as PlayerLaser
 	get_parent().add_child(laser)
 	laser.init_trajectory(muzzle_pos, aim_world_pos, power_level)
+	if external_speed_multiplier != 1.0:
+		laser.velocity *= external_speed_multiplier
 	
 	var laser_sfx = sound_laser_p1
 	if power_level == 2:

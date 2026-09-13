@@ -40,7 +40,6 @@ const MENU_MUSIC_FADE_OUT_DURATION: float = 0.50
 # ==============================================================================
 @export_category("Metal Menu Barks")
 @export_multiline var barks: Array[String] = [
-	"[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0][wave amp=50.0 freq=3.0 connected=1]\nHi!, Im Metal.\n\nA dude at home trying to make stuff!\n",
 	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]I’m also working on\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]Lands of Folklore[/rainbow]\n\nWell, at least I’m trying to.[/wave]\n\n[url=https://metalwar.itch.io/lands-of-folklore]*VISIT HERE!*[/url]",
 	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]\nSometimes I study old RPGs to find out how they were made.\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]RPG Archaeology[/rainbow]\n[/wave]\n[url=https://metalwar-667.github.io/RPG-Archaeology]*VISIT HERE!*[/url]",
 	"[pulse freq=1.0 color=#ffffff40 ease=-2.0][wave amp=50.0 freq=3.0 connected=1]\nOne weekend I was bored, so I created a little music player that does a few other things as well...\n[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]ToroidAMP[/rainbow]\n\n[/wave][url=https://github.com/MetalWAR-667/toroidAMP]*VISIT HERE!*[/url]",
@@ -116,6 +115,11 @@ var _bark_timer: float = 0.0
 var _bark_wait_time: float = 0.0
 var _bark_typed: float = 0.0
 var _bark_last_index: int = -1
+# FIRST BARK CONTRACT: the very first bark shown on every fresh Main Menu
+# visit must deterministically be barks[0] (the existing "Hi!, Im Metal..."
+# greeting) -- reset true on every (re-)entry, cleared once that first bark
+# has been shown so the existing random pool resumes exactly as before.
+var _bark_is_first: bool = true
 
 var is_fading_audio: bool = false
 var audio_fade_timer: float = 0.0
@@ -600,6 +604,7 @@ func _begin_barks() -> void:
 	_bark_timer = 0.0
 	_bark_typed = 0.0
 	_bark_last_index = -1
+	_bark_is_first = true
 	_bark_wait_time = randf_range(bark_interval_min, bark_interval_max)
 	if bark_bubble:
 		bark_bubble.visible = false
@@ -613,6 +618,7 @@ func _stop_barks() -> void:
 	_bark_timer = 0.0
 	_bark_typed = 0.0
 	_bark_last_index = -1
+	_bark_is_first = true
 	if bark_bubble:
 		bark_bubble.visible = false
 	if bark_text:
@@ -663,7 +669,18 @@ func _start_bark() -> void:
 		_bark_wait_time = randf_range(bark_interval_min, bark_interval_max)
 		return
 
-	var idx = _pick_bark_index()
+	# FIRST BARK CONTRACT: force the deterministic greeting (barks[0]) on the
+	# first bark of this Main Menu visit, then fall through to the existing
+	# random pool exactly as before. _pick_bark_index()'s own "never repeat
+	# _bark_last_index" guard (fed here) is what stops the greeting from
+	# being immediately re-selected right after.
+	var idx: int
+	if _bark_is_first:
+		idx = 0
+		_bark_is_first = false
+		_bark_last_index = idx
+	else:
+		idx = _pick_bark_index()
 	if bark_text:
 		bark_text.text = barks[idx]
 		bark_text.visible_characters = 0

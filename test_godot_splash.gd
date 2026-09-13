@@ -16,6 +16,7 @@ func _new_arena(godot_splash_on: bool) -> Node:
 	var arena_scene = load("res://src/greybox_arena.tscn")
 	var arena = arena_scene.instantiate()
 	arena.intro_enabled = true
+	arena.photosensitivity_warning_enabled = false
 	arena.main_menu_enabled = true
 	arena.godot_splash_enabled = godot_splash_on
 	arena.story_intro_enabled = true

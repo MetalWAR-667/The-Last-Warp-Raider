@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="3_reticle"]
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="4_font"]
 [ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
+[ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="6_pause_menu"]
 
 [sub_resource type="Resource" id="Resource_kyxbs"]
 script = ExtResource("2_kyxbs")
@@ -227,6 +228,8 @@ mesh = SubResource("TorusMesh_reticle")
 
 [node name="Targets" type="Node3D" parent="." unique_id=602095474]
 
+[node name="PauseMenu" parent="." instance=ExtResource("6_pause_menu")]
+
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=866811925]
 
 [node name="RayFanRetinaFilter" type="ColorRect" parent="CanvasLayer" unique_id=-1849201948]
@@ -256,6 +259,100 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 1, 1, 1)
+
+[node name="ObjectiveLabel" type="Label" parent="CanvasLayer" unique_id=1149721018]
+visible = false
+z_index = 9
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -258.0
+offset_right = 420.0
+offset_bottom = -210.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(3.0, 0.5, 0.2, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 34
+text = "DESTROY THE STABILIZER"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EndingBacking" type="ColorRect" parent="CanvasLayer" unique_id=1149721019]
+visible = false
+z_index = 6
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="EndImageB" type="TextureRect" parent="CanvasLayer" unique_id=1149721020]
+visible = false
+z_index = 7
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EndImageA" type="TextureRect" parent="CanvasLayer" unique_id=1149721021]
+visible = false
+z_index = 8
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EndingWhiteout" type="ColorRect" parent="CanvasLayer" unique_id=1149721022]
+visible = false
+z_index = 10
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+
+[node name="EndHoldPrompt" type="Label" parent="CanvasLayer" unique_id=1149721023]
+visible = false
+z_index = 9
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -80.0
+offset_right = 300.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 1.0, 1.9, 1.0)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 18
+text = "PRESS ESC TO CONTINUE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="AimReticle" type="Control" parent="CanvasLayer" unique_id=101623896]
 layout_mode = 3

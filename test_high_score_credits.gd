@@ -325,6 +325,31 @@ func _init() -> void:
 	print("[TEST PASS] Showcase cycles through all 6 subjects and keeps looping indefinitely.")
 
 	# =========================================================================
+	# RELEASE POLISH CUT 1 -- TEST 16b: CLOSING RESETS THE SHOWCASE CYCLE TO
+	# ITS CANONICAL STARTING PAIR/POSITION (TEST 16 above deliberately cycled
+	# it several subjects forward -- a fresh opening must never begin
+	# "already advanced").
+	# =========================================================================
+	print("\n--- TEST 16b: CLOSE RESETS SHOWCASE CYCLE TO CANONICAL START ---")
+	# Force the cycle position away from its canonical start (whatever TEST 16
+	# above happened to leave it at -- a full cycle can legitimately land back
+	# on index 0/3) so this test proves close() itself resets it, not luck.
+	hsc.showcase_left_state["index"] = 2
+	hsc.showcase_left_state["elapsed"] = 1.5
+	hsc.showcase_right_state["index"] = 5
+	hsc.showcase_right_state["elapsed"] = 2.0
+	hsc.close()
+	if hsc.showcase_left_state["index"] != 0 or hsc.showcase_left_state["elapsed"] != 0.0:
+		push_error("[TEST FAIL] close() should reset the left showcase slot back to its canonical index (0) and elapsed (0.0)")
+		quit(1)
+		return
+	if hsc.showcase_right_state["index"] != 3 or hsc.showcase_right_state["elapsed"] != 0.0:
+		push_error("[TEST FAIL] close() should reset the right showcase slot back to its canonical index (3) and elapsed (0.0)")
+		quit(1)
+		return
+	print("[TEST PASS] Closing the screen resets the showcase cycle to its canonical starting pair/position -- the next opening never begins already advanced.")
+
+	# =========================================================================
 	# TEST 17: CLOSING AND REOPENING LEAVES NO LEAKED SHOWCASE NODES
 	# =========================================================================
 	print("\n--- TEST 17: CLEAN CLOSE/REOPEN, NO LEAKED SHOWCASE NODES ---")
@@ -382,6 +407,7 @@ func _init() -> void:
 	var arena2_scene = load("res://src/greybox_arena.tscn")
 	var arena2 = arena2_scene.instantiate()
 	arena2.intro_enabled = false
+	arena2.photosensitivity_warning_enabled = false
 	arena2.main_menu_enabled = true
 	arena2.godot_splash_enabled = false
 	arena2.story_intro_enabled = false
@@ -446,6 +472,19 @@ func _init() -> void:
 	print("[TEST PASS] Returning to Main Menu restores Main Menu visibility, gameplay HUD, starfield, and the original sky background exactly.")
 
 	# =========================================================================
+	# RELEASE POLISH CUT 1 -- TEST 19b: A MANUAL MAIN MENU -> HIGH SCORE
+	# VIEWING RETURNS DIRECTLY TO MAIN MENU, NEVER REPLAYING THE METALLABS
+	# SPLASH (this arena2/main_menu never actually left MENU_ACTIVE -- it was
+	# only hidden behind the showcase screen the whole time).
+	# =========================================================================
+	print("\n--- TEST 19b: MANUAL HIGH SCORE EXIT DOES NOT REPLAY THE METALLABS SPLASH ---")
+	if arena2.main_menu.current_state != arena2.main_menu.MenuState.MENU_ACTIVE:
+		push_error("[TEST FAIL] A manual Main Menu -> High Score/Credits viewing must return directly to Main Menu (MENU_ACTIVE), not replay the MetalLabs splash -- got state %s!" % arena2.main_menu.current_state)
+		quit(1)
+		return
+	print("[TEST PASS] Manual Main Menu -> High Score/Credits viewing returns directly to Main Menu without replaying the MetalLabs splash.")
+
+	# =========================================================================
 	# TEST 20: SHOWCASES NEVER REGISTER AS GAMEPLAY ENEMIES (NO WAVE/SCORE HOOKS)
 	# =========================================================================
 	print("\n--- TEST 20: SHOWCASES NEVER REGISTER AS GAMEPLAY ENEMIES ---")
@@ -466,6 +505,42 @@ func _init() -> void:
 		return
 	arena2.high_score_credits.close()
 	print("[TEST PASS] Showcase models never register as gameplay enemies -- no score/kill/Targets-root side effects.")
+
+	# =========================================================================
+	# RELEASE POLISH CUT 1 -- TEST 21: A GENUINE RUN-COMPLETION OPENING STILL
+	# RETURNS THROUGH THE EXISTING METALLABS LOGO (the opposite branch from
+	# TEST 19b above -- this is the intended contract for FIN, only the
+	# manual Main Menu viewing path above is the new special case).
+	# =========================================================================
+	print("\n--- TEST 21: RUN-COMPLETION HIGH SCORE EXIT STILL REPLAYS THE METALLABS LOGO ---")
+	var arena3 = load("res://src/greybox_arena.tscn").instantiate()
+	arena3.intro_enabled = false
+	arena3.photosensitivity_warning_enabled = false
+	arena3.main_menu_enabled = true
+	arena3.godot_splash_enabled = false
+	arena3.story_intro_enabled = false
+	root.add_child(arena3)
+	await process_frame
+	await process_frame
+	arena3.main_menu.skip_splash()
+	await process_frame
+	arena3._finalize_run(1) # deliberately non-qualifying -- goes straight to RESULT, one ESC returns to Main Menu
+	await process_frame
+	if not arena3.high_score_credits.is_open:
+		push_error("[TEST FAIL] Test setup: _finalize_run() should have opened the High Score/Credits screen")
+		quit(1)
+		return
+	# Checked synchronously, before any further frame elapses: _start_main_menu()
+	# -> main_menu.start_menu_sequence() sets current_state = SPLASH as its
+	# very last (synchronous) step, and a slow intervening frame (real delta,
+	# not a fixed step) could otherwise fast-forward straight through SPLASH /
+	# MENU_REVEAL into MENU_ACTIVE before this gets a chance to observe it.
+	arena3.high_score_credits._unhandled_input(_key(KEY_ESCAPE))
+	if arena3.main_menu.current_state != arena3.main_menu.MenuState.SPLASH:
+		push_error("[TEST FAIL] Returning from a genuine run-completion High Score/Credits screen should replay the existing MetalLabs SPLASH, got state %s!" % arena3.main_menu.current_state)
+		quit(1)
+		return
+	print("[TEST PASS] A genuine run-completion High Score/Credits exit still returns through the existing MetalLabs logo, unaffected by the new manual-viewing special case.")
 
 	_delete_save_file()
 	Leaderboard.reset_to_factory_defaults()

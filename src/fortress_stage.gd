@@ -52,6 +52,100 @@ const FORTRESS_SHIELD_BASE_COLOR: Color = Color(1.0, 0.08, 0.08, 1.0)
 const FORTRESS_SHIELD_RIM_COLOR: Color = Color(3.0, 0.25, 0.2, 1.0)
 const FORTRESS_SHIELD_IMPACT_COLOR: Color = Color(4.0, 1.2, 1.0, 1.0)
 
+# =========================================================================
+# CUT 4 — FORTRESS CORE / SINGLE STABILIZER / FINAL-SEQUENCE GATE
+# "FORTRESS IS THE BOSS. THE STABILIZER IS ITS WEAK POINT. THE ESCAPE IS THE
+# REWARD." Entry authority is the SAME music-clock authority the rest of the
+# Fortress timeline already uses (_current_music_pos()) -- a >= threshold
+# check, never frame-perfect equality, never a competing timer. One-way for
+# the current run.
+#
+# CUT 5 — FORTRESS CLIMAX / SLOW-MO / FINAL SEQUENCE / ENDING
+# Extends the same one-way local state machine to the full authored ending:
+# FORTRESS_RUN -> CORE_REVEAL -> STABILIZER_ACTIVE -> CLIMACTIC_SLOWMO ->
+# CORE_CRITICAL -> FORTRESS_KABOOM -> ENDING_MONTAGE -> END_HOLD. Still a
+# small local enum/state extension, not a generalized architecture. The
+# player's last meaningful gameplay action is destroying the Stabilizer
+# (still fires fortress_core_critical exactly once, unchanged); everything
+# from CORE_CRITICAL onward is authored presentation.
+# =========================================================================
+enum FortressFinalPhase {
+	FORTRESS_RUN, CORE_REVEAL, STABILIZER_ACTIVE, CLIMACTIC_SLOWMO,
+	CORE_CRITICAL, FORTRESS_KABOOM, ENDING_MONTAGE, END_HOLD
+}
+const CORE_ENTRY_TIME_SEC: float = 195.0 # Provisional authored entry (~03:15), tuned by Metal against the BSO
+# CUT 5: Metal's playtest showed the player needs breathing room before the
+# Core -- new AERIAL spawns stop a little earlier than Core entry so the
+# player gets a few seconds of "pressure -> release -> light/tunnel
+# spectacle -> Core" instead of pressure running right up to the reveal.
+# Trivially tunable; structures/Core timing are untouched.
+const AERIAL_SILENCE_TIME_SEC: float = 187.5
+const CORE_REVEAL_DURATION: float = 1.5 # Brief presentational beat before the Stabilizer itself activates
+const CORE_POSITION: Vector3 = Vector3(0.0, 0.0, -85.0)
+# CUT 4 MANUAL VISUAL VERIFICATION FINDING: an on-axis (0,0,z) Stabilizer sat
+# directly in front of the Core's own bright bloom halo and visually fused
+# into it (both centered on screen at the same X/Y). Offset below/off-center
+# so it reads as "one clearly separated Stabilizer target" instead of being
+# lost inside the Core's glow -- confirmed via real GPU-rendered screenshot,
+# not guessed.
+const STABILIZER_POSITION: Vector3 = Vector3(8.5, 6.0, -38.0)
+
+# CUT 5: objective warning + climactic slow-motion timing.
+const STABILIZER_READABLE_DELAY: float = 0.5 # let the Stabilizer's own reveal settle before warning
+const WARNING_TO_SLOWMO_DELAY: float = 0.5 # warning3x.wav + text register a beat before the world slows
+const OBJECTIVE_LABEL_FADE_DURATION: float = 0.4
+const OBJECTIVE_LABEL_VISIBLE_DURATION: float = 3.5 # readable, but never blocks aiming/never lingers forever
+const CLIMACTIC_SLOWMO_FACTOR: float = 0.3 # perceptible + cinematic without breaking aim/fire feel
+const CORE_CRITICAL_DURATION: float = 1.0 # short "OH SHIT" beat before the big KABOOM
+const KABOOM_FLASH_DURATION: float = 0.6 # strongest flash of the game, ramps EndingWhiteout to full white
+const ENDING_REVEAL_DURATION: float = 0.5 # whiteout -> end_1, mirrors the HM3/EntryWhiteout lesson: no black frame
+const END_IMAGE_HOLD_DURATION: float = 3.0
+const END_IMAGE_CROSSFADE_DURATION: float = 0.7
+
+signal fortress_core_critical() # Explicit CORE_CRITICAL handoff -- the next cut's final-escape entry point
+
+var final_phase: FortressFinalPhase = FortressFinalPhase.FORTRESS_RUN
+var final_phase_elapsed: float = 0.0
+var core_node: FortressCore = null
+var stabilizer: FortressCoreStabilizer = null
+
+# CUT 5 state
+var _stabilizer_kill_processed: bool = false
+var _warning_shown: bool = false
+var _warning_hidden: bool = false
+var objective_label_age: float = 0.0
+var slowmo_factor: float = 1.0
+var _kaboom_fired: bool = false
+var ending_revealed: bool = false
+var ending_crossfading: bool = false
+var ending_slot_elapsed: float = 0.0
+var ending_index: int = 0
+var end_front: TextureRect = null
+var end_back: TextureRect = null
+var credits_opened: bool = false
+var _credits_instance: Node = null
+
+# RELEASE POLISH CUT 1: PLAYER DEATH / RUN FAILURE. Mirrors GreyboxArena's own
+# death-sequence guard exactly (see greybox_arena.gd _on_player_lethal_condition /
+# _play_player_death_sequence) so Fortress converges on the same presentation
+# shape (freeze, destruction burst, brief hold, then High Score/Credits) rather
+# than inventing a second Game Over implementation.
+var _death_sequence_active: bool = false
+
+# RELEASE POLISH CUT 1: PAUSE. Mirrors GreyboxArena's own mouse-mode-restore
+# var exactly (see greybox_arena.gd mouse_mode_before_pause).
+var mouse_mode_before_pause: int = Input.MOUSE_MODE_VISIBLE
+
+var sound_warning3x = preload("res://assets/sound/voice/warning3x.wav")
+var sound_final_explosion = preload("res://assets/sound/fx/final_explosion.wav")
+const ending_textures: Array[Texture2D] = [
+	preload("res://assets/Textures/end/end_1.png"),
+	preload("res://assets/Textures/end/end_2.png"),
+	preload("res://assets/Textures/end/end_3.png"),
+	preload("res://assets/Textures/end/end_4.png"),
+	preload("res://assets/Textures/end/end_5.png"),
+]
+
 # CUT 0V — Dynamic global travel speed (visual tunnel motion dramaturgy only;
 # fully independent of the validated structural approach speeds above).
 # CUT 0V.4 speed palette (temporary authoring/test values, not sacred constants):
@@ -486,6 +580,13 @@ const HUD_GLOW_SPEED = 2.5
 # FORTRESS_ENTRY_WHITEOUT_FADE_DURATION -- short enough not to read as an
 # "unwanted long white screen").
 @onready var entry_whiteout: ColorRect = $CanvasLayer/EntryWhiteout if has_node("CanvasLayer/EntryWhiteout") else null
+# CUT 5: FORTRESS CLIMAX / SLOW-MO / FINAL SEQUENCE / ENDING
+@onready var objective_label: Label = $CanvasLayer/ObjectiveLabel if has_node("CanvasLayer/ObjectiveLabel") else null
+@onready var ending_whiteout: ColorRect = $CanvasLayer/EndingWhiteout if has_node("CanvasLayer/EndingWhiteout") else null
+@onready var ending_backing: ColorRect = $CanvasLayer/EndingBacking if has_node("CanvasLayer/EndingBacking") else null
+@onready var end_image_a: TextureRect = $CanvasLayer/EndImageA if has_node("CanvasLayer/EndImageA") else null
+@onready var end_image_b: TextureRect = $CanvasLayer/EndImageB if has_node("CanvasLayer/EndImageB") else null
+@onready var end_hold_prompt: Label = $CanvasLayer/EndHoldPrompt if has_node("CanvasLayer/EndHoldPrompt") else null
 @onready var fullscreen_quad: MeshInstance3D = $FullscreenQuad
 @onready var hazard_container: Node3D = $HazardContainer
 @onready var targets_root: Node3D = $Targets if has_node("Targets") else null
@@ -499,6 +600,11 @@ const HUD_GLOW_SPEED = 2.5
 @onready var roll_label: Label = $CanvasLayer/RollLabel
 @onready var debug_label: Label = $CanvasLayer/DebugLabel
 @onready var clock_label: Label = $CanvasLayer/ClockLabel
+
+# RELEASE POLISH CUT 1: reuses the exact existing PauseMenu scene/script
+# (res://src/pause_menu.tscn / pause_menu.gd) already used by GreyboxArena --
+# no Fortress-specific pause UI, no new pause architecture.
+@onready var pause_menu: PauseMenu = $PauseMenu if has_node("PauseMenu") else null
 
 # CUT 2 (RAY-FAN FORTRESS INTEGRATION): reuses the exact same RayFanVisual
 # presentation mechanics (res://src/rayfan_visual.gd) already used by
@@ -613,6 +719,22 @@ func _ready() -> void:
 	_reset_travel_speed_sequence()
 	_reset_curve_sequence()
 	_reset_twist_sequence()
+
+	# RELEASE POLISH CUT 1: PAUSE -- reuses the exact same PauseMenu node/
+	# signals GreyboxArena already connects.
+	if pause_menu:
+		if not pause_menu.resume_requested.is_connected(_on_pause_resume_requested):
+			pause_menu.resume_requested.connect(_on_pause_resume_requested)
+		if not pause_menu.main_menu_requested.is_connected(_on_pause_main_menu_requested):
+			pause_menu.main_menu_requested.connect(_on_pause_main_menu_requested)
+
+	# RELEASE POLISH CUT 1: PLAYER DEATH -- PlayerShip.player_lethal_condition
+	# already exists and is already the single exactly-once lethal signal
+	# GreyboxArena listens to for Stage 1/2/3; Fortress never connected it, so
+	# a Fortress death previously reached no failure/finalization path at all.
+	if player:
+		if not player.player_lethal_condition.is_connected(_on_player_lethal_condition):
+			player.player_lethal_condition.connect(_on_player_lethal_condition)
 
 func _init_music() -> void:
 	if not music_player:
@@ -1265,6 +1387,419 @@ func _current_music_pos() -> float:
 		return music_player.get_playback_position()
 	return music_player.stream.get_length() if music_player.stream else 0.0
 
+# =========================================================================
+# CUT 4 / CUT 5 — FORTRESS CORE / SINGLE STABILIZER / CLIMAX / ENDING
+# =========================================================================
+func _process_final_sequence(delta: float) -> void:
+	match final_phase:
+		FortressFinalPhase.FORTRESS_RUN:
+			if _current_music_pos() >= CORE_ENTRY_TIME_SEC:
+				_enter_core_reveal()
+		FortressFinalPhase.CORE_REVEAL:
+			final_phase_elapsed += delta
+			if final_phase_elapsed >= CORE_REVEAL_DURATION:
+				_enter_stabilizer_active()
+		FortressFinalPhase.STABILIZER_ACTIVE:
+			final_phase_elapsed += delta
+			_process_objective_warning(delta)
+			if not _warning_shown and final_phase_elapsed >= STABILIZER_READABLE_DELAY:
+				_show_stabilizer_warning()
+			elif _warning_shown and final_phase_elapsed >= STABILIZER_READABLE_DELAY + WARNING_TO_SLOWMO_DELAY:
+				_enter_climactic_slowmo()
+		FortressFinalPhase.CLIMACTIC_SLOWMO:
+			_process_objective_warning(delta)
+			# Waits on _on_stabilizer_destroyed(); slow-motion itself is applied
+			# locally at its own read sites (_process_travel_speed's
+			# travel_z_offset increment, PlayerShip/PlayerLaser/HostileBullet's
+			# external_speed_multiplier) -- see _enter_climactic_slowmo().
+		FortressFinalPhase.CORE_CRITICAL:
+			final_phase_elapsed += delta
+			if final_phase_elapsed >= CORE_CRITICAL_DURATION:
+				_enter_fortress_kaboom()
+		FortressFinalPhase.FORTRESS_KABOOM:
+			final_phase_elapsed += delta
+			if not _kaboom_fired:
+				_kaboom_fired = true
+				if rayfan_sfx_player and sound_final_explosion:
+					rayfan_sfx_player.stream = sound_final_explosion
+					rayfan_sfx_player.play()
+			if ending_whiteout:
+				ending_whiteout.visible = true
+				ending_whiteout.color = Color(1.0, 1.0, 1.0, clampf(final_phase_elapsed / KABOOM_FLASH_DURATION, 0.0, 1.0))
+			if final_phase_elapsed >= KABOOM_FLASH_DURATION:
+				_enter_ending_montage()
+		FortressFinalPhase.ENDING_MONTAGE:
+			if not ending_revealed:
+				final_phase_elapsed += delta
+				if ending_whiteout:
+					ending_whiteout.color = Color(1.0, 1.0, 1.0, 1.0 - clampf(final_phase_elapsed / ENDING_REVEAL_DURATION, 0.0, 1.0))
+				if final_phase_elapsed >= ENDING_REVEAL_DURATION:
+					ending_revealed = true
+					if ending_whiteout:
+						ending_whiteout.visible = false
+					ending_slot_elapsed = 0.0
+			else:
+				_process_ending_montage_slot(delta)
+		FortressFinalPhase.END_HOLD:
+			pass # indefinite hold; ESC handled in _unhandled_input
+
+func _enter_core_reveal() -> void:
+	final_phase = FortressFinalPhase.CORE_REVEAL
+	final_phase_elapsed = 0.0
+	if not core_node or not is_instance_valid(core_node):
+		core_node = FortressCore.new()
+		core_node.name = "FortressCore"
+		core_node.position = CORE_POSITION
+		if targets_root:
+			targets_root.add_child(core_node)
+		else:
+			add_child(core_node)
+	core_node.reveal()
+
+func _enter_stabilizer_active() -> void:
+	final_phase = FortressFinalPhase.STABILIZER_ACTIVE
+	final_phase_elapsed = 0.0
+	_spawn_core_stabilizer()
+
+func _spawn_core_stabilizer() -> void:
+	if stabilizer and is_instance_valid(stabilizer):
+		return # defensive: never spawn a second Stabilizer
+	stabilizer = FortressCoreStabilizer.new()
+	stabilizer.name = "FortressCoreStabilizer"
+	stabilizer.position = STABILIZER_POSITION
+	if targets_root:
+		targets_root.add_child(stabilizer)
+	else:
+		add_child(stabilizer)
+	stabilizer.enemy_destroyed.connect(_on_stabilizer_destroyed)
+
+# CUT 5: "DESTROY THE STABILIZER" -- same typography language/scale as the
+# existing tutorial instruction text (src/metal_tutorial.tscn's CommandLabel:
+# Ikaruga font, HDR color, black outline, font_size 34), not a new giant boss
+# banner. warning3x.wav plays at the same beat via the SAME existing one-shot
+# player Fortress already uses for its intro stinger/RAY-FAN cues
+# (rayfan_sfx_player) -- no new AudioStreamPlayer.
+func _show_stabilizer_warning() -> void:
+	_warning_shown = true
+	objective_label_age = 0.0
+	if rayfan_sfx_player and sound_warning3x:
+		rayfan_sfx_player.stream = sound_warning3x
+		rayfan_sfx_player.play()
+	if objective_label:
+		objective_label.text = "DESTROY THE STABILIZER"
+		objective_label.visible = true
+		objective_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+# Independent of `final_phase_elapsed` (which the phase transitions themselves
+# consume) so the label's own fade-in/hold/fade-out timeline survives the
+# STABILIZER_ACTIVE -> CLIMACTIC_SLOWMO phase change without a jump cut.
+func _process_objective_warning(delta: float) -> void:
+	if not _warning_shown or _warning_hidden or not objective_label:
+		return
+	objective_label_age += delta
+	var fade_in_end = OBJECTIVE_LABEL_FADE_DURATION
+	var hold_end = fade_in_end + OBJECTIVE_LABEL_VISIBLE_DURATION
+	var fade_out_end = hold_end + OBJECTIVE_LABEL_FADE_DURATION
+	if objective_label_age < fade_in_end:
+		objective_label.modulate = Color(1.0, 1.0, 1.0, objective_label_age / fade_in_end)
+	elif objective_label_age < hold_end:
+		objective_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	elif objective_label_age < fade_out_end:
+		var t = (objective_label_age - hold_end) / OBJECTIVE_LABEL_FADE_DURATION
+		objective_label.modulate = Color(1.0, 1.0, 1.0, 1.0 - t)
+	else:
+		objective_label.visible = false
+		_warning_hidden = true
+
+# CUT 5: "THE WORLD HOLDS ITS BREATH, BUT THE MUSIC KEEPS RUNNING." Explicit
+# LOCAL slow-motion, NOT Engine.time_scale (which would also slow every
+# delta-driven timer/state-machine in this exact function and, more
+# fundamentally, is unnecessary here: only 3 concrete things need to read
+# slower -- the tunnel's perceived travel speed, PlayerShip movement, and
+# PlayerLaser/HostileBullet velocity -- so those are scaled directly at
+# their own read sites instead). The music clock is never touched.
+func _enter_climactic_slowmo() -> void:
+	final_phase = FortressFinalPhase.CLIMACTIC_SLOWMO
+	final_phase_elapsed = 0.0
+	slowmo_factor = CLIMACTIC_SLOWMO_FACTOR
+	if player:
+		player.external_speed_multiplier = slowmo_factor
+
+# Continuously re-applied while slow-mo is active so any hostile bullet still
+# in flight from the previous segment (or fired by a not-yet-finished turret)
+# also respects it, per the cut's "if this can be achieved locally and
+# safely" allowance -- cheap at this point in the run since normal spawn
+# pressure has long since stopped.
+func _process_climactic_slowmo_bullets() -> void:
+	if slowmo_factor == 1.0:
+		return
+	for b in find_children("*", "HostileBullet", true, false):
+		b.external_speed_multiplier = slowmo_factor
+
+func _exit_climactic_slowmo() -> void:
+	slowmo_factor = 1.0
+	if player:
+		player.external_speed_multiplier = 1.0
+	for b in find_children("*", "HostileBullet", true, false):
+		b.external_speed_multiplier = 1.0
+
+# CUT 4: the ONE explicit, inspectable trigger for "FINAL ESCAPE MAY BEGIN."
+# CUT 5: guarded via a dedicated one-shot flag (not an exact `final_phase`
+# check) since destruction can now legitimately land during either
+# STABILIZER_ACTIVE or CLIMACTIC_SLOWMO. Still fires exactly once; still the
+# single hand-off the ending sequence below attaches to.
+func _on_stabilizer_destroyed(_enemy: GreyboxTarget) -> void:
+	if _stabilizer_kill_processed:
+		return
+	_stabilizer_kill_processed = true
+	final_phase = FortressFinalPhase.CORE_CRITICAL
+	final_phase_elapsed = 0.0
+	stabilizer = null
+	current_score += 500
+	if score_label:
+		score_label.text = "SCORE %06d" % current_score
+	# Gameplay ends here: the player's last meaningful action was destroying
+	# the Stabilizer. Reuse the EXISTING input-lock lever (same one HM1/HM2/
+	# HM3 already use) rather than inventing a new one.
+	if player:
+		player.set_intro_locked(true)
+	if objective_label:
+		objective_label.visible = false
+	_warning_hidden = true
+	if core_node and is_instance_valid(core_node):
+		core_node.set_critical(true)
+	fortress_core_critical.emit()
+
+# CUT 5: the actual Fortress destruction. final_explosion.wav (NOT
+# warning3x.wav, NOT the Stabilizer's own small destruction burst) plays
+# exactly once, then EndingWhiteout ramps to fully opaque white -- reusing
+# the exact HM3/EntryWhiteout lesson (z_index above every sibling in the same
+# CanvasLayer so it genuinely consumes everything, not just the background).
+func _enter_fortress_kaboom() -> void:
+	final_phase = FortressFinalPhase.FORTRESS_KABOOM
+	final_phase_elapsed = 0.0
+	_exit_climactic_slowmo()
+
+# CUT 5: end_1 is already fully opaque UNDER the still-opaque EndingWhiteout
+# before this is called (set below), so the whiteout only ever needs to fade
+# OUT from here -- no accidental black frame between gameplay and end_1.
+func _enter_ending_montage() -> void:
+	final_phase = FortressFinalPhase.ENDING_MONTAGE
+	final_phase_elapsed = 0.0
+	ending_revealed = false
+	ending_crossfading = false
+	ending_slot_elapsed = 0.0
+	ending_index = 0
+	if ending_backing:
+		ending_backing.visible = true
+	if end_image_a and end_image_b:
+		end_image_a.z_index = 8
+		end_image_b.z_index = 7
+		end_front = end_image_a
+		end_back = end_image_b
+		end_front.texture = ending_textures[0]
+		end_front.visible = true
+		end_front.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		end_back.visible = false
+		end_back.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+# CUT 5: end_1 -> end_2 -> ... -> end_5 via a two-node crossfade (never a
+# reusable cinematic framework -- just enough local state to hold two
+# textures and swap which one is fading). end_5 is NOT auto-completed into
+# END_HOLD by a hold timer -- the montage enters END_HOLD the instant end_5's
+# own crossfade-in finishes, then simply stops advancing (see
+# FortressFinalPhase.END_HOLD above): the final hold is indefinite by
+# construction, not by a guard against a timer that would otherwise fire.
+func _process_ending_montage_slot(delta: float) -> void:
+	ending_slot_elapsed += delta
+	if ending_crossfading:
+		var p = clampf(ending_slot_elapsed / END_IMAGE_CROSSFADE_DURATION, 0.0, 1.0)
+		if end_front:
+			end_front.modulate = Color(1.0, 1.0, 1.0, 1.0 - p)
+		if p >= 1.0:
+			if end_front:
+				end_front.visible = false
+			_swap_ending_front_back()
+			ending_index += 1
+			ending_crossfading = false
+			ending_slot_elapsed = 0.0
+			if ending_index >= ending_textures.size() - 1:
+				final_phase = FortressFinalPhase.END_HOLD
+				final_phase_elapsed = 0.0
+				# ENDING - FINAL HOLD PROMPT: only appears once END_HOLD is
+				# actually ready to accept ESC (same instant as the ESC
+				# handler's own final_phase == END_HOLD gate), never during
+				# end_1..end_4.
+				if end_hold_prompt:
+					end_hold_prompt.visible = true
+	else:
+		if ending_slot_elapsed >= END_IMAGE_HOLD_DURATION and ending_index < ending_textures.size() - 1:
+			ending_crossfading = true
+			ending_slot_elapsed = 0.0
+			if end_back:
+				end_back.texture = ending_textures[ending_index + 1]
+				end_back.visible = true
+				end_back.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+func _swap_ending_front_back() -> void:
+	if not end_front or not end_back:
+		return
+	var tmp_z = end_front.z_index
+	end_front.z_index = end_back.z_index
+	end_back.z_index = tmp_z
+	var tmp = end_front
+	end_front = end_back
+	end_back = tmp
+
+# CUT 5: the smallest correct way to reach the EXISTING Credits flow from
+# Fortress (which has never had any Credits reference before this cut) --
+# HighScoreCredits is a self-contained scene (own Camera3D + UI), so it is
+# instanced fresh as a child here rather than duplicating its logic. Its
+# `back_to_main_menu_requested` has no handler in Fortress (Fortress has no
+# main menu of its own), so it routes to the project's actual main scene.
+# RELEASE POLISH CUT 1: this is now also the convergence point for a player
+# death in Fortress (see _play_player_death_sequence below) -- both the
+# winning ending and a lethal death open the exact same Credits authority.
+func _open_ending_credits() -> void:
+	if credits_opened:
+		return
+	credits_opened = true
+	if ending_whiteout:
+		ending_whiteout.visible = false
+	if ending_backing:
+		ending_backing.visible = false
+	if end_image_a:
+		end_image_a.visible = false
+	if end_image_b:
+		end_image_b.visible = false
+	if objective_label:
+		objective_label.visible = false
+	if end_hold_prompt:
+		end_hold_prompt.visible = false
+	var credits_scene = preload("res://src/high_score_credits.tscn")
+	_credits_instance = credits_scene.instantiate()
+	add_child(_credits_instance)
+	_credits_instance.back_to_main_menu_requested.connect(_on_ending_credits_back_to_main_menu)
+	_credits_instance.open_for_completion(current_score)
+
+func _on_ending_credits_back_to_main_menu() -> void:
+	# RELEASE POLISH CUT 1: the Photosensitivity Warning is boot-only and must
+	# never reappear on the return trip from a completed run -- reloading
+	# greybox_arena.tscn re-runs its full _ready() (the exact same boot path
+	# as a cold launch), so a one-shot static flag (mirrors the existing
+	# GreyboxTarget.debug_overlay_visible cross-instance static-flag idiom)
+	# tells it to skip straight to the existing MetalLabs logo -> Main Menu
+	# presentation instead.
+	PhotosensitivityWarning.skip_on_next_load = true
+	get_tree().change_scene_to_file("res://src/greybox_arena.tscn")
+
+# =========================================================================
+# RELEASE POLISH CUT 1: PLAYER DEATH / RUN FAILURE (FORTRESS)
+# Mirrors GreyboxArena's own _on_player_lethal_condition /
+# _play_player_death_sequence shape exactly: freeze gameplay via the real
+# SceneTree pause (zero per-subsystem freezing), play the same geometric
+# destruction burst at the player's position, hold briefly, then converge on
+# the same High Score/Credits authority the winning ending already uses.
+# =========================================================================
+func _on_player_lethal_condition() -> void:
+	if _death_sequence_active or credits_opened:
+		return # exactly-once: take_damage() itself only fires this once per
+			   # run, but guard defensively against any overlap with the
+			   # winning-ending Credits flow.
+	_death_sequence_active = true
+	_play_player_death_sequence(current_score)
+
+func _play_player_death_sequence(run_final_score: int) -> void:
+	# Freeze all live Fortress gameplay (structure/aerial spawns, travel,
+	# curve/twist choreography, hostile bullets) the exact same way
+	# GreyboxArena's Pause Menu and death sequence already do -- zero
+	# per-subsystem bookkeeping. The destruction burst and delay timer below
+	# both run regardless of pause (PROCESS_MODE_ALWAYS / process_always).
+	get_tree().paused = true
+
+	if player and player.visual_root:
+		player.visual_root.visible = false
+
+	# Reuse the exact same geometric enemy-destruction burst authority
+	# GreyboxArena's own player death uses, at the player's own position.
+	var burst_script = preload("res://art_tests/enemy_destruction_burst.gd")
+	var burst = burst_script.new()
+	add_child(burst)
+	burst.process_mode = Node.PROCESS_MODE_ALWAYS
+	var burst_xform = player.visual_root.global_transform if player and player.visual_root else global_transform
+	burst.init_burst("player", burst_xform, Vector3.ZERO)
+
+	# Reuses the existing wave_label HUD element (already repurposed for
+	# every other final-sequence status line) rather than inventing a
+	# banner system Fortress has never had -- same "SAM DOWN" text
+	# GreyboxArena's own banner_label shows on Stage 1/2/3 death.
+	if wave_label:
+		wave_label.text = "SAM DOWN\nFINAL SCORE %06d" % run_final_score
+
+	await get_tree().create_timer(2.0, true).timeout
+
+	get_tree().paused = false
+	_death_sequence_active = false
+	_open_ending_credits()
+
+# =========================================================================
+# RELEASE POLISH CUT 1: PAUSE (FORTRESS)
+# Reuses the exact same real get_tree().paused authority and PauseMenu node/
+# script GreyboxArena already uses -- RAY-FAN mode, final-sequence phase/
+# timers, travel speed, and hostile bullets are all preserved automatically
+# simply by being frozen in place, with zero extra bookkeeping.
+# =========================================================================
+func _can_open_pause_menu() -> bool:
+	if not pause_menu or pause_menu.visible:
+		return false
+	if credits_opened:
+		return false
+	if player and player.is_lethal_disabled: # death sequence in progress / already dead
+		return false
+	if final_phase == FortressFinalPhase.CORE_CRITICAL or final_phase == FortressFinalPhase.FORTRESS_KABOOM or final_phase == FortressFinalPhase.ENDING_MONTAGE or final_phase == FortressFinalPhase.END_HOLD:
+		return false # non-interactive climax/ending presentation, not live gameplay
+	return true
+
+func _open_pause_menu() -> void:
+	mouse_mode_before_pause = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+	pause_menu.open()
+
+func _on_pause_resume_requested() -> void:
+	pause_menu.close()
+	get_tree().paused = false
+	Input.mouse_mode = mouse_mode_before_pause
+
+func _on_pause_main_menu_requested() -> void:
+	pause_menu.close()
+	get_tree().paused = false
+	# Fortress has no Main Menu node of its own -- reuses the exact same
+	# "return to Main Menu" authority the winning ending's Credits screen
+	# already uses (a full scene reload of greybox_arena.tscn), including the
+	# same boot-only Warning-screen skip.
+	PhotosensitivityWarning.skip_on_next_load = true
+	get_tree().change_scene_to_file("res://src/greybox_arena.tscn")
+
+# CUT 4/5: compact F3 diagnostic -- final phase, Core active YES/NO,
+# Stabilizer state, new aerial-spawns/slowmo/ending-frame fields per the
+# cut's own "diagnose without rediscovering state" requirement.
+func _final_sequence_debug_str() -> String:
+	var phase_names = ["FORTRESS_RUN", "CORE_REVEAL", "STABILIZER_ACTIVE", "CLIMACTIC_SLOWMO", "CORE_CRITICAL", "FORTRESS_KABOOM", "ENDING_MONTAGE", "END_HOLD"]
+	var phase_name = phase_names[final_phase]
+	var core_active_str = "NO" if final_phase == FortressFinalPhase.FORTRESS_RUN else "YES"
+	var aerial_spawns_str = "ON" if (final_phase == FortressFinalPhase.FORTRESS_RUN and _current_music_pos() < AERIAL_SILENCE_TIME_SEC) else "OFF"
+	var stabilizer_str: String
+	if final_phase == FortressFinalPhase.FORTRESS_RUN or final_phase == FortressFinalPhase.CORE_REVEAL:
+		stabilizer_str = "--"
+	elif stabilizer and is_instance_valid(stabilizer):
+		stabilizer_str = "ACTIVE (%d/%d HP)" % [stabilizer.health, FortressCoreStabilizer.STABILIZER_MAX_HP]
+	else:
+		stabilizer_str = "DESTROYED"
+	var slowmo_str = "%.2fx" % slowmo_factor if slowmo_factor != 1.0 else "OFF"
+	var ending_frame_str = "%d/%d" % [ending_index + 1, ending_textures.size()] if (final_phase == FortressFinalPhase.ENDING_MONTAGE or final_phase == FortressFinalPhase.END_HOLD) else "--"
+	return "FINAL: %s | CORE: %s | STABILIZER: %s | AERIAL_SPAWNS: %s | SLOWMO: %s | ENDING_FRAME: %s | [C] Debug Core/Kill Jump" % [phase_name, core_active_str, stabilizer_str, aerial_spawns_str, slowmo_str, ending_frame_str]
+
 func _process_travel_speed(delta: float) -> void:
 	_speed_elapsed_clock += delta
 
@@ -1380,7 +1915,11 @@ func _process_travel_speed(delta: float) -> void:
 
 	# Drive the tunnel's forward-motion visual read (see CUT 0V.3 shader note); independent of structural approach speeds.
 	# CUT 0V.3a: grows unbounded, no wrap — see TRAVEL_Z_OFFSET_RATE comment above.
-	travel_z_offset += delta * TRAVEL_Z_OFFSET_RATE * (current_travel_speed / TRAVEL_SPEED_NORMAL)
+	# CUT 5: scaled by slowmo_factor (1.0 outside CLIMACTIC_SLOWMO/CORE_CRITICAL/
+	# FORTRESS_KABOOM, so zero behavior change otherwise) -- the perceived
+	# tunnel travel slows without touching current_travel_speed itself (which
+	# is still being eased/read by the F3 HUD) or Engine.time_scale.
+	travel_z_offset += delta * TRAVEL_Z_OFFSET_RATE * (current_travel_speed / TRAVEL_SPEED_NORMAL) * slowmo_factor
 	if mat_hull:
 		mat_hull.set_shader_parameter("travel_z_offset", travel_z_offset)
 
@@ -1548,7 +2087,9 @@ func _process_aiming_and_reticle(_delta: float, override_mouse_pos: Vector2 = Ve
 			# Centroid aiming toward target
 			aim_world_pos = target_obj.global_position
 			var arch_name = "TURRET"
-			if not (target_obj is FortressTurret):
+			if target_obj is FortressCoreStabilizer:
+				arch_name = "STABILIZER"
+			elif not (target_obj is FortressTurret):
 				arch_name = ["STINGER", "RAIDER", "RAMMER", "WEAVER", "INTERCEPTOR"][clampi(target_obj.archetype, 0, 4)]
 			picked_target_info_str = "TARGET: %s | Z=%.1f | LOCKED" % [arch_name, target_obj.global_position.z]
 
@@ -1801,6 +2342,11 @@ func _spawn_flying_enemy(combat_pos: Vector3, arch: GreyboxTarget.Archetype, p_i
 
 func _on_enemy_destroyed(enemy: GreyboxTarget) -> void:
 	if not enemy:
+		return
+	# RELEASE POLISH CUT 1: mirrors GreyboxArena's own _run_finalized /
+	# _death_sequence_active guard on _on_enemy_destroyed -- once the run has
+	# converged on death or the winning ending, no further score bookkeeping.
+	if _death_sequence_active or credits_opened:
 		return
 	if enemy is FortressTurret:
 		current_score += 250
@@ -2164,12 +2710,14 @@ func _process(delta: float) -> void:
 	_process_travel_speed(delta)
 	_process_curve_choreography(delta)
 	_process_twist_choreography(delta)
+	_process_final_sequence(delta)
+	_process_climactic_slowmo_bullets()
 
 	# 1. Structure Track Update (Cooldown continues during curves; spawning held until allowed sector returns)
 	match structure_state:
 		TrackState.WAITING:
 			structure_cooldown_timer = maxf(0.0, structure_cooldown_timer - delta)
-			if structure_cooldown_timer <= 0.0 and are_structural_setpieces_allowed():
+			if structure_cooldown_timer <= 0.0 and are_structural_setpieces_allowed() and final_phase == FortressFinalPhase.FORTRESS_RUN:
 				if debug_encounter_group not in [EncounterGroup.FORCE_AERIAL_RAIDER, EncounterGroup.FORCE_AERIAL_SQUADRON]:
 					_spawn_structural_encounter()
 		TrackState.ACTIVE:
@@ -2187,7 +2735,12 @@ func _process(delta: float) -> void:
 	match aerial_state:
 		TrackState.WAITING:
 			aerial_cooldown_timer = maxf(0.0, aerial_cooldown_timer - delta)
-			if aerial_cooldown_timer <= 0.0:
+			# CUT 5: AERIAL SILENCE -- stop authorizing NEW aerial spawns a
+			# little before Core entry (pressure -> release -> breathing
+			# room -> Core), independent of and slightly earlier than the
+			# existing final_phase gate. Already-active aerials are untouched
+			# (TrackState.ACTIVE below) and finish naturally.
+			if aerial_cooldown_timer <= 0.0 and final_phase == FortressFinalPhase.FORTRESS_RUN and _current_music_pos() < AERIAL_SILENCE_TIME_SEC:
 				if debug_encounter_group not in [EncounterGroup.FORCE_HAZARD, EncounterGroup.FORCE_ARMED_V, EncounterGroup.FORCE_ARMED_H]:
 					_spawn_aerial_encounter()
 		TrackState.ACTIVE:
@@ -2219,10 +2772,24 @@ func _process_hud_text() -> void:
 		stage_label.add_theme_color_override("font_shadow_color", glow_color)
 		stage_label.text = "STAGE 4\nFORTRESS RUN"
 
+	# ENDING - FINAL HOLD PROMPT: reuses this exact existing subtle
+	# breathing-brightness idiom (already used above for stage_label/
+	# wave_label) rather than inventing a new pulse behavior.
+	if end_hold_prompt and end_hold_prompt.visible:
+		end_hold_prompt.modulate = Color(1.0, 1.0, 1.0, 1.0) * brightness_pulse
+
 	if wave_label:
 		wave_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
 		wave_label.add_theme_color_override("font_shadow_color", glow_color)
-		if not are_structural_setpieces_allowed():
+		if final_phase == FortressFinalPhase.CORE_REVEAL:
+			wave_label.text = "WARNING: FORTRESS CORE DETECTED"
+		elif final_phase == FortressFinalPhase.STABILIZER_ACTIVE or final_phase == FortressFinalPhase.CLIMACTIC_SLOWMO:
+			wave_label.text = "DESTROY THE STABILIZER"
+		elif final_phase == FortressFinalPhase.CORE_CRITICAL or final_phase == FortressFinalPhase.FORTRESS_KABOOM:
+			wave_label.text = "CORE CRITICAL"
+		elif final_phase == FortressFinalPhase.ENDING_MONTAGE or final_phase == FortressFinalPhase.END_HOLD:
+			pass # authored presentation owns the screen; leave the last HUD text as-is underneath the ending overlay
+		elif not are_structural_setpieces_allowed():
 			wave_label.text = "CORRIDOR: CURVE TRANSITION"
 		elif structure_state == TrackState.ACTIVE and aerial_state == TrackState.ACTIVE:
 			wave_label.text = "SECTOR: COMBINED ENGAGEMENT"
@@ -2339,6 +2906,7 @@ func _process_hud_text() -> void:
 			+ "CURRENT POINT: %s | NEXT POINT: %s\n" % [cur_point_str, next_point_str] \
 			+ "LEGACY (when TL invalid): PRESENTATION %s | TYPE %s | X REVEAL %s\n" % [presentation_str, struct_type_str, x_reveal_str] \
 			+ "LAST BURST: %s\n" % last_completed_setpiece_summary \
+			+ "%s\n" % _final_sequence_debug_str() \
 			+ "FPS: %.1f (%.2f ms) | [K] Curve (%d) | [J] Twist (%d)" % [avg_fps, avg_ms, int(curve_mode), int(twist_mode)]
 
 # CUT 0Z.3: pure display formatting (MM:SS.xx) for F3 diagnostics only.
@@ -2381,6 +2949,36 @@ func _unhandled_input(event: InputEvent) -> void:
 		# and semantics as Stage 1/2/3 (see _set_rayfan_mode above).
 		elif event.keycode == KEY_V:
 			_toggle_rayfan_mode()
+		# CUT 4: Debug Core Jump ([C]) -- reuses the EXACT production
+		# _enter_core_reveal() path (no separate fake Core implementation for
+		# debug); only seeks the music position, which the cut's own spec
+		# explicitly sanctions for a debug-only Core jump.
+		elif event.keycode == KEY_C:
+			if final_phase == FortressFinalPhase.FORTRESS_RUN and music_player:
+				music_player.seek(CORE_ENTRY_TIME_SEC)
+				_enter_core_reveal()
+			# CUT 5: a second [C] press while the Stabilizer is live instantly
+			# destroys it via the EXACT production damage path (take_hit ->
+			# _destroy_stabilizer -> enemy_destroyed -> _on_stabilizer_destroyed)
+			# so Metal can inspect the climax/ending without needing to aim --
+			# no separate fake ending implementation.
+			elif (final_phase == FortressFinalPhase.STABILIZER_ACTIVE or final_phase == FortressFinalPhase.CLIMACTIC_SLOWMO) and stabilizer and is_instance_valid(stabilizer):
+				stabilizer.take_hit(stabilizer.health, 3)
+		# CUT 5: ESC exits the final ending hold into the EXISTING Credits
+		# flow. Gated strictly to END_HOLD so this can never interfere with
+		# any other ESC behavior (Fortress had no ESC handling before this).
+		elif event.keycode == KEY_ESCAPE:
+			if final_phase == FortressFinalPhase.END_HOLD and not credits_opened:
+				get_viewport().set_input_as_handled()
+				_open_ending_credits()
+			# RELEASE POLISH CUT 1: PAUSE -- only reachable while NOT already
+			# paused (FortressStage uses the default pausable process mode,
+			# so it simply stops receiving input once get_tree().paused is
+			# true -- PauseMenu's own PROCESS_MODE_WHEN_PAUSED subtree
+			# handles ESC-to-resume, exactly like GreyboxArena).
+			elif _can_open_pause_menu():
+				get_viewport().set_input_as_handled()
+				_open_pause_menu()
 		# Encounter Group Hotkeys ([1]..[5], [0]: Dynamic)
 		elif event.keycode == KEY_1:
 			debug_encounter_group = EncounterGroup.FORCE_HAZARD
@@ -2461,7 +3059,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				debug_force_travel_speed = clampf(debug_force_travel_speed + DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
 		# Force Immediate Setpiece Trigger ([Space] for testing/debug)
 		elif event.keycode == KEY_SPACE:
-			if are_structural_setpieces_allowed():
+			if are_structural_setpieces_allowed() and final_phase == FortressFinalPhase.FORTRESS_RUN:
 				_spawn_next_setpiece()
 		# Reset Run ([R])
 		elif event.keycode == KEY_R:
@@ -2483,5 +3081,54 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reset_travel_speed_sequence()
 			_reset_curve_sequence()
 			_reset_twist_sequence()
+			# CUT 4: _clear_targets() above already frees core_node/stabilizer
+			# (both parented under targets_root) -- just clear the now-stale
+			# references and rewind the final-sequence state so a restart
+			# never leaves Core/Stabilizer state or duplicate targets behind.
+			final_phase = FortressFinalPhase.FORTRESS_RUN
+			final_phase_elapsed = 0.0
+			core_node = null
+			stabilizer = null
+			# CUT 5: clear every ending/climax leftover -- no stale slow-motion
+			# multiplier, no ending overlay/whiteout, no duplicate audio flags,
+			# final phase already reset correctly above.
+			_stabilizer_kill_processed = false
+			_warning_shown = false
+			_warning_hidden = false
+			objective_label_age = 0.0
+			_kaboom_fired = false
+			ending_revealed = false
+			ending_crossfading = false
+			ending_slot_elapsed = 0.0
+			ending_index = 0
+			credits_opened = false
+			_exit_climactic_slowmo()
+			if objective_label:
+				objective_label.visible = false
+			if end_hold_prompt:
+				end_hold_prompt.visible = false
+			if ending_whiteout:
+				ending_whiteout.visible = false
+				ending_whiteout.color = Color(1.0, 1.0, 1.0, 0.0)
+			if ending_backing:
+				ending_backing.visible = false
+			if end_image_a:
+				end_image_a.visible = false
+				end_image_a.z_index = 8
+			if end_image_b:
+				end_image_b.visible = false
+				end_image_b.z_index = 7
+			end_front = end_image_a
+			end_back = end_image_b
+			if _credits_instance and is_instance_valid(_credits_instance):
+				_credits_instance.queue_free()
+			_credits_instance = null
 			if music_player:
 				music_player.play(0.0)
+			# RELEASE POLISH CUT 1: clear death/pause state so a restart never
+			# leaves the run frozen or the Pause Menu stuck open.
+			_death_sequence_active = false
+			if pause_menu and pause_menu.visible:
+				pause_menu.close()
+			if get_tree().paused:
+				get_tree().paused = false

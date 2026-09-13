@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://src/high_score_credits.tscn" id="14_high_score_credits"]
 [ext_resource type="PackedScene" path="res://src/godot_splash.tscn" id="15_godot_splash"]
 [ext_resource type="PackedScene" path="res://src/metal_tutorial.tscn" id="16_metal_tutorial"]
+[ext_resource type="PackedScene" path="res://src/photosensitivity_warning.tscn" id="17_photosensitivity_warning"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_rayfan_filter"]
 shader = ExtResource("12_filtersh")
@@ -421,3 +422,5 @@ stretch_mode = 5
 [node name="GodotSplash" parent="." instance=ExtResource("15_godot_splash")]
 
 [node name="MetalTutorial" parent="." instance=ExtResource("16_metal_tutorial")]
+
+[node name="PhotosensitivityWarning" parent="." instance=ExtResource("17_photosensitivity_warning")]

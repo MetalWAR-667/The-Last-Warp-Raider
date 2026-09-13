@@ -42,6 +42,7 @@ func _init() -> void:
 	print("\n--- TEST A1/A2: ENGINE OFF PRE-ENTRY, ON AT RUN INTRO START ---")
 	var arena = load("res://src/greybox_arena.tscn").instantiate()
 	arena.intro_enabled = true
+	arena.photosensitivity_warning_enabled = false
 	arena.main_menu_enabled = true
 	arena.story_intro_enabled = true
 	arena.godot_splash_enabled = false

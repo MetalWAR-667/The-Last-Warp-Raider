@@ -1,0 +1,110 @@
+[gd_scene format=3 uid="uid://d4i7d0vtykbwi"]
+
+[ext_resource type="Script" uid="uid://b7ffyhc3q0ja" path="res://src/photosensitivity_warning.gd" id="1_script"]
+[ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="2_font"]
+
+[node name="PhotosensitivityWarning" type="CanvasLayer" unique_id=1350872157]
+script = ExtResource("1_script")
+
+[node name="Background" type="ColorRect" parent="." unique_id=1332710230]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Layout" type="VBoxContainer" parent="." unique_id=190101545]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -480.0
+offset_top = -330.0
+offset_right = 480.0
+offset_bottom = 330.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="WarningTitle" type="Label" parent="Layout" unique_id=485681075]
+layout_mode = 2
+theme_override_colors/font_color = Color(3, 0.12, 0.08, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 52
+text = "WARNING"
+horizontal_alignment = 1
+
+[node name="SubHeading" type="Label" parent="Layout" unique_id=209419993]
+layout_mode = 2
+theme_override_colors/font_color = Color(2.6, 0.15, 0.1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 26
+text = "PHOTOSENSITIVITY / EPILEPSY"
+horizontal_alignment = 1
+
+[node name="BodyText" type="Label" parent="Layout" unique_id=201034728]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/line_spacing = 6
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 18
+text = "This game contains flashing lights, rapid color changes, high-contrast patterns
+and intense visual effects that may trigger seizures or discomfort in people
+with photosensitive epilepsy or other photosensitivities.
+
+If you experience dizziness, altered vision, eye or muscle twitching,
+disorientation, loss of awareness, or any unusual symptoms,
+STOP PLAYING IMMEDIATELY."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="JokeLine" type="RichTextLabel" parent="Layout" unique_id=90870162]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 2
+theme_override_fonts/normal_font = ExtResource("2_font")
+theme_override_font_sizes/normal_font_size = 16
+bbcode_enabled = true
+text = "[wave][rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0]THE LAST WARP RAIDER IS NOT RESPONSIBLE FOR MELTED RETINAS,
+SPILLED BEER OR SUDDEN DESIRES TO FLY THROUGH HYPERSPACE.[/rainbow]"
+fit_content = true
+scroll_active = false
+horizontal_alignment = 1
+
+[node name="PlayResponsibly" type="Label" parent="Layout" unique_id=933851666]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 20
+text = "PLAY RESPONSIBLY & DO NOT HARM TAX OFFICIALS"
+horizontal_alignment = 1
+
+[node name="ContinueHint" type="RichTextLabel" parent="Layout" unique_id=1930926976]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_colors/default_color = Color(0.5568628, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+bbcode_enabled = true
+text = "[pulse freq=1.0 color=#ffffff40 ease=-2.0]PRESS ANY KEY TO CONTINUE[/pulse]"
+fit_content = true
+scroll_active = false
+horizontal_alignment = 1

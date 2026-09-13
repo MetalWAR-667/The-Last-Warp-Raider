@@ -444,6 +444,63 @@ func _init() -> void:
 		return
 	print("[TEST PASS] No invisible bark input region remains after leaving Main Menu.")
 
+	# =========================================================================
+	# TEST 18: FIRST BARK ON A FRESH MAIN MENU VISIT IS ALWAYS THE GREETING
+	# =========================================================================
+	print("\n--- TEST 18: FIRST BARK IS ALWAYS THE EXISTING GREETING ---")
+	menu.bark_interval_min = 0.0
+	menu.bark_interval_max = 0.0
+	menu.barks = [
+		"[rainbow freq=1.0 sat=0.8 val=0.8 speed=1.0][wave amp=50.0 freq=3.0 connected=1]\nHi!, Im Metal.\n\nA dude at home trying to make stuff!\n",
+		"BARK B", "BARK C", "BARK D",
+	]
+	var greeting_text = menu.barks[0]
+	menu._begin_barks()
+	menu._process_barks(0.01) # WAIT -> start_bark (text assigned)
+	if menu.bark_text.text != greeting_text:
+		_fail("First bark after _begin_barks() should be the exact existing greeting (barks[0]), got: %s" % menu.bark_text.text)
+		return
+	if menu._bark_last_index != 0:
+		_fail("_bark_last_index should be 0 right after the greeting shows, got %d" % menu._bark_last_index)
+		return
+	print("[TEST PASS] First bark on a fresh visit is always barks[0], the exact existing greeting text (not rewritten/duplicated).")
+
+	# --------------------------------------------------------------------------
+	# 19. After the greeting completes its normal cycle, the existing random
+	# pool resumes -- and never immediately repeats the greeting.
+	# --------------------------------------------------------------------------
+	print("\n--- TEST 19: RANDOM POOL RESUMES AFTER GREETING, NEVER IMMEDIATE REPEAT ---")
+	menu.bark_type_speed = 0.001
+	menu.bark_hold_time = 0.05
+	menu._process_barks(1.0)  # fully reveal -> HOLDING
+	menu._process_barks(0.2)  # exceed hold -> _hide_bark() -> WAIT
+	if menu._bark_state != menu.BarkState.WAIT:
+		_fail("Should be back in WAIT after the greeting's normal hold cycle completes!")
+		return
+	var saw_non_greeting = false
+	for i in range(30):
+		menu._process_barks(0.01) # WAIT -> start_bark
+		if menu.bark_text.text != greeting_text:
+			saw_non_greeting = true
+		# fully reveal, hold past, hide -> back to WAIT for the next iteration
+		menu._process_barks(1.0)
+		menu._process_barks(0.2)
+	if not saw_non_greeting:
+		_fail("Random bark pool never resumed after the greeting -- kept repeating the greeting!")
+		return
+	print("[TEST PASS] Existing random bark selection resumes exactly as before once the greeting has completed its cycle.")
+
+	# --------------------------------------------------------------------------
+	# 20. Returning to the Main Menu starts again with the greeting.
+	# --------------------------------------------------------------------------
+	print("\n--- TEST 20: RETURNING TO MAIN MENU STARTS WITH THE GREETING AGAIN ---")
+	menu._begin_barks() # re-entry re-arms the sequence (mirrors start_menu_sequence's own _stop_barks()+re-arm flow)
+	menu._process_barks(0.01)
+	if menu.bark_text.text != greeting_text:
+		_fail("Returning to the Main Menu should start with the greeting again, got: %s" % menu.bark_text.text)
+		return
+	print("[TEST PASS] Returning to the Main Menu always starts again with the polite greeting.")
+
 	menu.queue_free()
 	await process_frame
 

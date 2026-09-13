@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnna2r23mnwkv"
-path="res://.godot/imported/toroid_256x256.png-9c2b3d9365f0064715a7600f53e23cd5.ctex"
+uid="uid://cs2n4kjqr64ga"
+path="res://.godot/imported/end_2.png-3847098b7c5307dd78a1a8c9ffba435c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Textures/toroid_256x256.png"
-dest_files=["res://.godot/imported/toroid_256x256.png-9c2b3d9365f0064715a7600f53e23cd5.ctex"]
+source_file="res://assets/Textures/end/end_2.png"
+dest_files=["res://.godot/imported/end_2.png-3847098b7c5307dd78a1a8c9ffba435c.ctex"]
 
 [params]
 

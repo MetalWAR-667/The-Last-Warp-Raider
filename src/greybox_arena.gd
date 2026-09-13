@@ -15,6 +15,7 @@ enum StageID {
 # STARTUP, STORY & RUN INTRO PRESENTATION
 # ==============================================================================
 @export_group("Startup & Main Menu Options")
+@export var photosensitivity_warning_enabled: bool = true
 @export var main_menu_enabled: bool = true
 @export var godot_splash_enabled: bool = true
 
@@ -173,6 +174,7 @@ var intro_elapsed_time: float = 0.0
 @onready var story_intro: StoryIntro = $StoryIntro if has_node("StoryIntro") else null
 @onready var main_menu: MainMenu = $MainMenu if has_node("MainMenu") else null
 @onready var godot_splash: GodotSplash = $GodotSplash if has_node("GodotSplash") else null
+@onready var photosensitivity_warning: PhotosensitivityWarning = $PhotosensitivityWarning if has_node("PhotosensitivityWarning") else null
 @onready var metal_tutorial: MetalTutorial = $MetalTutorial if has_node("MetalTutorial") else null
 @onready var pause_menu: PauseMenu = $PauseMenu if has_node("PauseMenu") else null
 @onready var high_score_credits: HighScoreCredits = $HighScoreCredits if has_node("HighScoreCredits") else null
@@ -381,7 +383,31 @@ func _ready() -> void:
 		if not main_menu.high_score_requested.is_connected(_on_main_menu_high_score_requested):
 			main_menu.high_score_requested.connect(_on_main_menu_high_score_requested)
 	
-	# Initial Startup Flow: Main Menu (Splash + Title) -> Story Intro -> Stage 1
+	# STARTUP -- PHOTOSENSITIVITY WARNING: the very first thing shown on a
+	# normal launch, before everything else (including the MetalLabs splash
+	# inside Main Menu's own MenuState.SPLASH). Gated on main_menu_enabled
+	# too -- it's conceptually a prefix to that splash, not an independent
+	# feature, so any existing test that already disables main_menu_enabled
+	# to jump straight past the whole menu/logo experience needs no changes
+	# here. Mirrors the exact existing godot_splash "is_connected guard +
+	# CONNECT_ONE_SHOT" idiom used one layer further in (_on_main_menu_start_game).
+	# RELEASE POLISH CUT 1: the Warning screen is boot-only -- a scene reload
+	# that returns from a completed run (Fortress's own "back to Main Menu"
+	# paths) sets this one-shot static flag first so it re-runs this exact
+	# same _ready() without replaying the Warning screen. Consumed (and reset)
+	# exactly once, regardless of which branch below is taken, so a later
+	# genuine cold boot is never affected.
+	var skip_warning_this_load = PhotosensitivityWarning.skip_on_next_load
+	PhotosensitivityWarning.skip_on_next_load = false
+	if photosensitivity_warning_enabled and main_menu_enabled and photosensitivity_warning and not skip_warning_this_load:
+		if not photosensitivity_warning.warning_dismissed.is_connected(_proceed_past_warning_screen):
+			photosensitivity_warning.warning_dismissed.connect(_proceed_past_warning_screen, CONNECT_ONE_SHOT)
+		photosensitivity_warning.start_warning()
+	else:
+		_proceed_past_warning_screen()
+
+# Initial Startup Flow: Main Menu (Splash + Title) -> Story Intro -> Stage 1
+func _proceed_past_warning_screen() -> void:
 	if main_menu_enabled and main_menu:
 		_start_main_menu()
 	elif story_intro_enabled and story_intro:
@@ -422,6 +448,12 @@ func _proceed_past_godot_splash() -> void:
 # mode, Hero Moment phase/timers, wave timers, POWER, Shield/Hull, and
 # enemy state are all preserved automatically simply by being frozen in
 # place, with zero extra bookkeeping.
+# RELEASE POLISH CUT 1: this arena node (and therefore _process_tutorial())
+# uses the same default pausable process mode during the Tutorial as it does
+# during real Stage 1/2/3 gameplay, so get_tree().paused already freezes
+# tutorial_step progression for free -- the ONLY reason Pause previously
+# refused to open during the Tutorial was this function's own explicit
+# `if tutorial_active: return false` guard, now removed.
 # =========================================================================
 
 func _can_open_pause_menu() -> bool:
@@ -436,8 +468,6 @@ func _can_open_pause_menu() -> bool:
 	if player and player.is_lethal_disabled: # avoid conflicting with a future Game Over state
 		return false
 	if high_score_credits and high_score_credits.is_open:
-		return false
-	if tutorial_active:
 		return false
 	return true
 
@@ -545,13 +575,21 @@ func _finalize_run(final_score: int) -> void:
 	if not high_score_credits:
 		return
 	_run_finalized = true
+	_high_score_opened_from_main_menu = false
 	if get_tree().paused:
 		get_tree().paused = false
 	_hide_arena_ambient_layer()
 	high_score_credits.open_for_completion(final_score)
 
+# RELEASE POLISH CUT 1: distinguishes "opened manually while Main Menu is
+# already active" from "opened by genuine run completion" so
+# _on_high_score_back_to_main_menu() can return each one to the right place
+# (see that function below).
+var _high_score_opened_from_main_menu: bool = false
+
 func _on_main_menu_high_score_requested() -> void:
 	if high_score_credits:
+		_high_score_opened_from_main_menu = true
 		_hide_arena_ambient_layer()
 		high_score_credits.open_view_only()
 
@@ -559,7 +597,21 @@ func _on_high_score_back_to_main_menu() -> void:
 	_show_arena_ambient_layer()
 	if high_score_credits:
 		high_score_credits.close()
-	_start_main_menu()
+	if _high_score_opened_from_main_menu:
+		# RELEASE POLISH CUT 1: a manual Main Menu -> High Score/Credits
+		# viewing never actually left Main Menu -- it was only hidden behind
+		# the showcase screen (main_menu keeps running -- music, barks, its
+		# own MENU_ACTIVE state -- the whole time, see
+		# _on_main_menu_high_score_requested() above), so return to it
+		# directly instead of replaying the MetalLabs splash via
+		# _start_main_menu() -> main_menu.start_menu_sequence().
+		_high_score_opened_from_main_menu = false
+		if main_menu:
+			main_menu.visible = true
+	else:
+		# Genuine run completion: return through the existing MetalLabs logo
+		# presentation, exactly like a cold boot.
+		_start_main_menu()
 
 # =========================================================================
 # PLAYER DEATH / RUN FAILURE CUT
@@ -974,7 +1026,11 @@ func _tutorial_advance_from_barrel_roll() -> void:
 	_tutorial_cleanup_bullet()
 	if metal_tutorial:
 		metal_tutorial.show_step("GOOD ENOUGH.", "", "Now go get that fucking beer back.", true)
-	get_tree().create_timer(TUTORIAL_COMPLETE_HOLD).timeout.connect(_tutorial_finish)
+	# RELEASE POLISH CUT 1: SceneTree.create_timer() defaults process_always to
+	# true, which would keep this hold counting down even while the new
+	# Tutorial Pause is open -- explicitly false so it freezes like every
+	# other piece of tutorial-step progression under get_tree().paused.
+	get_tree().create_timer(TUTORIAL_COMPLETE_HOLD, false).timeout.connect(_tutorial_finish)
 
 func _tutorial_finish() -> void:
 	tutorial_active = false

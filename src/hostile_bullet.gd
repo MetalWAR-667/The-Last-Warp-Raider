@@ -8,6 +8,12 @@ class_name HostileBullet
 var velocity: Vector3 = Vector3.ZERO
 var lifetime: float = 0.0
 
+# CUT 5 (FORTRESS CLIMAX): optional external speed multiplier, defaulting to
+# 1.0 (zero behavior change everywhere it's never touched). Set by
+# FortressStage on any still-alive hostile bullets during the climactic
+# local slow-motion beat -- mirrors PlayerShip.external_speed_multiplier.
+var external_speed_multiplier: float = 1.0
+
 @onready var core_mesh: MeshInstance3D = $CoreMesh
 @onready var halo_mesh: MeshInstance3D = $HaloMesh
 
@@ -45,7 +51,7 @@ func init_velocity(start_pos: Vector3, initial_velocity: Vector3) -> void:
 		look_at(start_pos + velocity.normalized(), Vector3.UP)
 
 func _process(delta: float) -> void:
-	global_position += velocity * delta
+	global_position += velocity * external_speed_multiplier * delta
 	lifetime += delta
 	# Rotate halo slightly for subtle visual energy in motion
 	rotate_z(delta * 6.0)
