@@ -4,11 +4,18 @@ extends SceneTree
 # AUTOMATED VALIDATION TEST: CUT 2 -- RAY-FAN FORTRESS INTEGRATION (BUG B)
 # ==============================================================================
 # FortressStage previously had no working V input at all. This suite proves
-# Fortress now reuses the EXACT SAME shared RayFanVisual presentation
-# mechanics (res://src/rayfan_visual.gd) that GreyboxArena's Stage 1/2/3
-# RAY-FAN already uses -- not a second, independently-forked implementation --
-# and that toggling it never touches targeting, firing, Barrel Roll, the
-# Fortress timeline, PAPILLA, or the travel shader.
+# Fortress reuses the EXACT SAME shared RayFanVisual presentation mechanics
+# (res://src/rayfan_visual.gd) that GreyboxArena's Stage 1/2/3 RAY-FAN already
+# uses -- not a second, independently-forked implementation -- and that
+# toggling it never touches targeting, firing, Barrel Roll, the Fortress
+# timeline, PAPILLA, or the travel shader.
+#
+# RELEASE POLISH CUT 2: RAY-FAN is now a single OFF<->RETINA_PROTECTION
+# toggle (TARGET_VISION removed) with limited use + cooldown -- direct
+# _set_rayfan_mode() calls bypass the cooldown gate entirely (cooldown lives
+# in _toggle_rayfan_mode/the V-key path only), so this file's many direct
+# state-manipulation checks below are unaffected by it. Only the two explicit
+# V-key-driven cooldown assertions near the end exercise that gate.
 
 const FortressStage = preload("res://src/fortress_stage.gd")
 
@@ -37,45 +44,60 @@ func _init() -> void:
 	if FortressStage.RayFanMode != RayFanVisual.Mode:
 		_fail("FortressStage.RayFanMode should be the exact same enum as RayFanVisual.Mode, not a re-declared copy!")
 		return
-	print("[TEST PASS] FortressStage.RayFanMode is the same canonical enum as RayFanVisual.Mode -- no duplicate implementation.")
+	if RayFanVisual.Mode.keys() != ["OFF", "RETINA_PROTECTION"]:
+		_fail("RayFanVisual.Mode should be the final OFF/ACTIVE model only -- TARGET_VISION must be fully removed, got %s!" % str(RayFanVisual.Mode.keys()))
+		return
+	print("[TEST PASS] FortressStage.RayFanMode is the same canonical OFF/ACTIVE enum as RayFanVisual.Mode -- no duplicate implementation, no TARGET_VISION.")
 
 	# --------------------------------------------------------------------------
-	# 2. V works: OFF -> RETINA_PROTECTION -> TARGET_VISION -> OFF, exactly
-	#    the same 3-state cycle and semantics as Stage 1/2/3.
+	# 2. V toggles: OFF -> ACTIVE -> OFF, exactly the same 2-state model and
+	#    semantics as Stage 1/2/3.
 	# --------------------------------------------------------------------------
-	print("\n--- TEST 2: V CYCLES THROUGH THE SAME 3 STATES ---")
+	print("\n--- TEST 2: V TOGGLES OFF <-> ACTIVE ---")
 	if scene.current_rayfan_mode != RayFanVisual.Mode.OFF:
 		_fail("Fortress RAY-FAN should start OFF, got %d!" % scene.current_rayfan_mode)
 		return
 	scene._unhandled_input(ev_v)
 	if scene.current_rayfan_mode != RayFanVisual.Mode.RETINA_PROTECTION:
-		_fail("First V press should land on RETINA_PROTECTION, got %d!" % scene.current_rayfan_mode)
+		_fail("First V press should activate RAY-FAN, got %d!" % scene.current_rayfan_mode)
 		return
 	if not scene.rayfan_filter_rect.visible or not scene.rayfan_lens_rect.visible or not scene.rayfan_frame_rect.visible:
-		_fail("RETINA_PROTECTION should show the filter and visor!")
+		_fail("ACTIVE should show the filter and visor!")
 		return
 	if scene.rayfan_sfx_player.stream != scene.sound_rayfan_visor_on or not scene.rayfan_sfx_player.playing:
 		_fail("First V press should play the existing sound_rayfan_visor_on cue!")
 		return
-	print("[TEST PASS] First V press activates RETINA_PROTECTION: filter+visor visible, existing activation sound plays.")
-
-	scene._unhandled_input(ev_v)
-	if scene.current_rayfan_mode != RayFanVisual.Mode.TARGET_VISION:
-		_fail("Second V press should land on TARGET_VISION, got %d!" % scene.current_rayfan_mode)
+	if not scene.rayfan_target_markers or not scene.rayfan_target_markers.is_active:
+		_fail("The shared target-marker overlay should be active while RAY-FAN is ACTIVE!")
 		return
-	if scene.rayfan_sfx_player.stream != scene.sound_rayfan_view_change:
-		_fail("Second V press should play the existing sound_rayfan_view_change cue!")
-		return
-	print("[TEST PASS] Second V press cycles to TARGET_VISION with the existing view-change sound.")
+	print("[TEST PASS] First V press activates RAY-FAN: filter+visor visible, target markers active, existing activation sound plays.")
 
 	scene._unhandled_input(ev_v)
 	if scene.current_rayfan_mode != RayFanVisual.Mode.OFF:
-		_fail("Third V press should return to OFF, got %d!" % scene.current_rayfan_mode)
+		_fail("Second V press should deactivate back to OFF, got %d!" % scene.current_rayfan_mode)
+		return
+	if scene.rayfan_sfx_player.stream != scene.sound_rayfan_view_change:
+		_fail("Deactivating should play the existing sound_rayfan_view_change cue!")
 		return
 	if scene.rayfan_filter_rect.visible or scene.rayfan_lens_rect.visible or scene.rayfan_frame_rect.visible:
 		_fail("OFF should hide the filter and visor completely!")
 		return
-	print("[TEST PASS] Third V press deactivates back to OFF, matching the existing toggle/deactivation semantics.")
+	if scene.rayfan_target_markers.is_active:
+		_fail("The target-marker overlay must deactivate immediately when RAY-FAN turns OFF!")
+		return
+	if not scene.rayfan_on_cooldown:
+		_fail("Deactivating via V should start the cooldown!")
+		return
+	print("[TEST PASS] Second V press deactivates back to OFF, hides markers, and starts the cooldown.")
+
+	# A V press during cooldown must not reactivate.
+	scene._unhandled_input(ev_v)
+	if scene.current_rayfan_mode != RayFanVisual.Mode.OFF:
+		_fail("V during cooldown must not reactivate Fortress RAY-FAN!")
+		return
+	print("[TEST PASS] V during cooldown cannot reactivate Fortress RAY-FAN.")
+	scene.rayfan_on_cooldown = false # this file isn't testing cooldown timing -- see test_rayfan_cooldown.gd
+	scene.rayfan_cooldown_timer = 0.0
 
 	# --------------------------------------------------------------------------
 	# 3-4. Toggling RAY-FAN never touches targeting, firing, Barrel Roll,
@@ -90,8 +112,9 @@ func _init() -> void:
 	var saved_target_twist = scene.timeline_target_twist
 	var saved_aim_depth = scene.aim_depth
 	var saved_player_pos = scene.player.global_position
-	scene._unhandled_input(ev_v) # RETINA_PROTECTION again
-	scene._unhandled_input(ev_v) # TARGET_VISION again
+	scene._set_rayfan_mode(RayFanVisual.Mode.RETINA_PROTECTION) # direct calls bypass the cooldown gate
+	scene._set_rayfan_mode(RayFanVisual.Mode.OFF)
+	scene._set_rayfan_mode(RayFanVisual.Mode.RETINA_PROTECTION)
 	if scene.timeline_segment_label != saved_segment:
 		_fail("Toggling RAY-FAN changed the Fortress timeline segment (%s -> %s)!" % [saved_segment, scene.timeline_segment_label])
 		return
@@ -108,7 +131,7 @@ func _init() -> void:
 		_fail("Toggling RAY-FAN moved the player (should be fully independent of movement/Barrel Roll)!")
 		return
 	print("[TEST PASS] Toggling RAY-FAN leaves targeting, timeline segment/curve/twist, and PAPILLA completely unaffected.")
-	scene._unhandled_input(ev_v) # back to OFF, clean state for later checks
+	scene._set_rayfan_mode(RayFanVisual.Mode.OFF) # clean state for later checks
 
 	# --------------------------------------------------------------------------
 	# 5. No duplicate music: the RAY-FAN SFX player is independent of
@@ -137,46 +160,38 @@ func _init() -> void:
 	print("[TEST PASS] Physical speeds and Engine.time_scale remain unchanged.")
 
 	# --------------------------------------------------------------------------
-	# 7-10. FORTRESS ENEMY VISUAL PARITY (micro cut): Fortress's own
+	# 7-9. FORTRESS ENEMY VISUAL PARITY (micro cut): Fortress's own
 	# GreyboxTarget flying enemies must match the exact Stage 1-3 RAY-FAN
-	# visual profiles -- normal glow gone while active, restored exactly when
-	# OFF, a newly-spawned enemy mid-mode picks up the current state
+	# ACTIVE visual profile -- normal glow gone while active, restored exactly
+	# when OFF, a newly-spawned enemy mid-mode picks up the current state
 	# immediately (via the shared "arena" group lookup GreyboxTarget already
 	# uses), and repeated toggling never degrades the material/state.
 	# --------------------------------------------------------------------------
-	print("\n--- TEST 7-10: FORTRESS ENEMY VISUAL PARITY WITH STAGE 1-3 ---")
+	print("\n--- TEST 7-9: FORTRESS ENEMY VISUAL PARITY WITH STAGE 1-3 ---")
 	var enemy1 = scene._spawn_flying_enemy(Vector3(0, 0, -35), 0, "rayfan_parity_1") # STINGER
 	await process_frame
 	if not is_equal_approx(enemy1.rayfan_enemy_energy_attenuation, 1.0) or not is_equal_approx(enemy1.rayfan_enemy_wire_energy, 4.5):
 		_fail("Freshly-spawned enemy should start with normal (unattenuated) RAY-FAN visual state!")
 		return
 
-	scene._unhandled_input(ev_v) # -> RETINA_PROTECTION
+	scene._set_rayfan_mode(RayFanVisual.Mode.RETINA_PROTECTION) # -> ACTIVE
 	if not is_equal_approx(enemy1.rayfan_enemy_energy_attenuation, RayFanVisual.RETINA_PROFILE["enemy_glow_attenuation"]):
-		_fail("Enemy panel attenuation under RETINA_PROTECTION should match Stage 1-3's RETINA_PROFILE exactly (%.2f), got %.2f!" % [RayFanVisual.RETINA_PROFILE["enemy_glow_attenuation"], enemy1.rayfan_enemy_energy_attenuation])
+		_fail("Enemy panel attenuation under ACTIVE should match Stage 1-3's RETINA_PROFILE exactly (%.2f), got %.2f!" % [RayFanVisual.RETINA_PROFILE["enemy_glow_attenuation"], enemy1.rayfan_enemy_energy_attenuation])
 		return
-	print("[TEST PASS] Fortress enemy under RETINA_PROTECTION matches Stage 1-3's exact panel attenuation (normal glow gone).")
+	print("[TEST PASS] Fortress enemy under ACTIVE matches Stage 1-3's exact panel attenuation (normal glow gone).")
 
-	scene._unhandled_input(ev_v) # -> TARGET_VISION
-	var expected_wire = RayFanVisual.TARGET_VISION_PROFILE["enemy_wire_energy"]
-	var expected_color: Color = RayFanVisual.TARGET_VISION_PROFILE["enemy_wire_color"]
-	if not is_equal_approx(enemy1.rayfan_enemy_wire_energy, expected_wire) or not (enemy1.rayfan_enemy_wire_color_override as Color).is_equal_approx(expected_color):
-		_fail("Enemy under TARGET_VISION should match Stage 1-3's exact wire energy/color override!")
-		return
-	print("[TEST PASS] Fortress enemy under TARGET_VISION matches Stage 1-3's exact wire energy and sensor-contact color override.")
-
-	# A SECOND enemy spawned WHILE TARGET_VISION is already active must pick
-	# up the current state immediately -- same generic mechanism Stage 1-3
-	# relies on (GreyboxTarget._setup_visual()'s "arena" group lookup), now
-	# also satisfied by FortressStage joining that same group.
+	# A SECOND enemy spawned WHILE ACTIVE is already active must pick up the
+	# current state immediately -- same generic mechanism Stage 1-3 relies on
+	# (GreyboxTarget._setup_visual()'s "arena" group lookup), now also
+	# satisfied by FortressStage joining that same group.
 	var enemy2 = scene._spawn_flying_enemy(Vector3(5, 0, -35), 0, "rayfan_parity_2")
 	await process_frame
-	if not is_equal_approx(enemy2.rayfan_enemy_wire_energy, expected_wire) or not (enemy2.rayfan_enemy_wire_color_override as Color).is_equal_approx(expected_color):
-		_fail("An enemy spawned WHILE TARGET_VISION is already active should immediately match the current RAY-FAN state!")
+	if not is_equal_approx(enemy2.rayfan_enemy_energy_attenuation, RayFanVisual.RETINA_PROFILE["enemy_glow_attenuation"]):
+		_fail("An enemy spawned WHILE ACTIVE is already active should immediately match the current RAY-FAN state!")
 		return
-	print("[TEST PASS] An enemy spawned mid-TARGET_VISION immediately matches the currently-active RAY-FAN visual state.")
+	print("[TEST PASS] An enemy spawned mid-ACTIVE immediately matches the currently-active RAY-FAN visual state.")
 
-	scene._unhandled_input(ev_v) # -> OFF
+	scene._set_rayfan_mode(RayFanVisual.Mode.OFF)
 	if not is_equal_approx(enemy1.rayfan_enemy_energy_attenuation, 1.0) or not is_equal_approx(enemy1.rayfan_enemy_wire_energy, 4.5) or enemy1.rayfan_enemy_wire_color_override != null:
 		_fail("Enemy normal appearance must be restored exactly when RAY-FAN turns OFF!")
 		return
@@ -186,11 +201,8 @@ func _init() -> void:
 	print("[TEST PASS] Normal Fortress enemy appearance (1.0 attenuation, 4.5 wire, no color override) restored exactly when RAY-FAN turns OFF.")
 
 	# Repeated toggling must never progressively degrade material/state.
-	# Toggle several times, then explicitly drive back to OFF through the
-	# normal API (rather than depending on toggle-count parity) to check the
-	# final settled state.
 	for i in range(8):
-		scene._unhandled_input(ev_v)
+		scene._set_rayfan_mode(RayFanVisual.Mode.RETINA_PROTECTION if i % 2 == 0 else RayFanVisual.Mode.OFF)
 	scene._set_rayfan_mode(RayFanVisual.Mode.OFF)
 	if not is_equal_approx(enemy1.rayfan_enemy_energy_attenuation, 1.0) or not is_equal_approx(enemy1.rayfan_enemy_wire_energy, 4.5):
 		_fail("Repeated toggling degraded enemy RAY-FAN visual state instead of cleanly settling back to normal!")

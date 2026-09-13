@@ -274,9 +274,12 @@ func _ready() -> void:
 
 var rayfan_enemy_energy_attenuation: float = 1.0
 var rayfan_enemy_wire_energy: float = 4.5
-# RAY-FAN CORRECTIVE MICRO-CUT: null = normal archetype color (RETINA/OFF).
-# A Color here temporarily overrides the dominant VectorContours color
-# (used by TARGET_VISION for bright white/blue-white sensor contacts).
+# null = normal archetype color (the only surviving RAY-FAN modes, ACTIVE and
+# OFF, never override it). A Color here would temporarily override the
+# dominant VectorContours color -- kept as generic plumbing on the shared
+# set_rayfan_visual_state() contract even though nothing currently passes a
+# non-null value (TARGET_VISION, the one mode that used to, was removed in
+# Release Polish Cut 2).
 var rayfan_enemy_wire_color_override = null
 
 func set_rayfan_visual_state(panel_attenuation: float, wire_energy: float, wire_color_override = null) -> void:

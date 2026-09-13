@@ -1,7 +1,16 @@
 extends SceneTree
 
+# RELEASE POLISH CUT 2: RAY-FAN is now a single OFF<->RETINA_PROTECTION
+# toggle (TARGET_VISION removed as a player-selectable second mode -- its
+# enemy-identification idea survives as the always-on-while-active blinking
+# target-marker overlay, covered by test_rayfan_cooldown.gd). This file keeps
+# the enemy-visual-profile/tuning regression coverage the old 3-state cycle
+# test used to provide, trimmed to the surviving OFF/ACTIVE cycle. The Numpad
+# tuning inputs are now debug-only (F11), so this test explicitly enables
+# debug_mode_enabled before exercising them.
+
 func _init() -> void:
-	print("[TEST] Starting RAY-FAN 3-State Vision Cycle Validation...")
+	print("[TEST] Starting RAY-FAN OFF/ACTIVE Cycle Validation...")
 
 	var arena_scene = load("res://src/greybox_arena.tscn")
 	if not arena_scene:
@@ -59,34 +68,41 @@ func _init() -> void:
 		return
 	print("[TEST PASS] Clean initial OFF baseline verified.")
 
-	# RAY-FAN MICRO-CUT: enum is now a 3-state cycle, not a binary toggle.
-	if arena.RayFanMode.keys() != ["OFF", "RETINA_PROTECTION", "TARGET_VISION"]:
-		push_error("[TEST FAIL] RayFanMode enum should be ['OFF', 'RETINA_PROTECTION', 'TARGET_VISION'], got %s" % str(arena.RayFanMode.keys()))
+	# RELEASE POLISH CUT 2: the final public state model is OFF/ACTIVE only
+	# (RETINA_PROTECTION is the one surviving mode, kept under its existing
+	# name -- "OFF / ACTIVE or equivalent existing naming").
+	if arena.RayFanMode.keys() != ["OFF", "RETINA_PROTECTION"]:
+		push_error("[TEST FAIL] RayFanMode enum should be ['OFF', 'RETINA_PROTECTION'] only -- TARGET_VISION must be fully removed, got %s" % str(arena.RayFanMode.keys()))
 		quit(1)
 		return
-	print("[TEST PASS] RayFanMode is the 3-state OFF / RETINA_PROTECTION / TARGET_VISION cycle.")
+	print("[TEST PASS] RayFanMode is the final OFF/ACTIVE (RETINA_PROTECTION) model -- no TARGET_VISION.")
 
 	# =========================================================================
-	# 2. V KEY CYCLE: OFF -> RETINA_PROTECTION -> TARGET_VISION -> OFF
+	# 2. V KEY TOGGLE: OFF -> ACTIVE -> OFF (single step each way)
 	# =========================================================================
 	var ev_v = InputEventKey.new()
 	ev_v.pressed = true
 	ev_v.keycode = KEY_V
+	arena.rayfan_unlocked = true # bypass HM1's narrative gate for this direct-toggle test
 
-	# --- OFF -> RETINA_PROTECTION ---
+	# --- OFF -> ACTIVE ---
 	arena._unhandled_input(ev_v)
 	await process_frame
 
 	if arena.current_rayfan_mode != arena.RayFanMode.RETINA_PROTECTION:
-		push_error("[TEST FAIL] Expected RETINA_PROTECTION after 1st V press, got %d" % arena.current_rayfan_mode)
+		push_error("[TEST FAIL] Expected ACTIVE (RETINA_PROTECTION) after 1st V press, got %d" % arena.current_rayfan_mode)
 		quit(1)
 		return
-	if not filter_rect.visible or not lens_rect.visible or not frame_rect.visible or not hud_label.visible:
-		push_error("[TEST FAIL] Filter, lens, frame, and HUD should be visible in RETINA_PROTECTION")
+	if not filter_rect.visible or not lens_rect.visible or not frame_rect.visible:
+		push_error("[TEST FAIL] Filter, lens, and frame should be visible while ACTIVE")
+		quit(1)
+		return
+	if hud_label.visible:
+		push_error("[TEST FAIL] The Numpad-tuning HUD label is a developer overlay -- must stay hidden while debug_mode_enabled is false")
 		quit(1)
 		return
 	if arena.audio_player.stream != arena.sound_rayfan_visor_on:
-		push_error("[TEST FAIL] OFF -> RETINA_PROTECTION should play Rayfan_visor_on.wav")
+		push_error("[TEST FAIL] OFF -> ACTIVE should play Rayfan_visor_on.wav")
 		quit(1)
 		return
 
@@ -95,189 +111,88 @@ func _init() -> void:
 	var hl1 = float(f_mat.get_shader_parameter("highlight_compression"))
 	var tint1 = float(f_mat.get_shader_parameter("tint_strength"))
 	var glow1 = float(f_mat.get_shader_parameter("glow_attenuation"))
-	var target_enabled1 = bool(f_mat.get_shader_parameter("target_vision_enabled"))
 
-	print("[TEST] RETINA Filter -> Exp: %.2f, Hl: %.2f, Tint: %.2f, Glow: %.2f" % [exp1, hl1, tint1, glow1])
+	print("[TEST] ACTIVE Filter -> Exp: %.2f, Hl: %.2f, Tint: %.2f, Glow: %.2f" % [exp1, hl1, tint1, glow1])
 	if absf(exp1 - 0.96) > 0.01 or absf(hl1 - 0.00) > 0.01 or absf(tint1 - 0.00) > 0.01 or absf(glow1 - 1.00) > 0.01:
-		push_error("[TEST FAIL] RETINA_PROTECTION filter profile mismatch (values must stay exactly unchanged)")
-		quit(1)
-		return
-	if target_enabled1:
-		push_error("[TEST FAIL] target_vision_enabled should be false in RETINA_PROTECTION")
+		push_error("[TEST FAIL] ACTIVE filter profile mismatch (values must stay exactly unchanged)")
 		quit(1)
 		return
 
-	# RAY-FAN DROP REUSE CUT: the visor now drops in from above and settles
-	# over HM1_RAYFAN_VISOR_ENTRANCE_DURATION instead of popping to its final
-	# position instantly -- scale/opacity/visibility are still set immediately
-	# (checked above), only the Y position animates. Wait for it to settle
-	# before asserting the canonical final transform.
+	# RAY-FAN DROP REUSE CUT: the visor drops in from above and settles over
+	# HM1_RAYFAN_VISOR_ENTRANCE_DURATION -- wait for it before asserting the
+	# canonical final transform.
 	await arena.get_tree().create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.1).timeout
 
 	if absf(lens_rect.scale.x - 1.34) > 0.01 or absf(lens_rect.position.y - 10.0) > 0.1 or absf(lens_rect.modulate.a - 0.40) > 0.01:
-		push_error("[TEST FAIL] RETINA lens transform/opacity mismatch: scale=%s, pos=%s, a=%s" % [lens_rect.scale, lens_rect.position, lens_rect.modulate.a])
+		push_error("[TEST FAIL] ACTIVE lens transform/opacity mismatch: scale=%s, pos=%s, a=%s" % [lens_rect.scale, lens_rect.position, lens_rect.modulate.a])
 		quit(1)
 		return
 	if absf(frame_rect.scale.x - 1.34) > 0.01 or absf(frame_rect.position.y - 10.0) > 0.1 or absf(frame_rect.modulate.a - 1.00) > 0.01:
-		push_error("[TEST FAIL] RETINA frame transform/opacity mismatch: scale=%s, pos=%s, a=%s" % [frame_rect.scale, frame_rect.position, frame_rect.modulate.a])
+		push_error("[TEST FAIL] ACTIVE frame transform/opacity mismatch: scale=%s, pos=%s, a=%s" % [frame_rect.scale, frame_rect.position, frame_rect.modulate.a])
 		quit(1)
 		return
-	print("[TEST PASS] RETINA_PROTECTION exact frozen profile + visor_on.wav verified.")
+	print("[TEST PASS] ACTIVE exact frozen profile + visor_on.wav verified.")
 
-	# --- RETINA_PROTECTION -> TARGET_VISION ---
-	arena.audio_player.stream = null
-	arena._unhandled_input(ev_v)
-	await process_frame
-
-	if arena.current_rayfan_mode != arena.RayFanMode.TARGET_VISION:
-		push_error("[TEST FAIL] Expected TARGET_VISION after 2nd V press, got %d" % arena.current_rayfan_mode)
-		quit(1)
-		return
-	if arena.audio_player.stream != arena.sound_rayfan_view_change:
-		push_error("[TEST FAIL] RETINA_PROTECTION -> TARGET_VISION should play change_rayfan_view.wav")
-		quit(1)
-		return
-	if not filter_rect.visible or not lens_rect.visible or not frame_rect.visible:
-		push_error("[TEST FAIL] Filter, lens, and frame should remain visible in TARGET_VISION")
-		quit(1)
-		return
-
-	var target_enabled2 = bool(f_mat.get_shader_parameter("target_vision_enabled"))
-	if not target_enabled2:
-		push_error("[TEST FAIL] target_vision_enabled should be true in TARGET_VISION")
-		quit(1)
-		return
-	if absf(arena.rayfan_enemy_energy_attenuation - 0.15) > 0.01:
-		push_error("[TEST FAIL] TARGET_VISION enemy panel attenuation expected 0.15, got %f" % arena.rayfan_enemy_energy_attenuation)
-		quit(1)
-		return
-	if absf(arena.rayfan_enemy_wire_energy - 4.00) > 0.01:
-		push_error("[TEST FAIL] TARGET_VISION enemy wire energy expected 4.00, got %f" % arena.rayfan_enemy_wire_energy)
-		quit(1)
-		return
-	var expected_contact_color: Color = Color(0.80, 0.95, 1.00)
-	if not arena.rayfan_enemy_wire_color_override is Color or not (arena.rayfan_enemy_wire_color_override as Color).is_equal_approx(expected_contact_color):
-		push_error("[TEST FAIL] TARGET_VISION contact color expected %s, got %s" % [expected_contact_color, arena.rayfan_enemy_wire_color_override])
-		quit(1)
-		return
-	# Section 8: Frame stays 1.00, Lens keeps the same 0.40 as RETINA_PROTECTION.
-	if absf(frame_rect.modulate.a - 1.00) > 0.01:
-		push_error("[TEST FAIL] TARGET_VISION frame opacity expected 1.00, got %f" % frame_rect.modulate.a)
-		quit(1)
-		return
-	if absf(lens_rect.modulate.a - 0.40) > 0.01:
-		push_error("[TEST FAIL] TARGET_VISION lens opacity expected the same 0.40 as RETINA_PROTECTION, got %f" % lens_rect.modulate.a)
-		quit(1)
-		return
-	print("[TEST PASS] TARGET_VISION enables target filter mode + its own enemy profile (0.15 / 4.00 / white-blue contact color) + change_rayfan_view.wav.")
-
-	# TARGET_VISION lifecycle: a newly spawned enemy must immediately inherit
-	# the current TARGET_VISION profile (Section 12), INCLUDING the white/
-	# blue-white contact color -- not its own archetype hue.
-	var target_scene = load("res://src/greybox_target.tscn")
-	var tv_target = target_scene.instantiate() as GreyboxTarget
-	arena.targets_root.add_child(tv_target)
-	tv_target.set_archetype_and_pattern(tv_target.Archetype.STINGER, "stinger_strafe")
-	await process_frame
-	var tv_vis = tv_target.current_visual
-	if absf(tv_vis.emission_energy_multiplier - 3.5 * 0.15) > 0.01:
-		push_error("[TEST FAIL] Enemy spawned during TARGET_VISION did not inherit 0.15 panel attenuation")
-		quit(1)
-		return
-	if not tv_vis.wire_mat.albedo_color.is_equal_approx(expected_contact_color * 4.00):
-		push_error("[TEST FAIL] Enemy spawned during TARGET_VISION did not inherit the white contact color at 4.00 energy: got %s" % tv_vis.wire_mat.albedo_color)
-		quit(1)
-		return
-	if tv_vis.wire_mat.albedo_color.is_equal_approx(tv_vis.wire_emission_color * 4.00):
-		push_error("[TEST FAIL] TARGET_VISION wire color is indistinguishable from the archetype's own hue -- override did not apply")
-		quit(1)
-		return
-	print("[TEST PASS] Enemies spawned while TARGET_VISION is active immediately inherit its visual profile (including contact color).")
-
-	# Section 5: apply consistently across all five enemy archetypes.
-	var tv_arch_enums = [
-		GreyboxTarget.Archetype.STINGER,
-		GreyboxTarget.Archetype.RAIDER,
-		GreyboxTarget.Archetype.RAMMER,
-		GreyboxTarget.Archetype.WEAVER,
-		GreyboxTarget.Archetype.INTERCEPTOR
-	]
-	var tv_arch_patterns = ["stinger_strafe", "raider_arc", "rammer_hunt", "weaver_orbit", "interceptor_cross"]
-	var tv_archetype_targets: Array = []
-	for idx in range(5):
-		var t = target_scene.instantiate() as GreyboxTarget
-		arena.targets_root.add_child(t)
-		t.set_archetype_and_pattern(tv_arch_enums[idx], tv_arch_patterns[idx])
-		await process_frame
-		var v = t.current_visual
-		if not v.wire_mat.albedo_color.is_equal_approx(expected_contact_color * 4.00):
-			push_error("[TEST FAIL] Archetype %d did not receive the TARGET_VISION white contact color: got %s" % [idx, v.wire_mat.albedo_color])
-			quit(1)
-			return
-		tv_archetype_targets.append(t)
-	print("[TEST PASS] All five enemy archetypes receive the TARGET_VISION white/blue-white contact color.")
-
-	# --- TARGET_VISION -> OFF ---
+	# --- ACTIVE -> OFF ---
 	arena.audio_player.stream = null
 	arena._unhandled_input(ev_v)
 	await process_frame
 
 	if arena.current_rayfan_mode != arena.RayFanMode.OFF:
-		push_error("[TEST FAIL] Expected OFF after 3rd V press, got %d" % arena.current_rayfan_mode)
+		push_error("[TEST FAIL] Expected OFF after 2nd V press, got %d" % arena.current_rayfan_mode)
 		quit(1)
 		return
 	if arena.audio_player.stream != arena.sound_rayfan_view_change:
-		push_error("[TEST FAIL] TARGET_VISION -> OFF should play change_rayfan_view.wav")
+		push_error("[TEST FAIL] ACTIVE -> OFF should play change_rayfan_view.wav")
 		quit(1)
 		return
 	if filter_rect.visible or lens_rect.visible or frame_rect.visible or hud_label.visible:
 		push_error("[TEST FAIL] Elements should be hidden when returning to OFF")
 		quit(1)
 		return
-	if arena.rayfan_enemy_wire_color_override != null:
-		push_error("[TEST FAIL] OFF should clear the wire color override, got %s" % arena.rayfan_enemy_wire_color_override)
+	if not arena.rayfan_on_cooldown:
+		push_error("[TEST FAIL] Deactivating (manually, via V) must start the cooldown")
 		quit(1)
 		return
-	if absf(tv_vis.emission_energy_multiplier - 3.5) > 0.01:
-		push_error("[TEST FAIL] OFF did not restore 100%% panels on the TARGET_VISION-spawned enemy")
+	print("[TEST PASS] V toggles the full OFF -> ACTIVE -> OFF cycle cleanly, and starts the cooldown on deactivation.")
+
+	# A rapid V press while on cooldown must not reactivate.
+	arena._unhandled_input(ev_v)
+	await process_frame
+	if arena.current_rayfan_mode != arena.RayFanMode.OFF:
+		push_error("[TEST FAIL] V during cooldown must not reactivate RAY-FAN")
 		quit(1)
 		return
-	if not tv_vis.wire_mat.albedo_color.is_equal_approx(tv_vis.wire_emission_color * 4.5):
-		push_error("[TEST FAIL] OFF did not restore the original archetype wire color: got %s, expected %s" % [tv_vis.wire_mat.albedo_color, tv_vis.wire_emission_color * 4.5])
-		quit(1)
-		return
-	for t in tv_archetype_targets:
-		var v = t.current_visual
-		if not v.wire_mat.albedo_color.is_equal_approx(v.wire_emission_color * 4.5):
-			push_error("[TEST FAIL] OFF did not restore archetype %s original wire color: got %s" % [t.archetype, v.wire_mat.albedo_color])
-			quit(1)
-			return
-		t.queue_free()
-	print("[TEST PASS] V completes the full OFF -> RETINA_PROTECTION -> TARGET_VISION -> OFF cycle cleanly, fully restoring original archetype colors.")
+	print("[TEST PASS] V during cooldown cannot reactivate RAY-FAN.")
+
+	# Clear the cooldown directly (this file isn't testing cooldown timing --
+	# see test_rayfan_cooldown.gd) so the rest of this suite can freely toggle.
+	arena.rayfan_on_cooldown = false
+	arena.rayfan_cooldown_timer = 0.0
 
 	# =========================================================================
 	# 2B. REPEATED CYCLING DOES NOT ACCUMULATE MATERIAL STATE
 	# =========================================================================
 	for _cycle in range(3):
-		arena._unhandled_input(ev_v)
-		arena._unhandled_input(ev_v)
-		arena._unhandled_input(ev_v)
+		arena._unhandled_input(ev_v) # OFF -> ACTIVE
+		arena._unhandled_input(ev_v) # ACTIVE -> OFF (starts cooldown)
+		arena.rayfan_on_cooldown = false # bypass cooldown for the next cycle -- rapid-press safety is TEST above's job
+		arena.rayfan_cooldown_timer = 0.0
 	await process_frame
 	if arena.current_rayfan_mode != arena.RayFanMode.OFF:
-		push_error("[TEST FAIL] Repeated 3x cycling should land back exactly on OFF")
+		push_error("[TEST FAIL] Repeated cycling should land back exactly on OFF")
 		quit(1)
 		return
 	if filter_rect.visible or lens_rect.visible or frame_rect.visible or hud_label.visible:
 		push_error("[TEST FAIL] Repeated cycling left stale visible RAY-FAN state")
 		quit(1)
 		return
-	print("[TEST PASS] Repeated OFF/RETINA/TARGET cycling does not accumulate stale material state.")
-
-	tv_target.queue_free()
+	print("[TEST PASS] Repeated OFF/ACTIVE cycling does not accumulate stale material state.")
 
 	# =========================================================================
-	# 4. Enemy Emission Panels (25%) and Decoupled Wire Energy in RETINA_PROTECTION vs OFF (100% / 4.5)
+	# 4. Enemy Emission Panels (25%) and Decoupled Wire Energy in ACTIVE vs OFF (100% / 4.5)
 	# =========================================================================
+	var target_scene = load("res://src/greybox_target.tscn")
 	var target = target_scene.instantiate() as GreyboxTarget
 	arena.targets_root.add_child(target)
 	target.set_archetype_and_pattern(target.Archetype.STINGER, "stinger_strafe")
@@ -300,22 +215,24 @@ func _init() -> void:
 		return
 	print("[TEST PASS] OFF mode maintains 100% full neon glow (emission=3.5, wire=4.5).")
 
-	# OFF -> RETINA_PROTECTION (single V-equivalent step from OFF)
+	# OFF -> ACTIVE (direct _set_rayfan_mode call -- bypasses cooldown entirely,
+	# same as every other direct call in this file)
 	arena._set_rayfan_mode(arena.RayFanMode.RETINA_PROTECTION)
 	await process_frame
 
 	if absf(vis.emission_energy_multiplier - 0.875) > 0.01:
-		push_error("[TEST FAIL] Target emission in RETINA_PROTECTION expected 0.875 (25%%), got %s" % str(vis.emission_energy_multiplier))
+		push_error("[TEST FAIL] Target emission in ACTIVE expected 0.875 (25%%), got %s" % str(vis.emission_energy_multiplier))
 		quit(1)
 		return
 	var expected_wire_on = vis.wire_emission_color * 1.00
 	if not vis.wire_mat.albedo_color.is_equal_approx(expected_wire_on):
-		push_error("[TEST FAIL] Target wire color in RETINA_PROTECTION expected %s, got %s" % [expected_wire_on, vis.wire_mat.albedo_color])
+		push_error("[TEST FAIL] Target wire color in ACTIVE expected %s, got %s" % [expected_wire_on, vis.wire_mat.albedo_color])
 		quit(1)
 		return
-	print("[TEST PASS] Existing enemy immediately changes to fixed 25% panels and initial 1.00 wire energy in RETINA_PROTECTION.")
+	print("[TEST PASS] Existing enemy immediately changes to fixed 25% panels and initial 1.00 wire energy in ACTIVE.")
 
-	# 5. Test Wire Energy Tuning via NUMPAD - and NUMPAD * (RETINA_PROTECTION only)
+	# 5. Test Wire Energy Tuning via NUMPAD - and NUMPAD * (ACTIVE only, debug-only)
+	arena.debug_mode_enabled = true # Numpad tuning is now gated behind F11
 	var ev_sub = InputEventKey.new()
 	ev_sub.pressed = true
 	ev_sub.keycode = KEY_KP_SUBTRACT
@@ -342,7 +259,18 @@ func _init() -> void:
 		push_error("[TEST FAIL] Panel attenuation changed during wire tuning! got %f" % vis.emission_energy_multiplier)
 		quit(1)
 		return
-	print("[TEST PASS] NUMPAD - / * correctly tunes wire energy while keeping panels fixed at 25%.")
+	print("[TEST PASS] NUMPAD - / * correctly tunes wire energy while keeping panels fixed at 25% (debug_mode_enabled only).")
+
+	# Numpad tuning must do nothing while debug mode is off.
+	arena.debug_mode_enabled = false
+	var wire_before_gate_check = arena.rayfan_enemy_wire_energy
+	arena._unhandled_input(ev_mul)
+	if arena.rayfan_enemy_wire_energy != wire_before_gate_check:
+		push_error("[TEST FAIL] NUMPAD tuning must be inert while debug_mode_enabled is false")
+		quit(1)
+		return
+	print("[TEST PASS] NUMPAD tuning is inert while debug mode is off.")
+	arena.debug_mode_enabled = true
 
 	for _i in range(15):
 		arena._unhandled_input(ev_mul)
@@ -523,7 +451,7 @@ func _init() -> void:
 	for _i in range(15):
 		arena._unhandled_input(ev_heat_down)
 
-	# 6. Spawn new enemy while RETINA_PROTECTION is active (tuned to 2.0 wire, 25% panels)
+	# 6. Spawn new enemy while ACTIVE (tuned to 2.0 wire, 25% panels)
 	var new_target = target_scene.instantiate() as GreyboxTarget
 	arena.targets_root.add_child(new_target)
 	new_target.set_archetype_and_pattern(new_target.Archetype.RAMMER, "rammer_hunt")
@@ -567,15 +495,15 @@ func _init() -> void:
 		return
 	print("[TEST PASS] Enemies spawned while OFF use 100% full panels and 4.5 wire.")
 
-	# 9. OFF -> RETINA_PROTECTION again -> restores tuned wire energy (2.00) and 25% panels
+	# 9. OFF -> ACTIVE again -> restores tuned wire energy (2.00) and 25% panels
 	arena._set_rayfan_mode(arena.RayFanMode.RETINA_PROTECTION)
 	await process_frame
 	if absf(arena.rayfan_enemy_wire_energy - 2.00) > 0.01:
-		push_error("[TEST FAIL] Re-enabling RETINA_PROTECTION did not retain tuned wire energy 2.00, got %f" % arena.rayfan_enemy_wire_energy)
+		push_error("[TEST FAIL] Re-enabling ACTIVE did not retain tuned wire energy 2.00, got %f" % arena.rayfan_enemy_wire_energy)
 		quit(1)
 		return
 
-	# 10. Hit Flash and Archetype Reconfiguration Test for all 5 archetypes under RETINA_PROTECTION (Wire=2.00, Panels=25%)
+	# 10. Hit Flash and Archetype Reconfiguration Test for all 5 archetypes under ACTIVE (Wire=2.00, Panels=25%)
 	var arch_enums = [
 		GreyboxTarget.Archetype.STINGER,
 		GreyboxTarget.Archetype.RAIDER,
@@ -639,7 +567,7 @@ func _init() -> void:
 			push_error("[TEST FAIL] Reconfigured archetype %d failed to inherit 2.00 wire color" % next_arch)
 			quit(1)
 			return
-	print("[TEST PASS] Hit-flash restore + archetype reconfiguration verified under RETINA_PROTECTION.")
+	print("[TEST PASS] Hit-flash restore + archetype reconfiguration verified under ACTIVE.")
 
 	# =========================================================================
 	# 11. Stage 3 Lava Emissive, Lava Albedo Heat, and Atmosphere Factor Overrides
@@ -669,31 +597,10 @@ func _init() -> void:
 	var on_heat = float(s3_vis.vortex_material.get_shader_parameter("planet_lava_albedo_heat_factor"))
 	var on_atmo = float(s3_vis.vortex_material.get_shader_parameter("planet_atmosphere_emissive_factor"))
 	if absf(on_lava - 0.00) > 0.01 or absf(on_heat - 0.00) > 0.01 or absf(on_atmo - 1.00) > 0.01:
-		push_error("[TEST FAIL] Stage 3 lava/heat/atmo in RETINA_PROTECTION expected 0.00/0.00/1.00, got %f/%f/%f" % [on_lava, on_heat, on_atmo])
+		push_error("[TEST FAIL] Stage 3 lava/heat/atmo in ACTIVE expected 0.00/0.00/1.00, got %f/%f/%f" % [on_lava, on_heat, on_atmo])
 		quit(1)
 		return
-	print("[TEST PASS] Stage 3 planet lava receives 0.00, heat receives 0.00, and atmo receives 1.00 when RETINA_PROTECTION is active.")
-
-	# TARGET_VISION reuses the same lava/atmo suppression as RETINA_PROTECTION.
-	arena._set_rayfan_mode(arena.RayFanMode.TARGET_VISION)
-	await process_frame
-	var tv_lava = float(s3_vis.vortex_material.get_shader_parameter("planet_lava_emissive_factor"))
-	var tv_heat = float(s3_vis.vortex_material.get_shader_parameter("planet_lava_albedo_heat_factor"))
-	var tv_atmo = float(s3_vis.vortex_material.get_shader_parameter("planet_atmosphere_emissive_factor"))
-	if absf(tv_lava - 0.00) > 0.01 or absf(tv_heat - 0.00) > 0.01 or absf(tv_atmo - 1.00) > 0.01:
-		push_error("[TEST FAIL] Stage 3 lava/heat/atmo in TARGET_VISION expected same suppression as RETINA (0.00/0.00/1.00), got %f/%f/%f" % [tv_lava, tv_heat, tv_atmo])
-		quit(1)
-		return
-	print("[TEST PASS] TARGET_VISION keeps the volcanic planet suppressed the same way RETINA_PROTECTION does.")
-
-	arena._unhandled_input(ev_heat_up)
-	await process_frame
-	var live_heat = float(s3_vis.vortex_material.get_shader_parameter("planet_lava_albedo_heat_factor"))
-	if absf(live_heat - tv_heat) > 0.01:
-		push_error("[TEST FAIL] NUMPAD lava tuning should be inert while in TARGET_VISION (scope-isolated from RETINA tuning), got %f" % live_heat)
-		quit(1)
-		return
-	print("[TEST PASS] Numpad lava/wire/lens tuning stays RETINA_PROTECTION-only and does not leak into TARGET_VISION.")
+	print("[TEST PASS] Stage 3 planet lava receives 0.00, heat receives 0.00, and atmo receives 1.00 when ACTIVE.")
 
 	arena._set_rayfan_mode(arena.RayFanMode.OFF)
 	await process_frame
@@ -716,6 +623,6 @@ func _init() -> void:
 	print("[TEST PASS] Stage transitions clean without visual leaks.")
 
 	print("\n========================================================")
-	print("ALL RAY-FAN 3-STATE VISION CYCLE VALIDATION TESTS PASSED.")
+	print("ALL RAY-FAN OFF/ACTIVE CYCLE VALIDATION TESTS PASSED.")
 	print("========================================================")
 	quit(0)

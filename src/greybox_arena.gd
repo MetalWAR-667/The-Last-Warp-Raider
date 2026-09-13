@@ -189,14 +189,27 @@ var mouse_mode_before_pause: int = Input.MOUSE_MODE_VISIBLE
 @onready var rayfan_lens_rect: TextureRect = $CanvasLayer/RayFanLens if has_node("CanvasLayer/RayFanLens") else null
 @onready var rayfan_frame_rect: TextureRect = $CanvasLayer/RayFanFrame if has_node("CanvasLayer/RayFanFrame") else null
 @onready var rayfan_hud_label: Label = $CanvasLayer/RayFanHUDLabel if has_node("CanvasLayer/RayFanHUDLabel") else null
+# RELEASE POLISH CUT 2: shared marker overlay (see rayfan_target_markers.gd) --
+# told which enemies root/camera to read once here, toggled on/off exactly
+# when RAY-FAN itself is (see _set_rayfan_mode).
+@onready var rayfan_target_markers: RayFanTargetMarkers = $CanvasLayer/RayFanTargetMarkers if has_node("CanvasLayer/RayFanTargetMarkers") else null
+
+# RELEASE POLISH CUT 2: DEBUG HYGIENE. One explicit authority gating every
+# retained developer-only shortcut (see _handle_debug_input below) -- default
+# OFF on launch, toggled by F11, never persisted between runs.
+var debug_mode_enabled: bool = false
 # CUT 3: HERO MOMENT 3 -- FORTRESS INTRO overlay/panel nodes.
 @onready var hm3_overlay: ColorRect = $CanvasLayer/HM3Overlay if has_node("CanvasLayer/HM3Overlay") else null
 @onready var hm3_panel_1: TextureRect = $CanvasLayer/HM3Panel1 if has_node("CanvasLayer/HM3Panel1") else null
 @onready var hm3_panel_2: TextureRect = $CanvasLayer/HM3Panel2 if has_node("CanvasLayer/HM3Panel2") else null
 @onready var hm3_panel_3: TextureRect = $CanvasLayer/HM3Panel3 if has_node("CanvasLayer/HM3Panel3") else null
 
-# RAY-FAN MICRO-CUT: 3-state vision cycle (was a binary OFF/ON toggle).
-# CUT 2: the enum/profile/tuning-constant definitions themselves now live in
+# RELEASE POLISH CUT 2: RAY-FAN is now a single OFF<->RETINA_PROTECTION
+# toggle (the old 3-state OFF/RETINA_PROTECTION/TARGET_VISION cycle is gone --
+# TARGET_VISION as a player-selectable second mode has been removed; its
+# enemy-identification idea survives as the always-on-while-active blinking
+# target-marker overlay, see rayfan_target_markers.gd). The enum/profile/
+# tuning-constant definitions themselves still live in
 # res://src/rayfan_visual.gd (RayFanVisual), the single shared implementation
 # also used by FortressStage, so there is exactly one canonical definition --
 # these are aliases, not a second copy, preserving every existing external
@@ -205,15 +218,30 @@ const RayFanMode = RayFanVisual.Mode
 const RAYFAN_LENS_PATH: String = RayFanVisual.LENS_PATH
 const RAYFAN_FRAME_PATH: String = RayFanVisual.FRAME_PATH
 const RAYFAN_PROFILE = RayFanVisual.RETINA_PROFILE
-const RAYFAN_TARGET_VISION_PROFILE = RayFanVisual.TARGET_VISION_PROFILE
 
 var current_rayfan_mode: RayFanMode = RayFanMode.OFF
 var rayfan_enemy_energy_attenuation: float = 1.0
 var rayfan_enemy_wire_energy: float = 4.5
-# RAY-FAN CORRECTIVE MICRO-CUT: null = normal archetype colors (OFF/RETINA).
-# TARGET_VISION sets this to a bright white/blue-white Color so enemies read
-# as unmistakable sensor contacts. Never mutates archetype base colors.
+# null = normal archetype colors (both OFF and RETINA_PROTECTION leave enemy
+# colors untouched -- never mutates archetype base colors).
 var rayfan_enemy_wire_color_override = null
+
+# RELEASE POLISH CUT 2: RAY-FAN LIMITED USE + COOLDOWN. Simple per-frame
+# float countdowns (no Timer-node architecture) -- exactly the same idiom
+# already used throughout this file (banner_timer, hero_moment_timer, etc.).
+# Exported so Metal can playtest/tune these in the Inspector; not frozen
+# design values.
+@export_group("RAY-FAN")
+@export var rayfan_active_duration: float = 6.0
+@export var rayfan_cooldown_duration: float = 8.0
+var rayfan_active_timer: float = 0.0
+var rayfan_on_cooldown: bool = false
+var rayfan_cooldown_timer: float = 0.0
+# RAY-FAN must still not appear in the Tutorial or Stage 1: true only once
+# Hero Moment 1's own narrative reveal has shown "PRESS [V] TO ENGAGE" (see
+# _start_hm1_rayfan_wait_for_v below) -- V is a no-op before that, same as
+# it already is during Hero Moment 2.
+var rayfan_unlocked: bool = false
 
 # A. ENEMY WIRE ENERGY (1.0 -> 4.5, step 0.25, initial 1.00)
 const RAYFAN_INITIAL_WIRE_ENERGY: float = RayFanVisual.INITIAL_WIRE_ENERGY
@@ -701,6 +729,7 @@ func _process(delta: float) -> void:
 	_process_edge_camp_detection(delta)
 	_process_stinger_replenishment(delta)
 	_process_stage_and_wave_flow(delta)
+	_process_rayfan_timers(delta)
 	_process_aiming_and_reticle(delta)
 	_process_hud_text()
 	_handle_screen_hit_flash(delta)
@@ -728,6 +757,15 @@ func _start_stage(new_stage: StageID) -> void:
 			# persistent node across the whole session, never re-instantiated.
 			_run_finalized = false
 			_death_sequence_active = false
+			# RELEASE POLISH CUT 2: a new run restores canonical RAY-FAN
+			# availability -- locked again until HM1's reveal, OFF, no active
+			# timer, no cooldown carried over from a previous run.
+			if current_rayfan_mode != RayFanMode.OFF:
+				_set_rayfan_mode(RayFanMode.OFF, false)
+			rayfan_active_timer = 0.0
+			rayfan_on_cooldown = false
+			rayfan_cooldown_timer = 0.0
+			rayfan_unlocked = false
 			if player:
 				player.reset_for_new_run()
 			_cancel_hero_moment_1()
@@ -1266,13 +1304,16 @@ const PRESENTATION_GATE_SAFETY_TIMEOUT: float = 1.2
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F1:
-			# DEBUG-ONLY: jump directly to Fortress level for fast iteration
-			if OS.is_debug_build():
-				get_viewport().set_input_as_handled()
-				get_tree().change_scene_to_file("res://src/fortress_stage.tscn")
-				return
-		elif event.keycode == KEY_ESCAPE:
+		# RELEASE POLISH CUT 2 (DEBUG HYGIENE): the one explicit authority
+		# gating every retained developer-only shortcut below -- default OFF,
+		# never persisted between runs. F11 itself is always live (never
+		# gated) and never touches normal game input.
+		if event.keycode == KEY_F11:
+			debug_mode_enabled = not debug_mode_enabled
+			if not debug_mode_enabled:
+				_disable_debug_overlays()
+			return
+		if event.keycode == KEY_ESCAPE:
 			# Only reachable while NOT already paused (this whole node uses
 			# the default pausable process mode, so it simply stops
 			# receiving input once get_tree().paused is true -- PauseMenu's
@@ -1280,80 +1321,104 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _can_open_pause_menu():
 				get_viewport().set_input_as_handled()
 				_open_pause_menu()
-		elif event.keycode == KEY_F3:
-			GreyboxTarget.debug_overlay_visible = not GreyboxTarget.debug_overlay_visible
-		elif event.keycode == KEY_F5:
-			# DEBUG-ONLY (same convention as F3 above): add score for quick testing.
-			current_score += 1000
-		elif event.keycode == KEY_F6:
-			# DEBUG-ONLY: simulate a qualifying run-complete score and jump
-			# straight to the High Score/Credits name-entry flow.
-			if high_score_credits:
-				high_score_credits.open_for_completion(current_score + 50000)
-		elif event.keycode == KEY_F7:
-			# DEBUG-ONLY: reset the local Top 10 leaderboard to factory defaults.
-			Leaderboard.reset_to_factory_defaults()
-		elif event.keycode == KEY_1:
-			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
-		elif event.keycode == KEY_2:
-			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
-		elif event.keycode == KEY_3:
-			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
-		elif event.keycode == KEY_4:
-			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
-		elif event.keycode == KEY_5:
-			_start_isolated_test_archetype(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
-		elif event.keycode == KEY_6:
-			# Direct Comparison: Current Parametric RAIDER
-			_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
-		elif event.keycode == KEY_7:
-			# Direct Comparison: Path3D RAIDER (Reference Route)
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 1)
-		elif event.keycode == KEY_Y:
-			# Path3D RAIDER (Mirrored Variant Route)
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", 38.0, 1)
-		elif event.keycode == KEY_8:
-			# Direct Comparison: Path3D RAMMER (Rear-Top Ingress -> Dynamic Commit)
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", 46.0, 1)
-		elif event.keycode == KEY_I:
-			# Path3D RAMMER (Rear-Left Ingress -> Dynamic Commit)
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Left", 46.0, 1)
-		elif event.keycode == KEY_O:
-			# Path3D RAMMER (Rear-Right Ingress -> Dynamic Commit)
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Right", 46.0, 1)
-		elif event.keycode == KEY_9:
-			# Direct Comparison: Path3D INTERCEPTOR (Reference Crossing)
-			_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", 48.0, 1)
-		elif event.keycode == KEY_U:
-			# Path3D INTERCEPTOR (Mirrored Variant Crossing)
-			_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", 48.0, 1)
-		elif event.keycode == KEY_P:
-			# Formation Experiment: 3 RAIDERs following RaiderPath_Arc with offset
-			_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 3)
-		elif event.keycode == KEY_V:
+			return
+		if event.keycode == KEY_V:
 			# HERO MOMENT 2 CUT: RAY-FAN is temporarily owned by the warp
 			# formation spectacle -- V is a no-op (no mode change, no audio)
 			# for the duration of Hero Moment 2, restored immediately after.
-			if not is_rayfan_locked_for_hero_moment_2:
+			# RELEASE POLISH CUT 2: also a no-op before Hero Moment 1's own
+			# narrative reveal -- RAY-FAN must not appear in the Tutorial or
+			# Stage 1.
+			if not is_rayfan_locked_for_hero_moment_2 and rayfan_unlocked:
 				_toggle_rayfan_mode()
-		elif event.keycode == KEY_KP_SUBTRACT:
-			_adjust_rayfan_wire_energy(-RAYFAN_STEP_WIRE_ENERGY)
-		elif event.keycode == KEY_KP_MULTIPLY:
-			_adjust_rayfan_wire_energy(RAYFAN_STEP_WIRE_ENERGY)
-		elif event.keycode == KEY_KP_4:
-			_adjust_rayfan_lens_opacity(-RAYFAN_STEP_LENS_OPACITY)
-		elif event.keycode == KEY_KP_5:
-			_adjust_rayfan_lens_opacity(RAYFAN_STEP_LENS_OPACITY)
-		elif event.keycode == KEY_KP_1:
-			_adjust_rayfan_lava_emissive(-RAYFAN_STEP_LAVA_EMISSIVE)
-		elif event.keycode == KEY_KP_2:
-			_adjust_rayfan_lava_emissive(RAYFAN_STEP_LAVA_EMISSIVE)
-		elif event.keycode == KEY_KP_7:
-			_adjust_rayfan_lava_albedo_heat(-RAYFAN_STEP_LAVA_ALBEDO_HEAT)
-		elif event.keycode == KEY_KP_8:
-			_adjust_rayfan_lava_albedo_heat(RAYFAN_STEP_LAVA_ALBEDO_HEAT)
-		elif event.keycode == KEY_0:
-			_start_stage(StageID.STAGE_1_DEEP_SPACE)
+			return
+		if debug_mode_enabled:
+			_handle_debug_input(event)
+
+# RELEASE POLISH CUT 2 (DEBUG HYGIENE): every retained developer-only
+# shortcut, moved here verbatim from the normal input handler above and
+# gated behind debug_mode_enabled (F11) -- normal gameplay never reaches any
+# of this. None of these are new; this is a relocation + gate, not a rewrite.
+func _handle_debug_input(event: InputEvent) -> void:
+	if event.keycode == KEY_F1:
+		# DEBUG-ONLY: jump directly to Fortress level for fast iteration
+		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://src/fortress_stage.tscn")
+	elif event.keycode == KEY_F3:
+		GreyboxTarget.debug_overlay_visible = not GreyboxTarget.debug_overlay_visible
+	elif event.keycode == KEY_F5:
+		# DEBUG-ONLY (same convention as F3 above): add score for quick testing.
+		current_score += 1000
+	elif event.keycode == KEY_F6:
+		# DEBUG-ONLY: simulate a qualifying run-complete score and jump
+		# straight to the High Score/Credits name-entry flow.
+		if high_score_credits:
+			high_score_credits.open_for_completion(current_score + 50000)
+	elif event.keycode == KEY_F7:
+		# DEBUG-ONLY: reset the local Top 10 leaderboard to factory defaults.
+		Leaderboard.reset_to_factory_defaults()
+	elif event.keycode == KEY_1:
+		_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+	elif event.keycode == KEY_2:
+		_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_ellipse", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+	elif event.keycode == KEY_3:
+		_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_s_pass", SpawnSector.FAR_LEFT, EngagementSector.MID_LEFT)
+	elif event.keycode == KEY_4:
+		_start_isolated_test_archetype(GreyboxTarget.Archetype.RAMMER, "rammer_hunt", SpawnSector.FAR_TOP, EngagementSector.MID_TOP)
+	elif event.keycode == KEY_5:
+		_start_isolated_test_archetype(GreyboxTarget.Archetype.INTERCEPTOR, "interceptor_cross", SpawnSector.FAR_RIGHT, EngagementSector.MID_RIGHT)
+	elif event.keycode == KEY_6:
+		# Direct Comparison: Current Parametric RAIDER
+		_start_isolated_test_archetype(GreyboxTarget.Archetype.RAIDER, "raider_arc", SpawnSector.FAR_UPPER_LEFT, EngagementSector.MID_LEFT)
+	elif event.keycode == KEY_7:
+		# Direct Comparison: Path3D RAIDER (Reference Route)
+		_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 1)
+	elif event.keycode == KEY_Y:
+		# Path3D RAIDER (Mirrored Variant Route)
+		_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc_Mirror", 38.0, 1)
+	elif event.keycode == KEY_8:
+		# Direct Comparison: Path3D RAMMER (Rear-Top Ingress -> Dynamic Commit)
+		_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Dive", 46.0, 1)
+	elif event.keycode == KEY_I:
+		# Path3D RAMMER (Rear-Left Ingress -> Dynamic Commit)
+		_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Left", 46.0, 1)
+	elif event.keycode == KEY_O:
+		# Path3D RAMMER (Rear-Right Ingress -> Dynamic Commit)
+		_start_isolated_path_test(GreyboxTarget.Archetype.RAMMER, "RammerPath_Right", 46.0, 1)
+	elif event.keycode == KEY_9:
+		# Direct Comparison: Path3D INTERCEPTOR (Reference Crossing)
+		_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross", 48.0, 1)
+	elif event.keycode == KEY_U:
+		# Path3D INTERCEPTOR (Mirrored Variant Crossing)
+		_start_isolated_path_test(GreyboxTarget.Archetype.INTERCEPTOR, "InterceptorPath_Cross_Mirror", 48.0, 1)
+	elif event.keycode == KEY_P:
+		# Formation Experiment: 3 RAIDERs following RaiderPath_Arc with offset
+		_start_isolated_path_test(GreyboxTarget.Archetype.RAIDER, "RaiderPath_Arc", 38.0, 3)
+	elif event.keycode == KEY_KP_SUBTRACT:
+		_adjust_rayfan_wire_energy(-RAYFAN_STEP_WIRE_ENERGY)
+	elif event.keycode == KEY_KP_MULTIPLY:
+		_adjust_rayfan_wire_energy(RAYFAN_STEP_WIRE_ENERGY)
+	elif event.keycode == KEY_KP_4:
+		_adjust_rayfan_lens_opacity(-RAYFAN_STEP_LENS_OPACITY)
+	elif event.keycode == KEY_KP_5:
+		_adjust_rayfan_lens_opacity(RAYFAN_STEP_LENS_OPACITY)
+	elif event.keycode == KEY_KP_1:
+		_adjust_rayfan_lava_emissive(-RAYFAN_STEP_LAVA_EMISSIVE)
+	elif event.keycode == KEY_KP_2:
+		_adjust_rayfan_lava_emissive(RAYFAN_STEP_LAVA_EMISSIVE)
+	elif event.keycode == KEY_KP_7:
+		_adjust_rayfan_lava_albedo_heat(-RAYFAN_STEP_LAVA_ALBEDO_HEAT)
+	elif event.keycode == KEY_KP_8:
+		_adjust_rayfan_lava_albedo_heat(RAYFAN_STEP_LAVA_ALBEDO_HEAT)
+	elif event.keycode == KEY_0:
+		_start_stage(StageID.STAGE_1_DEEP_SPACE)
+
+# RELEASE POLISH CUT 2 (DEBUG HYGIENE): turning debug mode back off must
+# never leave a debug-only overlay stuck on-screen with no way to hide it.
+func _disable_debug_overlays() -> void:
+	GreyboxTarget.debug_overlay_visible = false
+	if rayfan_hud_label:
+		rayfan_hud_label.visible = false
 
 var is_isolated_test_mode: bool = false
 var isolated_test_name: String = ""
@@ -2351,6 +2416,11 @@ func _process_hm1_rayfan_intro(delta: float) -> void:
 func _start_hm1_rayfan_wait_for_v() -> void:
 	hm1_rayfan_phase = HM1RayFanPhase.WAITING_FOR_V
 	hm1_rayfan_phase_elapsed = 0.0
+	# RELEASE POLISH CUT 2: this is the exact narrative moment RAY-FAN is
+	# revealed -- V is a no-op before this (Tutorial/Stage 1) and becomes live
+	# from here on for the rest of the run (reset alongside every other
+	# per-run RAY-FAN state in _start_stage(STAGE_1_DEEP_SPACE)).
+	rayfan_unlocked = true
 	_show_banner("RAY-FAN™ SYSTEM READY\nPRESS [V] TO ENGAGE", STRUCTURAL_PURPLE, 999.0)
 
 # First V press of the run lands on RETINA_PROTECTION (guaranteed by the
@@ -2759,6 +2829,10 @@ func _init_rayfan_playtest() -> void:
 	tex_rayfan_lens = RayFanVisual.load_lens_texture()
 	tex_rayfan_frame = RayFanVisual.load_frame_texture()
 
+	if rayfan_target_markers:
+		rayfan_target_markers.host_camera = camera
+		rayfan_target_markers.enemies_root = targets_root
+
 	# Ensure initial state is OFF with 100% clean baseline
 	_set_rayfan_mode(RayFanMode.OFF, false)
 
@@ -3013,14 +3087,46 @@ func _hm3_update_panel_entrance(panel: TextureRect, t: float, start_offset: Vect
 	panel.offset_top = offset.y
 	panel.offset_bottom = offset.y
 
+# RELEASE POLISH CUT 2: OFF<->ACTIVE only (RETINA_PROTECTION is the final,
+# only surviving mode -- see rayfan_visual.gd). Limited use + cooldown: OFF
+# refuses to (re)activate while on cooldown; leaving ACTIVE (manually or via
+# automatic timeout, see _process_rayfan_timers) always starts the cooldown.
 func _toggle_rayfan_mode() -> void:
 	match current_rayfan_mode:
 		RayFanMode.OFF:
+			if rayfan_on_cooldown:
+				_show_rayfan_cooldown_feedback()
+				return
 			_set_rayfan_mode(RayFanMode.RETINA_PROTECTION)
+			rayfan_active_timer = rayfan_active_duration
 		RayFanMode.RETINA_PROTECTION:
-			_set_rayfan_mode(RayFanMode.TARGET_VISION)
-		RayFanMode.TARGET_VISION:
-			_set_rayfan_mode(RayFanMode.OFF)
+			_deactivate_rayfan()
+
+# Shared by a manual V-driven deactivation and an automatic active-duration
+# timeout (see _process_rayfan_timers) -- exactly one path starts the cooldown,
+# so both cases are guaranteed to agree.
+func _deactivate_rayfan() -> void:
+	_set_rayfan_mode(RayFanMode.OFF)
+	rayfan_on_cooldown = true
+	rayfan_cooldown_timer = rayfan_cooldown_duration
+
+func _show_rayfan_cooldown_feedback() -> void:
+	_show_banner("RAY-FAN COOLING", Color(3.0, 0.4, 0.3), 0.8)
+
+# Per-frame float countdowns (no Timer-node architecture) -- called once per
+# real gameplay frame from _process() below, so entering/exiting stages (which
+# simply stop/resume calling this) can never create a duplicate timer.
+func _process_rayfan_timers(delta: float) -> void:
+	if current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
+		rayfan_active_timer -= delta
+		if rayfan_active_timer <= 0.0:
+			_deactivate_rayfan()
+	elif rayfan_on_cooldown:
+		rayfan_cooldown_timer -= delta
+		if rayfan_cooldown_timer <= 0.0:
+			rayfan_on_cooldown = false
+			rayfan_cooldown_timer = 0.0
+			_show_banner("RAY-FAN READY", Color(0.3, 2.0, 2.5), 0.8)
 
 func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 	var previous_mode = current_rayfan_mode
@@ -3055,6 +3161,9 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 				stage3_visuals.set_planet_lava_albedo_heat_factor(1.00)
 				stage3_visuals.set_planet_atmosphere_emissive_factor(1.00)
 
+			if rayfan_target_markers:
+				rayfan_target_markers.set_active(false)
+
 			if show_feedback:
 				_show_banner("RAY-FAN: OFF", Color(3.0, 0.4, 0.3), 1.2)
 
@@ -3081,40 +3190,14 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 				stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
 				stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
 
+			if rayfan_target_markers:
+				rayfan_target_markers.set_active(true)
+
+			# The simple, player-facing feedback banner -- no internal tuning
+			# numbers exposed here (Numpad tuning has its own dedicated debug-
+			# only banners, see _adjust_rayfan_*).
 			if show_feedback:
-				_show_banner("RAY-FAN: RETINA [WIRE: %.2f | LENS: %.2f | LAVA E: %.2f | LAVA A: %.2f | ATMO: %.2f]" % [rayfan_enemy_wire_energy, rayfan_tuned_lens_opacity, current_lava_emissive, current_lava_albedo_heat, current_atmo_emissive], Color(0.3, 2.0, 2.5), 1.2)
-
-		RayFanMode.TARGET_VISION:
-			# Target-vision enemy profile is a fixed prototype value, not tied
-			# to the RETINA_PROTECTION tuning variables (kept scope-isolated
-			# per RAY-FAN MICRO-CUT -- Numpad tuning stays RETINA-only).
-			rayfan_enemy_energy_attenuation = RAYFAN_TARGET_VISION_PROFILE["enemy_panel_attenuation"]
-			rayfan_enemy_wire_energy = RAYFAN_TARGET_VISION_PROFILE["enemy_wire_energy"]
-			# Same lava/atmosphere suppression as RETINA_PROTECTION -- keeps
-			# the volcanic planet from dominating the sensor view too.
-			current_lava_emissive = rayfan_tuned_lava_emissive
-			current_lava_albedo_heat = rayfan_tuned_lava_albedo_heat
-			current_atmo_emissive = RAYFAN_FIXED_ATMO_EMISSIVE
-
-			RayFanVisual.apply_target_vision_filter(rayfan_filter_rect)
-
-			# Same visor mask/lens opacity as RETINA_PROTECTION (Section 8:
-			# no independent TARGET lens tuning yet).
-			_apply_rayfan_visor_transform(RAYFAN_PROFILE["mask_scale"], RAYFAN_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity)
-
-			# TARGET_VISION forces the dominant VectorContours color to a
-			# bright white/blue-white HDR sensor-contact tint (archetype hues
-			# are never mutated -- switching away restores them automatically).
-			rayfan_enemy_wire_color_override = RAYFAN_TARGET_VISION_PROFILE["enemy_wire_color"]
-			_apply_enemy_rayfan_visual_state_to_all(rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
-
-			if stage3_visuals and is_instance_valid(stage3_visuals):
-				stage3_visuals.set_planet_lava_emissive_factor(current_lava_emissive)
-				stage3_visuals.set_planet_lava_albedo_heat_factor(current_lava_albedo_heat)
-				stage3_visuals.set_planet_atmosphere_emissive_factor(current_atmo_emissive)
-
-			if show_feedback:
-				_show_banner("RAY-FAN: TARGET VISION [WIRE: %.2f | LENS: %.2f]" % [rayfan_enemy_wire_energy, rayfan_tuned_lens_opacity], Color(0.3, 1.6, 2.6), 1.2)
+				_show_banner("RAY-FAN: ON", Color(0.3, 2.0, 2.5), 1.2)
 
 	if show_feedback and previous_mode != current_rayfan_mode:
 		if previous_mode == RayFanMode.OFF and current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
@@ -3191,27 +3274,25 @@ func _apply_enemy_rayfan_visual_state_to_all(panel_attenuation: float, wire_ener
 func _apply_enemy_energy_attenuation_to_all(attenuation: float) -> void:
 	_apply_enemy_rayfan_visual_state_to_all(attenuation, 1.0 + (4.5 - 1.0) * attenuation)
 
+# RELEASE POLISH CUT 2 (DEBUG HYGIENE): this is a developer tuning readout
+# (raw internal values + Numpad key hints) -- never shown to a normal player,
+# only while debug_mode_enabled (F11) is on, exactly like the Numpad tuning
+# inputs themselves (see _handle_debug_input).
 func _update_rayfan_hud() -> void:
 	if not rayfan_hud_label:
+		return
+	if not debug_mode_enabled:
+		rayfan_hud_label.visible = false
 		return
 	match current_rayfan_mode:
 		RayFanMode.OFF:
 			rayfan_hud_label.visible = false
 		RayFanMode.RETINA_PROTECTION:
-			rayfan_hud_label.text = "RAY-FAN: RETINA\nPANELS: 25%%\nWIRE:   %.2f [NUM - / *]\nLENS:   %.2f [NUM 4 / 5]\nLAVA E: %.2f [NUM 1 / 2]\nLAVA A: %.2f [NUM 7 / 8]\nATMO:   %.2f\n[ V: CYCLE ]" % [
+			rayfan_hud_label.text = "RAY-FAN: ON\nPANELS: 25%%\nWIRE:   %.2f [NUM - / *]\nLENS:   %.2f [NUM 4 / 5]\nLAVA E: %.2f [NUM 1 / 2]\nLAVA A: %.2f [NUM 7 / 8]\nATMO:   %.2f\n[ V: TOGGLE ]" % [
 				rayfan_enemy_wire_energy,
 				rayfan_tuned_lens_opacity,
 				current_lava_emissive,
 				current_lava_albedo_heat,
 				current_atmo_emissive
-			]
-			rayfan_hud_label.visible = true
-		RayFanMode.TARGET_VISION:
-			rayfan_hud_label.text = "RAY-FAN: TARGET\nPANELS: %.0f%%\nWIRE:   %.2f\nLENS:   %.2f [NUM 4 / 5]\nMONO:   %.2f\nSCAN:   %.2f\n[ V: CYCLE ]" % [
-				RAYFAN_TARGET_VISION_PROFILE["enemy_panel_attenuation"] * 100.0,
-				rayfan_enemy_wire_energy,
-				rayfan_tuned_lens_opacity,
-				RAYFAN_TARGET_VISION_PROFILE["target_mono_strength"],
-				RAYFAN_TARGET_VISION_PROFILE["target_scanline_intensity"]
 			]
 			rayfan_hud_label.visible = true

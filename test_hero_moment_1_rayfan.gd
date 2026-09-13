@@ -216,26 +216,22 @@ func _init() -> void:
 	print("[TEST PASS] Hero Moment completes and Stage 2 begins through the existing transition authority.")
 
 	# =========================================================================
-	# TEST 8: NORMAL POST-TUTORIAL V CYCLE RESUMES (RETINA -> TARGET -> OFF)
+	# TEST 8: NORMAL POST-TUTORIAL V TOGGLE RESUMES (ACTIVE -> OFF)
+	# RELEASE POLISH CUT 2: RAY-FAN is now a single OFF<->ACTIVE toggle
+	# (TARGET_VISION removed) -- one V press deactivates directly.
 	# =========================================================================
-	print("\n--- TEST 8: POST-TUTORIAL V CYCLE UNCHANGED ---")
+	print("\n--- TEST 8: POST-TUTORIAL V TOGGLE UNCHANGED ---")
 	if arena.current_rayfan_mode != arena.RayFanMode.RETINA_PROTECTION:
-		push_error("[TEST FAIL] RAY-FAN should still be in RETINA_PROTECTION right after the tutorial")
-		quit(1)
-		return
-	arena._unhandled_input(ev_v)
-	await process_frame
-	if arena.current_rayfan_mode != arena.RayFanMode.TARGET_VISION:
-		push_error("[TEST FAIL] Post-tutorial V cycle broken: expected TARGET_VISION, got %d" % arena.current_rayfan_mode)
+		push_error("[TEST FAIL] RAY-FAN should still be ACTIVE (RETINA_PROTECTION) right after the tutorial")
 		quit(1)
 		return
 	arena._unhandled_input(ev_v)
 	await process_frame
 	if arena.current_rayfan_mode != arena.RayFanMode.OFF:
-		push_error("[TEST FAIL] Post-tutorial V cycle broken: expected OFF, got %d" % arena.current_rayfan_mode)
+		push_error("[TEST FAIL] Post-tutorial V toggle broken: expected OFF, got %d" % arena.current_rayfan_mode)
 		quit(1)
 		return
-	print("[TEST PASS] Normal V cycle (RETINA -> TARGET -> OFF) resumes unchanged after the tutorial.")
+	print("[TEST PASS] Normal V toggle (ACTIVE -> OFF) resumes unchanged after the tutorial.")
 
 	print("\n========================================================")
 	print("ALL HERO MOMENT 1 RAY-FAN TUTORIAL TESTS PASSED CLEANLY.")

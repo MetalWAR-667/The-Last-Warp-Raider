@@ -32,17 +32,32 @@ func _init() -> void:
 	root.add_child(arena)
 	await process_frame
 
-	# 3. Simulate F1 key press event
+	# RELEASE POLISH CUT 2 (DEBUG HYGIENE): F1 is now gated behind the single
+	# debug_mode_enabled authority (toggled by F11) instead of OS.is_debug_build() --
+	# must do nothing while off, and must work once enabled.
 	var f1_event = InputEventKey.new()
 	f1_event.keycode = KEY_F1
 	f1_event.pressed = true
 	f1_event.echo = false
 
-	# Call _unhandled_input with F1
 	arena._unhandled_input(f1_event)
 	await process_frame
+	if current_scene and current_scene.get_script() and current_scene.get_script().resource_path == "res://src/fortress_stage.gd":
+		push_error("[TEST FAIL] F1 must do nothing while debug_mode_enabled is false")
+		quit(1)
+		return
+	print("[TEST PASS] F1 is inert while debug_mode_enabled is false.")
 
-	print("[TEST PASS] F1 debug input handled without error.")
+	arena.debug_mode_enabled = true
+	arena._unhandled_input(f1_event)
+	await process_frame
+	await process_frame
+	await process_frame
+	if not current_scene or not current_scene.get_script() or current_scene.get_script().resource_path != "res://src/fortress_stage.gd":
+		push_error("[TEST FAIL] F1 should jump directly to FortressStage once debug_mode_enabled is true")
+		quit(1)
+		return
+	print("[TEST PASS] F1 debug shortcut jumps to FortressStage once debug_mode_enabled is true.")
 
 	# 4. Verify Fortress Stage scene directly loadable and runnable
 	var fortress_res = load("res://src/fortress_stage.tscn")

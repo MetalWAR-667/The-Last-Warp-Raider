@@ -154,35 +154,22 @@ func _init() -> void:
 	print("[TEST PASS] OFF -> RETINA_PROTECTION preserves the exact state transition and executes/resolves the drop entrance.")
 
 	# =========================================================================
-	# TEST B7/B8: RETINA -> TARGET PRESERVES STATE + RESOLVES TO CANONICAL TRANSFORM
+	# TEST B9: ACTIVE -> OFF REMOVES/DISABLES THE VISUAL NORMALLY (NO DROP-OUT)
+	# RELEASE POLISH CUT 2: RAY-FAN is now a single OFF<->ACTIVE toggle
+	# (TARGET_VISION removed), so this now tests the direct RETINA->OFF
+	# transition instead of an intermediate TARGET_VISION step.
 	# =========================================================================
-	print("\n--- TEST B7/B8: RETINA -> TARGET STATE + CANONICAL TRANSFORM ---")
-	arena._set_rayfan_mode(arena.RayFanMode.TARGET_VISION)
-	if arena.current_rayfan_mode != arena.RayFanMode.TARGET_VISION:
-		push_error("[TEST FAIL] RETINA -> TARGET_VISION state transition must be preserved exactly")
-		quit(1)
-		return
-	await arena.get_tree().create_timer(arena.HM1_RAYFAN_VISOR_ENTRANCE_DURATION + 0.1).timeout
-	if absf(arena.rayfan_lens_rect.position.y - final_y) > 0.5 or absf(arena.rayfan_frame_rect.position.y - final_y) > 0.5:
-		push_error("[TEST FAIL] RETINA -> TARGET should resolve to the exact same canonical final_y=%s" % final_y)
-		quit(1)
-		return
-	print("[TEST PASS] RETINA_PROTECTION -> TARGET_VISION preserves state and resolves to the canonical final transform.")
-
-	# =========================================================================
-	# TEST B9: TARGET -> OFF REMOVES/DISABLES THE VISUAL NORMALLY (NO DROP-OUT)
-	# =========================================================================
-	print("\n--- TEST B9: TARGET -> OFF INSTANT REMOVAL, UNCHANGED ---")
+	print("\n--- TEST B9: ACTIVE -> OFF INSTANT REMOVAL, UNCHANGED ---")
 	arena._set_rayfan_mode(arena.RayFanMode.OFF)
 	if arena.rayfan_lens_rect.visible or arena.rayfan_frame_rect.visible:
-		push_error("[TEST FAIL] TARGET -> OFF should hide the visor instantly, exactly as before -- no drop-out animation")
+		push_error("[TEST FAIL] ACTIVE -> OFF should hide the visor instantly, exactly as before -- no drop-out animation")
 		quit(1)
 		return
 	if arena.rayfan_lens_rect.modulate.a != 0.0:
-		push_error("[TEST FAIL] TARGET -> OFF should zero the lens alpha instantly")
+		push_error("[TEST FAIL] ACTIVE -> OFF should zero the lens alpha instantly")
 		quit(1)
 		return
-	print("[TEST PASS] TARGET_VISION -> OFF removes the visual instantly and normally, unchanged.")
+	print("[TEST PASS] ACTIVE -> OFF removes the visual instantly and normally, unchanged.")
 
 	# =========================================================================
 	# TEST B10: REPEATED CYCLES DO NOT ACCUMULATE TRANSFORM OFFSET
@@ -203,7 +190,8 @@ func _init() -> void:
 	# =========================================================================
 	print("\n--- TEST B11: RAPID V TRANSITIONS, NO STALE TWEENS/VISUALS ---")
 	arena._set_rayfan_mode(arena.RayFanMode.RETINA_PROTECTION)
-	arena._set_rayfan_mode(arena.RayFanMode.TARGET_VISION)
+	arena._set_rayfan_mode(arena.RayFanMode.OFF)
+	arena._set_rayfan_mode(arena.RayFanMode.RETINA_PROTECTION)
 	arena._set_rayfan_mode(arena.RayFanMode.OFF)
 	await process_frame
 	if arena.rayfan_lens_rect.visible or arena.rayfan_frame_rect.visible:

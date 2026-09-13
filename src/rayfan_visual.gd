@@ -30,9 +30,19 @@ class_name RayFanVisual
 # FortressStage's RAY-FAN entirely, which is the root cause of Fortress
 # enemies keeping their normal glow under RAY-FAN. apply_enemy_visual_state()
 # below is now shared and used by BOTH hosts.
+#
+# RELEASE POLISH CUT 2 (RAY-FAN SIMPLIFICATION): the 3-state OFF/RETINA_
+# PROTECTION/TARGET_VISION cycle is now a single OFF<->RETINA_PROTECTION
+# toggle -- TARGET_VISION as a player-selectable second visual mode is
+# removed entirely (its one useful idea, enemy identification, survives as a
+# much simpler always-on-while-active blinking target-marker overlay --
+# see rayfan_target_markers.gd -- not a second vision mode). RETINA_
+# PROTECTION keeps its existing name ("OFF / ACTIVE or equivalent existing
+# naming" -- it already IS the final, only surviving mode) rather than being
+# renamed, to keep this change as small as possible.
 # ==============================================================================
 
-enum Mode { OFF, RETINA_PROTECTION, TARGET_VISION }
+enum Mode { OFF, RETINA_PROTECTION }
 
 const LENS_PATH: String = "res://assets/Textures/ray-fan_lens.png"
 const FRAME_PATH: String = "res://assets/Textures/ray-fan_frame.png"
@@ -46,21 +56,6 @@ const RETINA_PROFILE: Dictionary = {
 	"mask_scale": 1.34,
 	"mask_offset_y": 10.0,
 	"enemy_glow_attenuation": 0.25
-}
-
-# TARGET_VISION: initial prototype profile (Terminator/Predator-debug-like
-# combat sensor view). Not frozen -- Metal tunes further after playtest.
-const TARGET_VISION_PROFILE: Dictionary = {
-	"exposure": 0.50,
-	"highlight_compression": 0.65,
-	"tint_strength": 0.00,
-	"glow_attenuation": 0.60,
-	"enemy_panel_attenuation": 0.15,
-	"enemy_wire_energy": 4.00,
-	"enemy_wire_color": Color(0.80, 0.95, 1.00),
-	"target_mono_strength": 0.85,
-	"target_scanline_intensity": 0.35,
-	"target_noise_strength": 0.04
 }
 
 const INITIAL_WIRE_ENERGY: float = 1.00
@@ -181,22 +176,6 @@ static func apply_retina_filter(filter_rect: ColorRect) -> void:
 		sm.set_shader_parameter("highlight_compression", RETINA_PROFILE["highlight_compression"])
 		sm.set_shader_parameter("tint_strength", RETINA_PROFILE["tint_strength"])
 		sm.set_shader_parameter("glow_attenuation", RETINA_PROFILE["glow_attenuation"])
-
-static func apply_target_vision_filter(filter_rect: ColorRect) -> void:
-	if not filter_rect:
-		return
-	filter_rect.visible = true
-	if filter_rect.material is ShaderMaterial:
-		var sm := filter_rect.material as ShaderMaterial
-		sm.set_shader_parameter("filter_enabled", true)
-		sm.set_shader_parameter("target_vision_enabled", true)
-		sm.set_shader_parameter("exposure", TARGET_VISION_PROFILE["exposure"])
-		sm.set_shader_parameter("highlight_compression", TARGET_VISION_PROFILE["highlight_compression"])
-		sm.set_shader_parameter("tint_strength", TARGET_VISION_PROFILE["tint_strength"])
-		sm.set_shader_parameter("glow_attenuation", TARGET_VISION_PROFILE["glow_attenuation"])
-		sm.set_shader_parameter("target_mono_strength", TARGET_VISION_PROFILE["target_mono_strength"])
-		sm.set_shader_parameter("target_scanline_intensity", TARGET_VISION_PROFILE["target_scanline_intensity"])
-		sm.set_shader_parameter("target_noise_strength", TARGET_VISION_PROFILE["target_noise_strength"])
 
 # Applies the RAY-FAN enemy visual state (panel attenuation / wire energy /
 # optional wire color override) to every enemy under `targets_root` that

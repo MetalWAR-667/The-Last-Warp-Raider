@@ -168,26 +168,26 @@ func _init() -> void:
 
 	# --------------------------------------------------------------------------
 	# 9. Direct Fortress debug entry (F1) still works alongside this path.
+	# RELEASE POLISH CUT 2 (DEBUG HYGIENE): F1 is now gated behind the single
+	# debug_mode_enabled authority (toggled by F11) instead of OS.is_debug_build().
 	# --------------------------------------------------------------------------
 	print("\n--- TEST 9: DIRECT FORTRESS DEBUG ENTRY (F1) STILL WORKS ---")
 	var arena2 = _new_arena()
 	await process_frame
 	await process_frame
-	if OS.is_debug_build():
-		var ev = InputEventKey.new()
-		ev.pressed = true
-		ev.keycode = KEY_F1
-		arena2._unhandled_input(ev)
-		await process_frame
-		await process_frame
-		await process_frame
-		var cur_script2 = current_scene.get_script() if current_scene else null
-		if not cur_script2 or cur_script2.resource_path != "res://src/fortress_stage.gd":
-			_fail("F1 debug shortcut should still jump directly to FortressStage!")
-			return
-		print("[TEST PASS] F1 debug shortcut still jumps directly to FortressStage, unaffected by the normal-run integration.")
-	else:
-		print("[TEST SKIP] Not a debug build -- F1 shortcut is intentionally gated off (see test_debug_f1_shortcut.gd for full coverage).")
+	arena2.debug_mode_enabled = true
+	var ev = InputEventKey.new()
+	ev.pressed = true
+	ev.keycode = KEY_F1
+	arena2._unhandled_input(ev)
+	await process_frame
+	await process_frame
+	await process_frame
+	var cur_script2 = current_scene.get_script() if current_scene else null
+	if not cur_script2 or cur_script2.resource_path != "res://src/fortress_stage.gd":
+		_fail("F1 debug shortcut should still jump directly to FortressStage!")
+		return
+	print("[TEST PASS] F1 debug shortcut still jumps directly to FortressStage, unaffected by the normal-run integration.")
 
 	print("\n========================================================")
 	print("ALL CUT 1 STAGE 3 -> FORTRESS INTEGRATION TESTS PASSED.")

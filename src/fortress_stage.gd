@@ -641,6 +641,26 @@ var rayfan_enemy_energy_attenuation: float = 1.0
 var rayfan_enemy_wire_energy: float = 4.5
 var rayfan_enemy_wire_color_override = null
 
+# RELEASE POLISH CUT 2: RAY-FAN LIMITED USE + COOLDOWN. Mirrors GreyboxArena's
+# own implementation exactly (same export names/defaults) -- simple per-frame
+# float countdowns, no Timer-node architecture. Fortress is always reached
+# well after Hero Moment 1's narrative reveal, so there is no "unlocked" gate
+# to mirror here.
+@export_group("RAY-FAN")
+@export var rayfan_active_duration: float = 6.0
+@export var rayfan_cooldown_duration: float = 8.0
+var rayfan_active_timer: float = 0.0
+var rayfan_on_cooldown: bool = false
+var rayfan_cooldown_timer: float = 0.0
+
+# RELEASE POLISH CUT 2: shared marker overlay (see rayfan_target_markers.gd).
+@onready var rayfan_target_markers: RayFanTargetMarkers = $CanvasLayer/RayFanTargetMarkers if has_node("CanvasLayer/RayFanTargetMarkers") else null
+
+# RELEASE POLISH CUT 2 (DEBUG HYGIENE): one explicit authority gating every
+# retained developer-only shortcut (see _handle_debug_input below) -- default
+# OFF on launch, toggled by F11, never persisted between runs.
+var debug_mode_enabled: bool = false
+
 var mat_hull: ShaderMaterial
 var reticle_3d_mat: StandardMaterial3D
 
@@ -785,18 +805,56 @@ func _init_rayfan() -> void:
 		add_child(rayfan_sfx_player)
 	tex_rayfan_lens = RayFanVisual.load_lens_texture()
 	tex_rayfan_frame = RayFanVisual.load_frame_texture()
+	if rayfan_target_markers:
+		rayfan_target_markers.host_camera = camera
+		rayfan_target_markers.enemies_root = targets_root
 	_set_rayfan_mode(RayFanMode.OFF, false)
 
-# Mirrors GreyboxArena's _toggle_rayfan_mode exactly (same Mode enum, same
-# 3-state cycle) -- see rayfan_visual.gd for the shared implementation notes.
+# RELEASE POLISH CUT 2: mirrors GreyboxArena's _toggle_rayfan_mode exactly --
+# OFF<->ACTIVE only (RETINA_PROTECTION is the final, only surviving mode),
+# with the same limited-use + cooldown behavior.
 func _toggle_rayfan_mode() -> void:
 	match current_rayfan_mode:
 		RayFanMode.OFF:
+			if rayfan_on_cooldown:
+				_show_rayfan_cooldown_feedback()
+				return
 			_set_rayfan_mode(RayFanMode.RETINA_PROTECTION)
+			rayfan_active_timer = rayfan_active_duration
 		RayFanMode.RETINA_PROTECTION:
-			_set_rayfan_mode(RayFanMode.TARGET_VISION)
-		RayFanMode.TARGET_VISION:
-			_set_rayfan_mode(RayFanMode.OFF)
+			_deactivate_rayfan()
+
+func _deactivate_rayfan() -> void:
+	_set_rayfan_mode(RayFanMode.OFF)
+	rayfan_on_cooldown = true
+	rayfan_cooldown_timer = rayfan_cooldown_duration
+
+# Fortress has no generic banner system (unlike GreyboxArena's _show_banner) --
+# reuses the exact same existing wave_label HUD element every other final-
+# sequence status line already uses, with a small transient priority window
+# (see _process_hud_text) rather than inventing a new HUD component.
+const RAYFAN_FEEDBACK_HOLD: float = 0.8
+var rayfan_feedback_text: String = ""
+var rayfan_feedback_timer: float = 0.0
+
+func _show_rayfan_cooldown_feedback() -> void:
+	rayfan_feedback_text = "RAY-FAN COOLING"
+	rayfan_feedback_timer = RAYFAN_FEEDBACK_HOLD
+
+func _process_rayfan_timers(delta: float) -> void:
+	if rayfan_feedback_timer > 0.0:
+		rayfan_feedback_timer -= delta
+	if current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
+		rayfan_active_timer -= delta
+		if rayfan_active_timer <= 0.0:
+			_deactivate_rayfan()
+	elif rayfan_on_cooldown:
+		rayfan_cooldown_timer -= delta
+		if rayfan_cooldown_timer <= 0.0:
+			rayfan_on_cooldown = false
+			rayfan_cooldown_timer = 0.0
+			rayfan_feedback_text = "RAY-FAN READY"
+			rayfan_feedback_timer = RAYFAN_FEEDBACK_HOLD
 
 # CUT 2 (RAY-FAN FORTRESS INTEGRATION): mirrors GreyboxArena's _set_rayfan_mode
 # using the SAME shared RayFanVisual filter/visor mechanics and the SAME two
@@ -826,6 +884,8 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			rayfan_enemy_wire_energy = 4.5
 			rayfan_enemy_wire_color_override = null
 			RayFanVisual.apply_enemy_visual_state(targets_root, rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
+			if rayfan_target_markers:
+				rayfan_target_markers.set_active(false)
 		RayFanMode.RETINA_PROTECTION:
 			RayFanVisual.apply_retina_filter(rayfan_filter_rect)
 			rayfan_visor_drop_tween = RayFanVisual.drop_in_visor(self, rayfan_lens_rect, rayfan_frame_rect, tex_rayfan_lens, tex_rayfan_frame,
@@ -839,18 +899,8 @@ func _set_rayfan_mode(new_mode: RayFanMode, show_feedback: bool = true) -> void:
 			rayfan_enemy_wire_energy = rayfan_tuned_wire_energy
 			rayfan_enemy_wire_color_override = null
 			RayFanVisual.apply_enemy_visual_state(targets_root, rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
-		RayFanMode.TARGET_VISION:
-			RayFanVisual.apply_target_vision_filter(rayfan_filter_rect)
-			rayfan_visor_drop_tween = RayFanVisual.drop_in_visor(self, rayfan_lens_rect, rayfan_frame_rect, tex_rayfan_lens, tex_rayfan_frame,
-				RayFanVisual.RETINA_PROFILE["mask_scale"], RayFanVisual.RETINA_PROFILE["mask_offset_y"], rayfan_tuned_lens_opacity,
-				RayFanVisual.VISOR_ENTRANCE_DURATION, rayfan_visor_drop_tween)
-			# FORTRESS ENEMY VISUAL PARITY: same fixed TARGET_VISION enemy
-			# profile (panel attenuation, wire energy, bright sensor-contact
-			# wire color override) already used in Stage 1-3.
-			rayfan_enemy_energy_attenuation = RayFanVisual.TARGET_VISION_PROFILE["enemy_panel_attenuation"]
-			rayfan_enemy_wire_energy = RayFanVisual.TARGET_VISION_PROFILE["enemy_wire_energy"]
-			rayfan_enemy_wire_color_override = RayFanVisual.TARGET_VISION_PROFILE["enemy_wire_color"]
-			RayFanVisual.apply_enemy_visual_state(targets_root, rayfan_enemy_energy_attenuation, rayfan_enemy_wire_energy, rayfan_enemy_wire_color_override)
+			if rayfan_target_markers:
+				rayfan_target_markers.set_active(true)
 
 	if show_feedback and previous_mode != current_rayfan_mode and rayfan_sfx_player:
 		if previous_mode == RayFanMode.OFF and current_rayfan_mode == RayFanMode.RETINA_PROTECTION:
@@ -2712,6 +2762,7 @@ func _process(delta: float) -> void:
 	_process_twist_choreography(delta)
 	_process_final_sequence(delta)
 	_process_climactic_slowmo_bullets()
+	_process_rayfan_timers(delta)
 
 	# 1. Structure Track Update (Cooldown continues during curves; spawning held until allowed sector returns)
 	match structure_state:
@@ -2781,7 +2832,13 @@ func _process_hud_text() -> void:
 	if wave_label:
 		wave_label.modulate = STRUCTURAL_PURPLE * brightness_pulse
 		wave_label.add_theme_color_override("font_shadow_color", glow_color)
-		if final_phase == FortressFinalPhase.CORE_REVEAL:
+		if rayfan_feedback_timer > 0.0:
+			# RELEASE POLISH CUT 2: a brief transient priority window for
+			# RAY-FAN COOLING/READY feedback, reusing this exact existing
+			# label rather than a new HUD component -- falls back to the
+			# normal status text below once it expires.
+			wave_label.text = rayfan_feedback_text
+		elif final_phase == FortressFinalPhase.CORE_REVEAL:
 			wave_label.text = "WARNING: FORTRESS CORE DETECTED"
 		elif final_phase == FortressFinalPhase.STABILIZER_ACTIVE or final_phase == FortressFinalPhase.CLIMACTIC_SLOWMO:
 			wave_label.text = "DESTROY THE STABILIZER"
@@ -2935,39 +2992,24 @@ func _get_avg_frame_ms() -> float:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		# Toggle Debug Diagnostic Overlay ([F3])
-		if event.keycode == KEY_F3:
-			show_debug_hud = not show_debug_hud
-			if debug_label:
-				debug_label.visible = show_debug_hud
-		# Toggle standalone red on-screen music clock ([F2])
-		elif event.keycode == KEY_F2:
-			show_clock_hud = not show_clock_hud
-			if clock_label:
-				clock_label.visible = show_clock_hud
+		# RELEASE POLISH CUT 2 (DEBUG HYGIENE): the one explicit authority
+		# gating every retained developer-only shortcut below -- default OFF,
+		# never persisted between runs. F11 itself is always live (never
+		# gated) and never touches normal game input.
+		if event.keycode == KEY_F11:
+			debug_mode_enabled = not debug_mode_enabled
+			if not debug_mode_enabled:
+				_disable_debug_overlays()
+			return
 		# CUT 2: RAY-FAN vision cycle ([V]) -- same existing gameplay system
 		# and semantics as Stage 1/2/3 (see _set_rayfan_mode above).
-		elif event.keycode == KEY_V:
+		if event.keycode == KEY_V:
 			_toggle_rayfan_mode()
-		# CUT 4: Debug Core Jump ([C]) -- reuses the EXACT production
-		# _enter_core_reveal() path (no separate fake Core implementation for
-		# debug); only seeks the music position, which the cut's own spec
-		# explicitly sanctions for a debug-only Core jump.
-		elif event.keycode == KEY_C:
-			if final_phase == FortressFinalPhase.FORTRESS_RUN and music_player:
-				music_player.seek(CORE_ENTRY_TIME_SEC)
-				_enter_core_reveal()
-			# CUT 5: a second [C] press while the Stabilizer is live instantly
-			# destroys it via the EXACT production damage path (take_hit ->
-			# _destroy_stabilizer -> enemy_destroyed -> _on_stabilizer_destroyed)
-			# so Metal can inspect the climax/ending without needing to aim --
-			# no separate fake ending implementation.
-			elif (final_phase == FortressFinalPhase.STABILIZER_ACTIVE or final_phase == FortressFinalPhase.CLIMACTIC_SLOWMO) and stabilizer and is_instance_valid(stabilizer):
-				stabilizer.take_hit(stabilizer.health, 3)
+			return
 		# CUT 5: ESC exits the final ending hold into the EXISTING Credits
 		# flow. Gated strictly to END_HOLD so this can never interfere with
 		# any other ESC behavior (Fortress had no ESC handling before this).
-		elif event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_ESCAPE:
 			if final_phase == FortressFinalPhase.END_HOLD and not credits_opened:
 				get_viewport().set_input_as_handled()
 				_open_ending_credits()
@@ -2979,156 +3021,200 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _can_open_pause_menu():
 				get_viewport().set_input_as_handled()
 				_open_pause_menu()
+			return
+		if debug_mode_enabled:
+			_handle_debug_input(event)
+
+# RELEASE POLISH CUT 2 (DEBUG HYGIENE): every retained developer-only
+# shortcut, moved here verbatim from the normal input handler above and
+# gated behind debug_mode_enabled (F11) -- normal gameplay never reaches any
+# of this. None of these are new; this is a relocation + gate, not a rewrite.
+func _handle_debug_input(event: InputEvent) -> void:
+	# Toggle Debug Diagnostic Overlay ([F3])
+	if event.keycode == KEY_F3:
+		show_debug_hud = not show_debug_hud
+		if debug_label:
+			debug_label.visible = show_debug_hud
+	# Toggle standalone red on-screen music clock ([F2])
+	elif event.keycode == KEY_F2:
+		show_clock_hud = not show_clock_hud
+		if clock_label:
+			clock_label.visible = show_clock_hud
+	# CUT 4: Debug Core Jump ([C]) -- reuses the EXACT production
+	# _enter_core_reveal() path (no separate fake Core implementation for
+	# debug); only seeks the music position, which the cut's own spec
+	# explicitly sanctions for a debug-only Core jump.
+	elif event.keycode == KEY_C:
+		if final_phase == FortressFinalPhase.FORTRESS_RUN and music_player:
+			music_player.seek(CORE_ENTRY_TIME_SEC)
+			_enter_core_reveal()
+		# CUT 5: a second [C] press while the Stabilizer is live instantly
+		# destroys it via the EXACT production damage path (take_hit ->
+		# _destroy_stabilizer -> enemy_destroyed -> _on_stabilizer_destroyed)
+		# so Metal can inspect the climax/ending without needing to aim --
+		# no separate fake ending implementation.
+		elif (final_phase == FortressFinalPhase.STABILIZER_ACTIVE or final_phase == FortressFinalPhase.CLIMACTIC_SLOWMO) and stabilizer and is_instance_valid(stabilizer):
+			stabilizer.take_hit(stabilizer.health, 3)
 		# Encounter Group Hotkeys ([1]..[5], [0]: Dynamic)
-		elif event.keycode == KEY_1:
-			debug_encounter_group = EncounterGroup.FORCE_HAZARD
-			_plan_next_structural_encounter()
-		elif event.keycode == KEY_2:
-			debug_encounter_group = EncounterGroup.FORCE_ARMED_V
-			_plan_next_structural_encounter()
-		elif event.keycode == KEY_3:
-			debug_encounter_group = EncounterGroup.FORCE_ARMED_H
-			_plan_next_structural_encounter()
-		elif event.keycode == KEY_4:
-			debug_encounter_group = EncounterGroup.FORCE_AERIAL_RAIDER
-		elif event.keycode == KEY_5:
-			debug_encounter_group = EncounterGroup.FORCE_AERIAL_SQUADRON
-		elif event.keycode == KEY_0:
-			debug_encounter_group = EncounterGroup.DYNAMIC
-			_plan_next_structural_encounter()
-		# Cycle Encounter Group ([T])
-		elif event.keycode == KEY_T:
-			debug_encounter_group = ((debug_encounter_group + 1) % 6) as EncounterGroup
-			_plan_next_structural_encounter()
-		# Curve Debug Cycle ([K]: Straight -> Left -> Right -> Straight)
-		# CUT 0W: now activates a smooth DEBUG curve override (eases via the
-		# same transition as the automatic sequence, never snaps). Does NOT by
-		# itself resume the automatic test sequence — use ['] for that.
-		elif event.keycode == KEY_K:
-			if debug_force_curve_dir == DEBUG_CURVE_NONE or debug_force_curve_dir == 1:
-				debug_force_curve_dir = 0
-			elif debug_force_curve_dir == 0:
-				debug_force_curve_dir = -1
-			else:
-				debug_force_curve_dir = 1
-		# Twist Debug Cycle ([J]: Auto/Timeline -> Off -> Moderate -> Strong -> Auto/Timeline)
-		# CUT 0Y: twist is now continuous and timeline-authored, so [J] cycles
-		# a smooth DEBUG override through preset amounts (mirroring [K] for
-		# curve) instead of snapping a discrete legacy enum. Cycling back to
-		# "Auto" clears the override and resumes the authored timeline (or the
-		# structural-safety/legacy fallback, per the normal priority order).
-		elif event.keycode == KEY_J:
-			if debug_force_twist_amount == DEBUG_TWIST_NONE:
-				debug_force_twist_amount = 0.0
-			elif debug_force_twist_amount == 0.0:
-				debug_force_twist_amount = TWIST_MODERATE_PRESET
-			elif debug_force_twist_amount == TWIST_MODERATE_PRESET:
-				debug_force_twist_amount = TWIST_STRONG_PRESET
-			else:
-				debug_force_twist_amount = DEBUG_TWIST_NONE
-		# CUT 0W DEBUG CURVE OVERRIDE — direct force, for perceptual testing only.
-		# Every digit 0-9 is already bound (encounter groups / travel-speed
-		# debug), so these are the nearest unused keys, grouped like the
-		# travel-speed debug cluster.
-		elif event.keycode == KEY_BRACKETLEFT: # [
-			debug_force_curve_dir = -1 # force LEFT
-		elif event.keycode == KEY_BRACKETRIGHT: # ]
-			debug_force_curve_dir = 1 # force RIGHT
-		elif event.keycode == KEY_BACKSLASH: # \
-			debug_force_curve_dir = 0 # force STRAIGHT
-		elif event.keycode == KEY_APOSTROPHE: # '
-			debug_force_curve_dir = DEBUG_CURVE_NONE # clear override, resume automatic curve test sequence
-		# CUT 0V.4 DEBUG TRAVEL SPEED OVERRIDE — for perceptual testing, NOT for tuning.
-		# NOTE: the spec's requested [0] for EXTREME conflicts with the pre-existing
-		# [0]=DYNAMIC encounter-group hotkey above, so EXTREME is bound to [6] instead
-		# (the one unused digit — [1]-[5] and [0] are all already encounter-group keys).
-		elif event.keycode == KEY_8:
-			debug_force_travel_speed = TRAVEL_SPEED_SLOW # SLOW TEST (60)
-		elif event.keycode == KEY_9:
-			debug_force_travel_speed = TRAVEL_SPEED_VERY_FAST # VERY_FAST TEST (500)
-		elif event.keycode == KEY_6:
-			debug_force_travel_speed = TRAVEL_SPEED_EXTREME # EXTREME TEST (800) — substituted for [0], see note above
-		elif event.keycode == KEY_7:
-			debug_force_travel_speed = -1.0 # Clear override, resume authored music choreography
-		# Optional fixed-step nudge of the current debug override (no-op unless one is active)
-		elif event.keycode == KEY_MINUS:
-			if debug_force_travel_speed >= 0.0:
-				debug_force_travel_speed = clampf(debug_force_travel_speed - DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
-		elif event.keycode == KEY_EQUAL:
-			if debug_force_travel_speed >= 0.0:
-				debug_force_travel_speed = clampf(debug_force_travel_speed + DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
-		# Force Immediate Setpiece Trigger ([Space] for testing/debug)
-		elif event.keycode == KEY_SPACE:
-			if are_structural_setpieces_allowed() and final_phase == FortressFinalPhase.FORTRESS_RUN:
-				_spawn_next_setpiece()
-		# Reset Run ([R])
-		elif event.keycode == KEY_R:
-			if player and player.has_method("reset_for_new_run"):
-				player.reset_for_new_run()
-			_clear_active_pieces()
-			_clear_targets()
-			x_starvation_count = 0
-			current_setpiece_speed = HAZARD_SETPIECE_SPEED
-			current_setpiece_has_turret = false
-			_build_timeline() # CUT 0Y: re-validate order + re-read Inspector values on reset
-			structure_cooldown_target = _roll_structure_cooldown()
-			structure_cooldown_timer = structure_cooldown_target
-			structure_state = TrackState.WAITING
-			aerial_cooldown_target = _rng.randf_range(MIN_AERIAL_COOLDOWN_SEC, MAX_AERIAL_COOLDOWN_SEC)
-			aerial_cooldown_timer = aerial_cooldown_target
-			aerial_state = TrackState.WAITING
-			_plan_next_structural_encounter()
-			_reset_travel_speed_sequence()
-			_reset_curve_sequence()
-			_reset_twist_sequence()
-			# CUT 4: _clear_targets() above already frees core_node/stabilizer
-			# (both parented under targets_root) -- just clear the now-stale
-			# references and rewind the final-sequence state so a restart
-			# never leaves Core/Stabilizer state or duplicate targets behind.
-			final_phase = FortressFinalPhase.FORTRESS_RUN
-			final_phase_elapsed = 0.0
-			core_node = null
-			stabilizer = null
-			# CUT 5: clear every ending/climax leftover -- no stale slow-motion
-			# multiplier, no ending overlay/whiteout, no duplicate audio flags,
-			# final phase already reset correctly above.
-			_stabilizer_kill_processed = false
-			_warning_shown = false
-			_warning_hidden = false
-			objective_label_age = 0.0
-			_kaboom_fired = false
-			ending_revealed = false
-			ending_crossfading = false
-			ending_slot_elapsed = 0.0
-			ending_index = 0
-			credits_opened = false
-			_exit_climactic_slowmo()
-			if objective_label:
-				objective_label.visible = false
-			if end_hold_prompt:
-				end_hold_prompt.visible = false
-			if ending_whiteout:
-				ending_whiteout.visible = false
-				ending_whiteout.color = Color(1.0, 1.0, 1.0, 0.0)
-			if ending_backing:
-				ending_backing.visible = false
-			if end_image_a:
-				end_image_a.visible = false
-				end_image_a.z_index = 8
-			if end_image_b:
-				end_image_b.visible = false
-				end_image_b.z_index = 7
-			end_front = end_image_a
-			end_back = end_image_b
-			if _credits_instance and is_instance_valid(_credits_instance):
-				_credits_instance.queue_free()
-			_credits_instance = null
-			if music_player:
-				music_player.play(0.0)
-			# RELEASE POLISH CUT 1: clear death/pause state so a restart never
-			# leaves the run frozen or the Pause Menu stuck open.
-			_death_sequence_active = false
-			if pause_menu and pause_menu.visible:
-				pause_menu.close()
-			if get_tree().paused:
-				get_tree().paused = false
+	elif event.keycode == KEY_1:
+		debug_encounter_group = EncounterGroup.FORCE_HAZARD
+		_plan_next_structural_encounter()
+	elif event.keycode == KEY_2:
+		debug_encounter_group = EncounterGroup.FORCE_ARMED_V
+		_plan_next_structural_encounter()
+	elif event.keycode == KEY_3:
+		debug_encounter_group = EncounterGroup.FORCE_ARMED_H
+		_plan_next_structural_encounter()
+	elif event.keycode == KEY_4:
+		debug_encounter_group = EncounterGroup.FORCE_AERIAL_RAIDER
+	elif event.keycode == KEY_5:
+		debug_encounter_group = EncounterGroup.FORCE_AERIAL_SQUADRON
+	elif event.keycode == KEY_0:
+		debug_encounter_group = EncounterGroup.DYNAMIC
+		_plan_next_structural_encounter()
+	# Cycle Encounter Group ([T])
+	elif event.keycode == KEY_T:
+		debug_encounter_group = ((debug_encounter_group + 1) % 6) as EncounterGroup
+		_plan_next_structural_encounter()
+	# Curve Debug Cycle ([K]: Straight -> Left -> Right -> Straight)
+	# CUT 0W: now activates a smooth DEBUG curve override (eases via the
+	# same transition as the automatic sequence, never snaps). Does NOT by
+	# itself resume the automatic test sequence — use ['] for that.
+	elif event.keycode == KEY_K:
+		if debug_force_curve_dir == DEBUG_CURVE_NONE or debug_force_curve_dir == 1:
+			debug_force_curve_dir = 0
+		elif debug_force_curve_dir == 0:
+			debug_force_curve_dir = -1
+		else:
+			debug_force_curve_dir = 1
+	# Twist Debug Cycle ([J]: Auto/Timeline -> Off -> Moderate -> Strong -> Auto/Timeline)
+	# CUT 0Y: twist is now continuous and timeline-authored, so [J] cycles
+	# a smooth DEBUG override through preset amounts (mirroring [K] for
+	# curve) instead of snapping a discrete legacy enum. Cycling back to
+	# "Auto" clears the override and resumes the authored timeline (or the
+	# structural-safety/legacy fallback, per the normal priority order).
+	elif event.keycode == KEY_J:
+		if debug_force_twist_amount == DEBUG_TWIST_NONE:
+			debug_force_twist_amount = 0.0
+		elif debug_force_twist_amount == 0.0:
+			debug_force_twist_amount = TWIST_MODERATE_PRESET
+		elif debug_force_twist_amount == TWIST_MODERATE_PRESET:
+			debug_force_twist_amount = TWIST_STRONG_PRESET
+		else:
+			debug_force_twist_amount = DEBUG_TWIST_NONE
+	# CUT 0W DEBUG CURVE OVERRIDE — direct force, for perceptual testing only.
+	# Every digit 0-9 is already bound (encounter groups / travel-speed
+	# debug), so these are the nearest unused keys, grouped like the
+	# travel-speed debug cluster.
+	elif event.keycode == KEY_BRACKETLEFT: # [
+		debug_force_curve_dir = -1 # force LEFT
+	elif event.keycode == KEY_BRACKETRIGHT: # ]
+		debug_force_curve_dir = 1 # force RIGHT
+	elif event.keycode == KEY_BACKSLASH: # \
+		debug_force_curve_dir = 0 # force STRAIGHT
+	elif event.keycode == KEY_APOSTROPHE: # '
+		debug_force_curve_dir = DEBUG_CURVE_NONE # clear override, resume automatic curve test sequence
+	# CUT 0V.4 DEBUG TRAVEL SPEED OVERRIDE — for perceptual testing, NOT for tuning.
+	# NOTE: the spec's requested [0] for EXTREME conflicts with the pre-existing
+	# [0]=DYNAMIC encounter-group hotkey above, so EXTREME is bound to [6] instead
+	# (the one unused digit — [1]-[5] and [0] are all already encounter-group keys).
+	elif event.keycode == KEY_8:
+		debug_force_travel_speed = TRAVEL_SPEED_SLOW # SLOW TEST (60)
+	elif event.keycode == KEY_9:
+		debug_force_travel_speed = TRAVEL_SPEED_VERY_FAST # VERY_FAST TEST (500)
+	elif event.keycode == KEY_6:
+		debug_force_travel_speed = TRAVEL_SPEED_EXTREME # EXTREME TEST (800) — substituted for [0], see note above
+	elif event.keycode == KEY_7:
+		debug_force_travel_speed = -1.0 # Clear override, resume authored music choreography
+	# Optional fixed-step nudge of the current debug override (no-op unless one is active)
+	elif event.keycode == KEY_MINUS:
+		if debug_force_travel_speed >= 0.0:
+			debug_force_travel_speed = clampf(debug_force_travel_speed - DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
+	elif event.keycode == KEY_EQUAL:
+		if debug_force_travel_speed >= 0.0:
+			debug_force_travel_speed = clampf(debug_force_travel_speed + DEBUG_SPEED_STEP, DEBUG_SPEED_MIN, DEBUG_SPEED_MAX)
+	# Force Immediate Setpiece Trigger ([Space] for testing/debug)
+	elif event.keycode == KEY_SPACE:
+		if are_structural_setpieces_allowed() and final_phase == FortressFinalPhase.FORTRESS_RUN:
+			_spawn_next_setpiece()
+	# Reset Run ([R])
+	elif event.keycode == KEY_R:
+		if player and player.has_method("reset_for_new_run"):
+			player.reset_for_new_run()
+		_clear_active_pieces()
+		_clear_targets()
+		x_starvation_count = 0
+		current_setpiece_speed = HAZARD_SETPIECE_SPEED
+		current_setpiece_has_turret = false
+		_build_timeline() # CUT 0Y: re-validate order + re-read Inspector values on reset
+		structure_cooldown_target = _roll_structure_cooldown()
+		structure_cooldown_timer = structure_cooldown_target
+		structure_state = TrackState.WAITING
+		aerial_cooldown_target = _rng.randf_range(MIN_AERIAL_COOLDOWN_SEC, MAX_AERIAL_COOLDOWN_SEC)
+		aerial_cooldown_timer = aerial_cooldown_target
+		aerial_state = TrackState.WAITING
+		_plan_next_structural_encounter()
+		_reset_travel_speed_sequence()
+		_reset_curve_sequence()
+		_reset_twist_sequence()
+		# CUT 4: _clear_targets() above already frees core_node/stabilizer
+		# (both parented under targets_root) -- just clear the now-stale
+		# references and rewind the final-sequence state so a restart
+		# never leaves Core/Stabilizer state or duplicate targets behind.
+		final_phase = FortressFinalPhase.FORTRESS_RUN
+		final_phase_elapsed = 0.0
+		core_node = null
+		stabilizer = null
+		# CUT 5: clear every ending/climax leftover -- no stale slow-motion
+		# multiplier, no ending overlay/whiteout, no duplicate audio flags,
+		# final phase already reset correctly above.
+		_stabilizer_kill_processed = false
+		_warning_shown = false
+		_warning_hidden = false
+		objective_label_age = 0.0
+		_kaboom_fired = false
+		ending_revealed = false
+		ending_crossfading = false
+		ending_slot_elapsed = 0.0
+		ending_index = 0
+		credits_opened = false
+		_exit_climactic_slowmo()
+		if objective_label:
+			objective_label.visible = false
+		if end_hold_prompt:
+			end_hold_prompt.visible = false
+		if ending_whiteout:
+			ending_whiteout.visible = false
+			ending_whiteout.color = Color(1.0, 1.0, 1.0, 0.0)
+		if ending_backing:
+			ending_backing.visible = false
+		if end_image_a:
+			end_image_a.visible = false
+			end_image_a.z_index = 8
+		if end_image_b:
+			end_image_b.visible = false
+			end_image_b.z_index = 7
+		end_front = end_image_a
+		end_back = end_image_b
+		if _credits_instance and is_instance_valid(_credits_instance):
+			_credits_instance.queue_free()
+		_credits_instance = null
+		if music_player:
+			music_player.play(0.0)
+		# RELEASE POLISH CUT 1: clear death/pause state so a restart never
+		# leaves the run frozen or the Pause Menu stuck open.
+		_death_sequence_active = false
+		if pause_menu and pause_menu.visible:
+			pause_menu.close()
+		if get_tree().paused:
+			get_tree().paused = false
+
+# RELEASE POLISH CUT 2 (DEBUG HYGIENE): turning debug mode back off must
+# never leave a debug-only overlay stuck on-screen with no way to hide it.
+func _disable_debug_overlays() -> void:
+	show_debug_hud = false
+	if debug_label:
+		debug_label.visible = false
+	show_clock_hud = false
+	if clock_label:
+		clock_label.visible = false

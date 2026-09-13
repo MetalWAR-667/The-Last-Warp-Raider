@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bn3aryjsfbahd" path="res://src/greybox_arena.gd" id="1_arena"]
 [ext_resource type="PackedScene" uid="uid://86db6ds32rak" path="res://src/player_ship.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://bhs58ldke1n4i" path="res://src/rayfan_target_markers.gd" id="4_rayfan_markers"]
 [ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="4_reticle"]
 [ext_resource type="Script" uid="uid://cyhgprgk5oe7k" path="res://src/starfield.gd" id="5_starfield"]
 [ext_resource type="PackedScene" uid="uid://c8m3v7yay1k2p" path="res://src/celestial_body.tscn" id="6_planet"]
@@ -11,21 +12,12 @@
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="9_y2shs"]
 [ext_resource type="PackedScene" uid="uid://sutycsk0ipf2" path="res://src/story_intro.tscn" id="10_story_intro"]
 [ext_resource type="PackedScene" uid="uid://bxejvqg8u1q2f" path="res://src/main_menu.tscn" id="11_main_menu"]
-[ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="12_filtersh"]
+[ext_resource type="Shader" uid="uid://ps4xn6ti348d" path="res://art_tests/rayfan_retina_filter.gdshader" id="12_filtersh"]
 [ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="13_pause_menu"]
-[ext_resource type="PackedScene" path="res://src/high_score_credits.tscn" id="14_high_score_credits"]
+[ext_resource type="PackedScene" uid="uid://5wh8pbmwbint" path="res://src/high_score_credits.tscn" id="14_high_score_credits"]
 [ext_resource type="PackedScene" path="res://src/godot_splash.tscn" id="15_godot_splash"]
 [ext_resource type="PackedScene" path="res://src/metal_tutorial.tscn" id="16_metal_tutorial"]
-[ext_resource type="PackedScene" path="res://src/photosensitivity_warning.tscn" id="17_photosensitivity_warning"]
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_rayfan_filter"]
-shader = ExtResource("12_filtersh")
-shader_parameter/filter_enabled = false
-shader_parameter/exposure = 1.0
-shader_parameter/highlight_compression = 0.0
-shader_parameter/tint_color = Color(0.12, 0.22, 0.32, 1)
-shader_parameter/tint_strength = 0.0
-shader_parameter/glow_attenuation = 1.0
+[ext_resource type="PackedScene" uid="uid://d4i7d0vtykbwi" path="res://src/photosensitivity_warning.tscn" id="17_photosensitivity_warning"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -106,6 +98,19 @@ _data = {
 }
 point_count = 5
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rayfan_filter"]
+shader = ExtResource("12_filtersh")
+shader_parameter/filter_enabled = false
+shader_parameter/exposure = 1.0
+shader_parameter/highlight_compression = 0.0
+shader_parameter/tint_color = Color(0.12, 0.22, 0.32, 1)
+shader_parameter/tint_strength = 0.0
+shader_parameter/glow_attenuation = 1.0
+shader_parameter/target_vision_enabled = false
+shader_parameter/target_mono_strength = 0.85
+shader_parameter/target_scanline_intensity = 0.35
+shader_parameter/target_noise_strength = 0.04
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wave_bar_bg"]
 bg_color = Color(0.05, 0.01, 0.09, 0.55)
 border_width_left = 1
@@ -130,6 +135,8 @@ anti_aliasing = false
 
 [node name="GreyboxArena" type="Node3D" unique_id=17471473]
 script = ExtResource("1_arena")
+rayfan_active_duration = 10.0
+rayfan_cooldown_duration = 7.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1473236569]
 environment = SubResource("Environment_main")
@@ -234,6 +241,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("4_reticle")
+
+[node name="RayFanTargetMarkers" type="Control" parent="CanvasLayer" unique_id=1592009495]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_rayfan_markers")
 
 [node name="DebugLabel" type="Label" parent="CanvasLayer" unique_id=315341750]
 visible = false
@@ -361,8 +378,8 @@ offset_top = 15.0
 offset_right = -15.0
 offset_bottom = 65.0
 grow_horizontal = 0
+theme_override_colors/font_color = Color(0.2, 2.5, 1.2, 1)
 theme_override_fonts/font = ExtResource("9_y2shs")
-theme_override_colors/font_color = Color(0.2, 2.5, 1.2, 1.0)
 text = "RAY-FAN: OFF
 ENEMY GLOW: 100%"
 horizontal_alignment = 2
@@ -380,7 +397,7 @@ color = Color(0, 0, 0, 0)
 
 [node name="HM3Panel1" type="TextureRect" parent="CanvasLayer" unique_id=-1849201951]
 visible = false
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.06
 anchor_top = 0.08
 anchor_right = 0.47
@@ -391,7 +408,7 @@ stretch_mode = 5
 
 [node name="HM3Panel2" type="TextureRect" parent="CanvasLayer" unique_id=-1849201952]
 visible = false
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.53
 anchor_top = 0.08
 anchor_right = 0.94
@@ -402,10 +419,10 @@ stretch_mode = 5
 
 [node name="HM3Panel3" type="TextureRect" parent="CanvasLayer" unique_id=-1849201953]
 visible = false
-anchors_preset = 0
-anchor_left = 0.10
+anchors_preset = -1
+anchor_left = 0.1
 anchor_top = 0.58
-anchor_right = 0.90
+anchor_right = 0.9
 anchor_bottom = 0.94
 mouse_filter = 2
 expand_mode = 1
@@ -415,12 +432,12 @@ stretch_mode = 5
 
 [node name="MainMenu" parent="." unique_id=886908836 instance=ExtResource("11_main_menu")]
 
-[node name="PauseMenu" parent="." instance=ExtResource("13_pause_menu")]
+[node name="PauseMenu" parent="." unique_id=1936983307 instance=ExtResource("13_pause_menu")]
 
-[node name="HighScoreCredits" parent="." instance=ExtResource("14_high_score_credits")]
+[node name="HighScoreCredits" parent="." unique_id=1747718809 instance=ExtResource("14_high_score_credits")]
 
-[node name="GodotSplash" parent="." instance=ExtResource("15_godot_splash")]
+[node name="GodotSplash" parent="." unique_id=1094995114 instance=ExtResource("15_godot_splash")]
 
-[node name="MetalTutorial" parent="." instance=ExtResource("16_metal_tutorial")]
+[node name="MetalTutorial" parent="." unique_id=229323992 instance=ExtResource("16_metal_tutorial")]
 
-[node name="PhotosensitivityWarning" parent="." instance=ExtResource("17_photosensitivity_warning")]
+[node name="PhotosensitivityWarning" parent="." unique_id=863728237 instance=ExtResource("17_photosensitivity_warning")]

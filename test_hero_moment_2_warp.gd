@@ -20,6 +20,12 @@ func _init() -> void:
 	root.add_child(arena)
 	await process_frame
 	await process_frame
+	# RELEASE POLISH CUT 2: this test jumps directly into Stage 2/Hero Moment 2
+	# (isolated feature test, same as its existing direct _set_rayfan_mode()
+	# calls below), bypassing Hero Moment 1's own narrative reveal entirely --
+	# bypass that unrelated gate here too so V behaves exactly as it already
+	# does for the rest of a real run past HM1.
+	arena.rayfan_unlocked = true
 
 	# =========================================================================
 	# TEST 1: HERO MOMENT 2 STARTS CORRECTLY, FORCES RAY-FAN OFF (WAS ACTIVE)

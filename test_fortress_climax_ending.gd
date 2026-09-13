@@ -28,6 +28,7 @@ func _new_fortress() -> Node:
 	var scene_res = load("res://src/fortress_stage.tscn")
 	var scene = scene_res.instantiate()
 	root.add_child(scene)
+	scene.debug_mode_enabled = true # RELEASE POLISH CUT 2: [C]/[R] are now debug-only (F11)
 	return scene
 
 func _drive_until(scene, predicate: Callable, step: float = 0.05, max_t: float = 8.0) -> bool:

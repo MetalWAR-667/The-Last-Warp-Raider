@@ -228,6 +228,7 @@ func _init() -> void:
 	if scene2.final_phase != scene2.FortressFinalPhase.FORTRESS_RUN:
 		_fail("Fresh Fortress instance should start in FORTRESS_RUN!")
 		return
+	scene2.debug_mode_enabled = true # RELEASE POLISH CUT 2: [C]/[R] are now debug-only (F11)
 	var ev = InputEventKey.new()
 	ev.pressed = true
 	ev.keycode = KEY_C
