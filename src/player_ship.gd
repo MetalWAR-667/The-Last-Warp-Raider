@@ -114,6 +114,16 @@ var alternate_cannon: bool = false
 var normal_mat: StandardMaterial3D
 var hit_mat: StandardMaterial3D
 
+# RELEASE POLISH CUT 4: local weapon-discharge light. One small OmniLight3D
+# reused for every shot (no per-shot allocation, no persistent scene-wide
+# light) -- repositioned to the active cannon muzzle and briefly lit from the
+# single existing fire() authority. Works identically in Stage 1/2/3/Fortress
+# because they all share this PlayerShip.
+const WEAPON_LIGHT_RANGE: float = 7.0
+const WEAPON_LIGHT_DECAY_RATE: float = 26.0
+var weapon_light: OmniLight3D = null
+var weapon_light_energy: float = 0.0
+
 # Current aim point in 3D world space (at aim depth plane)
 var aim_world_pos: Vector3 = Vector3(0, 0, -40.0)
 
@@ -206,6 +216,7 @@ func _ready() -> void:
 	hit_mat.albedo_color = Color(2.5, 2.5, 2.5, 1.0) # Pure white HDR damage flash
 	
 	_setup_visual()
+	_setup_weapon_light()
 	
 	_emit_power_state()
 	_emit_roll_state()
@@ -257,6 +268,7 @@ func _process(delta: float) -> void:
 	_handle_movement(delta)
 	_handle_firing(delta)
 	_handle_hit_feedback(delta)
+	_handle_weapon_light(delta)
 
 func _handle_shield_recharge(delta: float) -> void:
 	if is_shield_active:
@@ -461,6 +473,7 @@ func fire() -> void:
 	alternate_cannon = not alternate_cannon
 	
 	var muzzle_pos = muzzle.global_position if muzzle else global_position
+	_trigger_weapon_light(muzzle, power_level)
 	
 	var laser = laser_scene.instantiate() as PlayerLaser
 	get_parent().add_child(laser)
@@ -474,6 +487,39 @@ func fire() -> void:
 	elif power_level >= 3:
 		laser_sfx = sound_laser_p3
 	_play_sfx(laser_sfx, 0.0, 0.04)
+
+# RELEASE POLISH CUT 4: reusable local muzzle-light authority. Created once,
+# reused every shot, off while idle. Purely visual -- never touches damage,
+# cadence, projectile authority, or any gameplay state.
+func _setup_weapon_light() -> void:
+	weapon_light = OmniLight3D.new()
+	weapon_light.name = "WeaponLight"
+	weapon_light.omni_range = WEAPON_LIGHT_RANGE
+	weapon_light.omni_attenuation = 1.0
+	weapon_light.light_color = Color(1.0, 0.72, 0.35)
+	weapon_light.light_energy = 0.0
+	weapon_light.shadow_enabled = false
+	weapon_light.visible = false
+	add_child(weapon_light)
+
+func _trigger_weapon_light(muzzle: Node3D, level: int) -> void:
+	if not weapon_light:
+		return
+	if muzzle:
+		weapon_light.position = muzzle.position
+	# Brief, range-limited pulse; intensity scales gently with POWER tier.
+	weapon_light_energy = [2.6, 3.6, 5.0][clampi(level - 1, 0, 2)]
+	weapon_light.light_energy = weapon_light_energy
+	weapon_light.visible = true
+
+func _handle_weapon_light(delta: float) -> void:
+	if weapon_light_energy <= 0.0:
+		return
+	weapon_light_energy = maxf(0.0, weapon_light_energy - WEAPON_LIGHT_DECAY_RATE * delta)
+	if weapon_light:
+		weapon_light.light_energy = weapon_light_energy
+		if weapon_light_energy <= 0.0:
+			weapon_light.visible = false
 
 func on_target_hit_confirmed(damage_dealt: int) -> void:
 	# Effective aggression charges POWER

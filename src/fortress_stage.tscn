@@ -8,6 +8,7 @@
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="4_font"]
 [ext_resource type="Shader" path="res://art_tests/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
 [ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="6_pause_menu"]
+[ext_resource type="Script" path="res://src/sam_lives_display.gd" id="7_sam_lives"]
 
 [sub_resource type="Resource" id="Resource_kyxbs"]
 script = ExtResource("2_kyxbs")
@@ -401,11 +402,27 @@ offset_top = 15.0
 offset_right = -13.0
 offset_bottom = 40.0
 grow_horizontal = 0
+theme_override_colors/font_color = Color(1.7, 0.3, 2.2, 1)
 theme_override_fonts/font = ExtResource("4_font")
 text = "SCORE 000000"
 horizontal_alignment = 2
 
+[node name="SamLivesDisplay" type="HBoxContainer" parent="CanvasLayer"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -253.0
+offset_top = 44.0
+offset_right = -13.0
+offset_bottom = 70.0
+grow_horizontal = 0
+mouse_filter = 2
+alignment = 2
+theme_override_constants/separation = 4
+script = ExtResource("7_sam_lives")
+
 [node name="PowerLabel" type="Label" parent="CanvasLayer" unique_id=1679403442]
+visible = false
 offset_left = 13.0
 offset_top = 100.0
 offset_right = 493.0
@@ -414,6 +431,7 @@ theme_override_fonts/font = ExtResource("4_font")
 text = "WEAPON: POWER I"
 
 [node name="PowerBar" type="ProgressBar" parent="CanvasLayer" unique_id=201868014]
+visible = false
 offset_left = 13.0
 offset_top = 128.0
 offset_right = 233.0
@@ -422,6 +440,7 @@ max_value = 11.0
 show_percentage = false
 
 [node name="RollLabel" type="Label" parent="CanvasLayer" unique_id=957743427]
+visible = false
 offset_left = 13.0
 offset_top = 146.0
 offset_right = 393.0

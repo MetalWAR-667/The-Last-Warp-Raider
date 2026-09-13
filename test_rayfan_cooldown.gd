@@ -51,10 +51,10 @@ func _init() -> void:
 	# TEST 1: EXPORTED TUNING VALUES ARE THE SUGGESTED BASELINE
 	# --------------------------------------------------------------------------
 	print("\n--- TEST 1: EXPORTED TUNING BASELINE ---")
-	if not is_equal_approx(arena.rayfan_active_duration, 6.0) or not is_equal_approx(arena.rayfan_cooldown_duration, 8.0):
-		_fail("Expected rayfan_active_duration=6.0 / rayfan_cooldown_duration=8.0 baseline, got %.2f / %.2f" % [arena.rayfan_active_duration, arena.rayfan_cooldown_duration])
+	if not is_equal_approx(arena.rayfan_active_duration, 10.0) or not is_equal_approx(arena.rayfan_cooldown_duration, 7.0):
+		_fail("Expected rayfan_active_duration=10.0 / rayfan_cooldown_duration=7.0 baseline, got %.2f / %.2f" % [arena.rayfan_active_duration, arena.rayfan_cooldown_duration])
 		return
-	print("[TEST PASS] rayfan_active_duration=6.0 / rayfan_cooldown_duration=8.0 exported and Inspector-tunable.")
+	print("[TEST PASS] rayfan_active_duration=10.0 / rayfan_cooldown_duration=7.0 exported and Inspector-tunable.")
 
 	# --------------------------------------------------------------------------
 	# TEST 2: ACTIVATING STARTS THE ACTIVE-USE TIMER; MARKERS APPEAR
@@ -233,8 +233,8 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 
-	if not is_equal_approx(fortress.rayfan_active_duration, 6.0) or not is_equal_approx(fortress.rayfan_cooldown_duration, 8.0):
-		_fail("Fortress should mirror the same exported RAY-FAN duration/cooldown baseline")
+	if not is_equal_approx(fortress.rayfan_active_duration, 10.0) or not is_equal_approx(fortress.rayfan_cooldown_duration, 7.0):
+		_fail("Fortress should use the same canonical RAY-FAN duration/cooldown baseline (10.0 / 7.0)")
 		return
 
 	fortress._unhandled_input(_key(KEY_V))

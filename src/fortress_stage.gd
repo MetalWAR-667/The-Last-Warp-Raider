@@ -598,6 +598,7 @@ const HUD_GLOW_SPEED = 2.5
 @onready var power_label: Label = $CanvasLayer/PowerLabel
 @onready var power_bar: ProgressBar = $CanvasLayer/PowerBar
 @onready var roll_label: Label = $CanvasLayer/RollLabel
+@onready var sam_lives_display: SamLivesDisplay = $CanvasLayer/SamLivesDisplay if has_node("CanvasLayer/SamLivesDisplay") else null
 @onready var debug_label: Label = $CanvasLayer/DebugLabel
 @onready var clock_label: Label = $CanvasLayer/ClockLabel
 
@@ -647,8 +648,8 @@ var rayfan_enemy_wire_color_override = null
 # well after Hero Moment 1's narrative reveal, so there is no "unlocked" gate
 # to mirror here.
 @export_group("RAY-FAN")
-@export var rayfan_active_duration: float = 6.0
-@export var rayfan_cooldown_duration: float = 8.0
+@export var rayfan_active_duration: float = 10.0
+@export var rayfan_cooldown_duration: float = 7.0
 var rayfan_active_timer: float = 0.0
 var rayfan_on_cooldown: bool = false
 var rayfan_cooldown_timer: float = 0.0
@@ -2020,6 +2021,9 @@ func _setup_player() -> void:
 		player.power_changed.connect(_on_power_changed)
 	if not player.barrel_roll_state_changed.is_connected(_on_barrel_roll_state_changed):
 		player.barrel_roll_state_changed.connect(_on_barrel_roll_state_changed)
+	if not player.hull_changed.is_connected(_on_hull_changed):
+		player.hull_changed.connect(_on_hull_changed)
+	_on_hull_changed(player.current_hull, player.max_hull)
 
 	var hitbox = player.get_node_or_null("HitBoxArea")
 	if hitbox and not hitbox.area_entered.is_connected(_on_structure_hit):
@@ -2041,6 +2045,12 @@ func _on_player_damaged() -> void:
 		screen_hit_flash.color = flash_color
 		var tween = create_tween()
 		tween.tween_property(screen_hit_flash, "color:a", 0.0, 0.25)
+
+# RELEASE POLISH CUT 4: SAM lives indicator -- same shared authority/behavior
+# as GreyboxArena, reading only PlayerShip's existing hull state.
+func _on_hull_changed(current: int, max_val: int) -> void:
+	if sam_lives_display:
+		sam_lives_display.set_lives(current, max_val)
 
 func _on_power_changed(level: int, current_charge: float, max_charge: float) -> void:
 	if power_label:

@@ -154,6 +154,7 @@ var intro_elapsed_time: float = 0.0
 @onready var power_label: Label = $CanvasLayer/PowerLabel
 @onready var power_bar: ProgressBar = $CanvasLayer/PowerBar
 @onready var roll_label: Label = $CanvasLayer/RollLabel
+@onready var sam_lives_display: SamLivesDisplay = $CanvasLayer/SamLivesDisplay if has_node("CanvasLayer/SamLivesDisplay") else null
 @onready var banner_label: Label = $CanvasLayer/BannerLabel
 @onready var reticle_3d_marker: MeshInstance3D = $Reticle3DMarker
 @onready var screen_hit_flash: ColorRect = $CanvasLayer/ScreenHitFlash
@@ -232,8 +233,8 @@ var rayfan_enemy_wire_color_override = null
 # Exported so Metal can playtest/tune these in the Inspector; not frozen
 # design values.
 @export_group("RAY-FAN")
-@export var rayfan_active_duration: float = 6.0
-@export var rayfan_cooldown_duration: float = 8.0
+@export var rayfan_active_duration: float = 10.0
+@export var rayfan_cooldown_duration: float = 7.0
 var rayfan_active_timer: float = 0.0
 var rayfan_on_cooldown: bool = false
 var rayfan_cooldown_timer: float = 0.0
@@ -388,7 +389,10 @@ func _ready() -> void:
 			player.player_lethal_condition.connect(_on_player_lethal_condition)
 		if not player.shield_changed.is_connected(_on_tutorial_shield_changed):
 			player.shield_changed.connect(_on_tutorial_shield_changed)
+		if not player.hull_changed.is_connected(_on_hull_changed):
+			player.hull_changed.connect(_on_hull_changed)
 		_on_power_changed(player.power_level, player.power_charge, player.charge_to_tier_2)
+		_on_hull_changed(player.current_hull, player.max_hull)
 	
 	if main_menu:
 		if not main_menu.start_game_requested.is_connected(_on_main_menu_start_game):
@@ -1007,15 +1011,10 @@ func _start_tutorial() -> void:
 	tutorial_movement_distance = 0.0
 	tutorial_movement_last_pos = player.position if player else Vector3.ZERO
 	tutorial_fire_hits = 0
-	# These HUD elements already exist and already track the real state --
-	# they are simply never shown to the player yet. The tutorial is the
-	# player's first reason to need them, so they stay visible from here on.
-	if power_label:
-		power_label.visible = true
-	if power_bar:
-		power_bar.visible = true
-	if roll_label:
-		roll_label.visible = true
+	# RELEASE POLISH CUT 4: WEAPON/POWER and ROLL text are intentionally NOT
+	# shown during normal gameplay (tutorial included). The underlying power
+	# and barrel-roll state still updates exactly as before -- display cleanup
+	# only, no mechanic removed.
 	if metal_tutorial:
 		metal_tutorial.open()
 		metal_tutorial.show_step("MOVE IT!", "WASD / ARROWS", "Even a game critic could do it.")
@@ -2795,6 +2794,13 @@ func _on_tutorial_shield_changed(is_active: bool, _recharge_progress: float, _re
 
 func _on_player_damaged() -> void:
 	hit_flash_alpha = 0.35
+
+# RELEASE POLISH CUT 4: SAM lives indicator. Reads the existing PlayerShip
+# hull authority only -- a shield absorption emits an unchanged hull value,
+# so no icon is removed; only a real hull decrement hides one.
+func _on_hull_changed(current: int, max_val: int) -> void:
+	if sam_lives_display:
+		sam_lives_display.set_lives(current, max_val)
 
 func _handle_screen_hit_flash(delta: float) -> void:
 	if screen_hit_flash:
