@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/stage3_visuals.gd" id="1_st3vis"]
-[ext_resource type="Shader" path="res://art_tests/stage3_metal_shader.gdshader" id="2_metalsh"]
+[ext_resource type="Shader" uid="uid://bgs2h70xfy6by" path="res://src/stage3_metal_shader.gdshader" id="2_metalsh"]
 [ext_resource type="Texture2D" path="res://assets/Textures/volcanic_planet.png" id="3_plnttex"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_metal"]

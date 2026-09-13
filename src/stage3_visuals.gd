@@ -6,7 +6,7 @@ class_name Stage3Visuals
 # Architecture:
 # - Layer: CanvasLayer (layer = -10, strictly behind all 3D gameplay and HUD)
 # - Primary Medium: Fullscreen ColorRect using exact Screen-Space Lab Shader
-#   (res://art_tests/stage3_metal_shader.gdshader)
+#   (res://src/stage3_metal_shader.gdshader)
 # - PRE-W1 Motion Handoff: Smooth 1.8s transition from PRE-W1 vortex + soft starfield
 #   speed (25.0 -> fade) into frozen W1 authority.
 # - Secondary Depth Structures: REMOVED (STRUCTURES_COUNT = 0)
@@ -162,7 +162,7 @@ func _setup_materials() -> void:
 	if shader_rect:
 		vortex_material = shader_rect.material as ShaderMaterial
 	if not vortex_material:
-		var v_shader = preload("res://art_tests/stage3_metal_shader.gdshader")
+		var v_shader = preload("res://src/stage3_metal_shader.gdshader")
 		vortex_material = ShaderMaterial.new()
 		vortex_material.shader = v_shader
 		if shader_rect:
