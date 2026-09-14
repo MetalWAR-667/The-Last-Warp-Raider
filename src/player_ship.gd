@@ -91,6 +91,11 @@ var barrel_roll_cooldown: float = 0.0
 var is_barrel_rolling: bool = false
 var barrel_roll_timer: float = 0.0
 var roll_direction: float = 1.0 # +1 right, -1 left
+# One-shot barrel-roll request captured from key-DOWN events (Q / E / Shift).
+# Edge-triggered on purpose: Godot 4.7 reports modifier keys (Shift/Ctrl/Alt)
+# unreliably through Input.is_key_pressed()/is_action_pressed(), which made a
+# held Shift poll retrigger the roll every cooldown. Consumed once per frame.
+var _barrel_roll_requested: bool = false
 
 # POWER Loop System (Tiers I, II, III) - Tuned for CUT 6H denser combat
 @export var power_level: int = 1
@@ -261,6 +266,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			try_power_shield_transfer()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		# Barrel roll is edge-triggered from the key-DOWN event only (one roll
+		# per press) -- Q, E, and Shift all share this exact contract. Echo
+		# events are ignored so an OS key-repeat while holding cannot retrigger.
+		if _is_barrel_roll_key(event):
+			_barrel_roll_requested = true
+
+func _is_barrel_roll_key(event: InputEventKey) -> bool:
+	return event.keycode == KEY_Q or event.keycode == KEY_E or event.keycode == KEY_SHIFT
 
 func _process(delta: float) -> void:
 	_handle_shield_recharge(delta)
@@ -342,6 +356,11 @@ func _emit_survival_state() -> void:
 	hull_changed.emit(current_hull, max_hull)
 
 func _handle_barrel_roll_input(delta: float) -> void:
+	# Consume this frame's edge-triggered request exactly once. Never poll a
+	# held key here: a held Shift must not repeatedly retrigger the roll.
+	var roll_requested := _barrel_roll_requested
+	_barrel_roll_requested = false
+
 	if barrel_roll_cooldown > 0.0:
 		barrel_roll_cooldown -= delta
 		if barrel_roll_cooldown < 0.0:
@@ -357,10 +376,8 @@ func _handle_barrel_roll_input(delta: float) -> void:
 	else:
 		if is_lethal_disabled or is_intro_locked:
 			return
-		# Trigger Barrel Roll on Shift, Space (if not firing), Q, or E
-		if Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_E):
-			if barrel_roll_cooldown <= 0.0:
-				trigger_barrel_roll()
+		if roll_requested and barrel_roll_cooldown <= 0.0:
+			trigger_barrel_roll()
 
 func trigger_barrel_roll() -> void:
 	is_barrel_rolling = true
