@@ -1,0 +1,60 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/unsupported_graphics.gd" id="1_unsup"]
+
+[node name="UnsupportedGraphics" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_unsup")
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.015, 0.02, 1)
+mouse_filter = 2
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Title" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "THE LAST WARP RAIDER REQUIRES GODOT FORWARD+"
+horizontal_alignment = 1
+
+[node name="Line1" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "YOUR CURRENT RENDERER IS NOT SUPPORTED."
+horizontal_alignment = 1
+
+[node name="Line2" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "THIS GAME RELIES ON HDR GLOW AND FORWARD+ EFFECTS
+AS PART OF ITS VISUAL DESIGN."
+horizontal_alignment = 1
+
+[node name="Line3" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "NO GLOW? NO FUCKING WAY."
+horizontal_alignment = 1
+
+[node name="ExitButton" type="Button" parent="Center/VBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 20
+text = "[ESC] EXIT"

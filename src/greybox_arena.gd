@@ -347,6 +347,13 @@ var original_fov: float = 65.0
 var target_fov: float = 65.0
 
 func _ready() -> void:
+	# FORWARD+ REQUIRED -- no degraded fallback. If Godot did not actually select
+	# Forward+ at runtime, abort boot immediately to the dedicated unsupported-
+	# graphics screen, which replaces this scene entirely (no gameplay runs on).
+	if not RendererGate.is_supported(RendererGate.current_method()):
+		_abort_to_unsupported_graphics()
+		return
+
 	add_to_group("arena")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	
@@ -2830,6 +2837,15 @@ func _check_target_lock(from_pos: Vector3, to_pos: Vector3) -> bool:
 # ==============================================================================
 # RAY-FAN PRODUCTION CONTROLLER
 # ==============================================================================
+
+# FORWARD+ gate: replace the whole boot scene with the standalone unsupported
+# screen. Stopping this scene's processing and switching scenes guarantees no
+# gameplay/world nodes keep running behind it.
+func _abort_to_unsupported_graphics() -> void:
+	print("[RENDERER GATE] Unsupported renderer '%s' (Forward+ required)." % RendererGate.current_method())
+	set_process(false)
+	set_physics_process(false)
+	get_tree().change_scene_to_file("res://src/unsupported_graphics.tscn")
 
 func _init_rayfan_playtest() -> void:
 	tex_rayfan_lens = RayFanVisual.load_lens_texture()
