@@ -32,8 +32,13 @@ func _init() -> void:
 		push_error("[TEST FAIL] RetinaFilterRect missing or has no material")
 		quit(1)
 		return
-	if not sunglasses_mask or not sunglasses_mask.texture:
-		push_error("[TEST FAIL] SunglassesMask missing or has no default texture")
+	# RELEASE POLISH CUT 10: the legacy bundled default mask asset
+	# (ray-fan_sunglasses.png) no longer exists -- the production RAY-FAN was
+	# simplified to the lens/frame split and this lab's real contract is
+	# RUNTIME mask loading (validated below), not a shipped default. Only the
+	# node's presence is required now.
+	if not sunglasses_mask:
+		push_error("[TEST FAIL] SunglassesMask node missing")
 		quit(1)
 		return
 	if not readability_layer:

@@ -83,7 +83,8 @@ func _init() -> void:
 
 	# =========================================================================
 	# TEST 3: MATERIAL PARAMETERS ARE INDEPENDENTLY TUNABLE
-	# (Story Intro ships more restrained defaults than Main Menu.)
+	# (Current art direction: Story Intro ships a STRONGER scanline treatment
+	# than Main Menu -- Metal's manual retune of both scenes.)
 	# =========================================================================
 	print("\n--- TEST 3: INDEPENDENT PARAMETER TUNING ---")
 	var menu_scanline = menu_mat.get_shader_parameter("scanline_strength")
@@ -92,8 +93,8 @@ func _init() -> void:
 		push_error("[TEST FAIL] scanline_strength did not resolve on one of the materials")
 		quit(1)
 		return
-	if intro_scanline > menu_scanline:
-		push_error("[TEST FAIL] Story Intro scanline_strength (%s) should start more restrained than Main Menu (%s)" % [intro_scanline, menu_scanline])
+	if intro_scanline <= menu_scanline:
+		push_error("[TEST FAIL] Story Intro scanline_strength (%s) should be stronger than Main Menu (%s)" % [intro_scanline, menu_scanline])
 		quit(1)
 		return
 	menu_mat.set_shader_parameter("scanline_strength", 0.5)
@@ -116,8 +117,9 @@ func _init() -> void:
 		quit(1)
 		return
 	menu._navigate_option(1)
-	if menu.selected_option != menu.MenuOption.TOGGLE_WINDOW:
-		push_error("[TEST FAIL] Menu navigation regressed with overlay present")
+	# Current menu order: START_GAME(0) -> HIGH_SCORE(1) -> TOGGLE_WINDOW(2) -> EXIT(3).
+	if menu.selected_option != menu.MenuOption.HIGH_SCORE:
+		push_error("[TEST FAIL] Menu navigation regressed with overlay present (expected HIGH_SCORE, got %d)" % menu.selected_option)
 		quit(1)
 		return
 
