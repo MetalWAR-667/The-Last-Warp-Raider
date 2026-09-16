@@ -541,17 +541,24 @@ func _init() -> void:
 		push_error("[TEST FAIL] FortressMusicPlayer stream missing!")
 		quit(1)
 		return
+	# RC1 BUG #002C: Fortress music was converted WAV -> OGG; current production
+	# authority is the .ogg. Keep the no-loop invariant for either stream type.
 	var stream_path = music_node.stream.resource_path
-	if not stream_path.ends_with("give_back_my_beer_fortress_level_finalcut.wav"):
+	if not stream_path.ends_with("give_back_my_beer_fortress_level_finalcut.ogg"):
 		push_error("[TEST FAIL] FortressMusicPlayer stream unexpected path: %s" % stream_path)
 		quit(1)
 		return
-	if music_node.stream is AudioStreamWAV and (music_node.stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
+	var loops := false
+	if music_node.stream is AudioStreamWAV:
+		loops = (music_node.stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
+	elif music_node.stream is AudioStreamOggVorbis:
+		loops = (music_node.stream as AudioStreamOggVorbis).loop
+	if loops:
 		push_error("[TEST FAIL] Fortress music stream looping is enabled!")
 		quit(1)
 		return
 
-	print("[TEST PASS] Fortress music track verified: give_back_my_beer_fortress_level_finalcut.wav (No loop).")
+	print("[TEST PASS] Fortress music track verified: give_back_my_beer_fortress_level_finalcut.ogg (No loop).")
 
 	print("\n========================================================")
 	print("ALL FORTRESS CUT 0T (X SPAWN AUDIT & MUSIC INTEGRATION) TESTS PASSED.")

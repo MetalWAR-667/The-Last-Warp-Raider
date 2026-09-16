@@ -13,7 +13,7 @@ extends SceneTree
 
 const FortressStage = preload("res://src/fortress_stage.gd")
 const FortressTimelinePoint = preload("res://src/fortress_timeline_point.gd")
-const SHADER_PATH = "res://reference_shaders/test_reference_heavy_oval_industrial.gdshader"
+const SHADER_PATH = "res://src/fortress_hull.gdshader"
 
 func _fail(msg: String) -> void:
 	push_error("[TEST FAIL] %s" % msg)
@@ -432,14 +432,17 @@ func _init() -> void:
 		return
 	var shader_text = shader_file.get_as_text()
 	shader_file.close()
-	if not shader_text.contains("float d = 0.0;"):
-		_fail("Shader no longer seeds `d = 0.0`!")
+	if not shader_text.contains("float t = 0.0;"):
+		_fail("Shader no longer seeds its march accumulator `t` at 0.0!")
 		return
-	if not shader_text.contains("p.z -= travel_z_offset;"):
-		_fail("Shader no longer uses `p.z -= travel_z_offset`!")
+	if not shader_text.contains("float d = map(p);"):
+		_fail("Shader no longer samples the tunnel distance field via `map(p)`!")
 		return
-	if not shader_text.contains("q.z += t;"):
-		_fail("Shader no longer uses `q.z += t;`!")
+	if not shader_text.contains("z_pat = local_z - travel_z_offset"):
+		_fail("Shader no longer derives scrolling pattern space from local tunnel distance minus travel_z_offset!")
+		return
+	if not shader_text.contains("tunnel_local_space(p, local_cross, local_z)"):
+		_fail("Shader no longer derives geometry and material coordinates from the shared curved local frame!")
 		return
 	var offset_a = scene.travel_z_offset
 	scene.debug_force_travel_speed = FortressStage.TRAVEL_SPEED_CRUISE
@@ -450,7 +453,7 @@ func _init() -> void:
 		_fail("travel_z_offset did not grow monotonically past the old wrap period (a=%.2f, b=%.2f)!" % [offset_a, offset_b])
 		return
 	scene.debug_force_travel_speed = -1.0
-	print("[TEST PASS] Shader travel authority (d=0.0, p.z -= travel_z_offset, q.z += t) unchanged; travel_z_offset grew monotonically to %.2f with no wrap." % offset_b)
+	print("[TEST PASS] Shader travel authority (t=0.0, d=map(p), pattern z from local_z - travel offset) remains separated from geometry; travel_z_offset grew monotonically to %.2f with no wrap." % offset_b)
 
 	print("\n========================================================")
 	print("ALL FORTRESS CUT 0Z (PRESENTATION AUTHORITY CLEANUP) TESTS PASSED.")

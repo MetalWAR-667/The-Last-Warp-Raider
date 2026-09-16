@@ -577,7 +577,9 @@ func _show_arena_ambient_layer() -> void:
 		celestial_body.visible = true
 
 func _on_run_complete() -> void:
+	_rc1_trace("_on_run_complete ENTER stage=%s" % current_stage)
 	if current_stage != StageID.STAGE_3_ARRIVAL_REVEAL:
+		_rc1_trace("_on_run_complete EARLY RETURN (stage guard)")
 		return # defensive guard in case a restart happened before this fired
 	_transition_to_fortress()
 
@@ -600,9 +602,46 @@ func _on_run_complete() -> void:
 # scene switch itself, so no separate cleanup is needed to guarantee no
 # previous Stage 3 entities remain alive.
 func _transition_to_fortress() -> void:
+	# RC1 BUG #002C (EXPERIMENTAL TIMING EXPERIMENT): the scene replacement is
+	# deliberately moved OUT of the current HM3 _process() call stack -- arm a
+	# one-shot guard, do the existing stop/cleanup, then wait exactly one
+	# SceneTree process frame before requesting the scene change. Behaviour
+	# (music stop, target cleanup, run-finalization semantics, whiteout) is
+	# otherwise unchanged.
+	if _fortress_transition_pending:
+		_rc1_trace("_transition_to_fortress IGNORED (already pending)")
+		return
+	_fortress_transition_pending = true
+	_rc1_trace("FORTRESS TRANSITION REQUESTED")
 	if music_player:
+		_rc1_trace("BEFORE music_player.stop()")
 		music_player.stop()
-	get_tree().change_scene_to_file("res://src/fortress_stage.tscn")
+		_rc1_trace("AFTER music_player.stop()")
+
+	_rc1_trace("WAITING ONE PROCESS FRAME")
+	await get_tree().process_frame
+	_rc1_trace("NEXT PROCESS FRAME REACHED")
+
+	# Safety: only proceed if this arena is still alive and in the tree.
+	if not is_inside_tree():
+		_rc1_trace("ABORT: arena no longer inside tree")
+		return
+	var tree := get_tree()
+	if tree == null:
+		_rc1_trace("ABORT: no SceneTree")
+		return
+
+	_rc1_trace("BEFORE DEFERRED change_scene_to_file")
+	var rc1_change_err: int = tree.change_scene_to_file("res://src/fortress_stage.tscn")
+	_rc1_trace("AFTER DEFERRED change_scene_to_file err=%d" % rc1_change_err)
+
+# RC1 BUG #002B (TEMPORARY DIAGNOSTIC): source-scene teardown markers.
+func _exit_tree() -> void:
+	_rc1_trace("GreyboxArena _exit_tree ENTER")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		print("[RC1_FORTRESS_TRACE] GreyboxArena NOTIFICATION_PREDELETE (frame=%d)" % Engine.get_process_frames())
 
 # PLAYER DEATH / RUN FAILURE CUT: the single convergence point for BOTH a
 # successful Stage 3 completion and a player death -- both paths snapshot a
@@ -1274,6 +1313,9 @@ var current_score: int = 0
 # run-finalization path each execute exactly once per run.
 var _death_sequence_active: bool = false
 var _run_finalized: bool = false
+# RC1 BUG #002C (EXPERIMENTAL): one-shot guard so the deferred Fortress scene
+# replacement can only ever be armed/executed once per arena lifetime.
+var _fortress_transition_pending: bool = false
 
 # =========================================================================
 # PLAYABLE METAL TUTORIAL CUT
@@ -1341,6 +1383,49 @@ func _unhandled_input(event: InputEvent) -> void:
 		if debug_mode_enabled:
 			_handle_debug_input(event)
 
+# RC1 BUG #002B (TEMPORARY DIAGNOSTIC): single milestone-only trace helper for
+# the Stage3 -> HM3 -> Fortress handoff. Not per-frame. Remove after diagnosis.
+func _rc1_trace(msg: String) -> void:
+	print("[RC1_FORTRESS_TRACE] %s (frame=%d t=%.3f)" % [msg, Engine.get_process_frames(), Time.get_ticks_msec() / 1000.0])
+
+# RC1 BUG #002B (DEBUG-ONLY): fast entry into the REAL production Stage 3 flow
+# so the normal Stage3 -> HM3 -> Fortress handoff can be reproduced quickly.
+# It does NOT touch the handoff authorities -- it only puts the arena into a
+# live, valid Stage 3 W4 state and then lets the unmodified normal path run:
+# _on_stage_completed() -> _start_hero_moment_3() -> _process_hero_moment_3()
+# -> _on_run_complete() -> _transition_to_fortress().
+func _debug_enter_stage_3() -> void:
+	# Dismiss any pre-game presentation overlays so the arena is live.
+	for overlay in [photosensitivity_warning, godot_splash, main_menu, story_intro, metal_tutorial]:
+		if overlay and "visible" in overlay:
+			overlay.visible = false
+	if main_menu and main_menu.music_player:
+		main_menu.music_player.stop()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	# Live gameplay state (mirrors a normal run start, then jumps to Stage 3).
+	is_intro_active = false
+	_run_finalized = false
+	_death_sequence_active = false
+	is_wave_intermission = false
+	is_wave_cleanup_phase = false
+	is_waiting_for_presentation_gate = false
+	is_gameplay_wave_completed = false
+	_cancel_hero_moment_1()
+	if high_score_credits and high_score_credits.is_open:
+		high_score_credits.close()
+	current_score = 0
+	if player:
+		player.reset_for_new_run()
+		player.set_intro_locked(false)
+		player.begin_engine_entrance()
+
+	# Real Stage 3 authorities; enter at W4 so one wave clear reaches HM3.
+	_start_stage(StageID.STAGE_3_HYPERSPACE)
+	_start_wave(3)
+	_rc1_trace("F2 DEBUG ENTER STAGE 3 (W4) stage=%s wave=%d" % [current_stage, current_wave_idx])
+
 # RELEASE POLISH CUT 2 (DEBUG HYGIENE): every retained developer-only
 # shortcut, moved here verbatim from the normal input handler above and
 # gated behind debug_mode_enabled (F11) -- normal gameplay never reaches any
@@ -1350,6 +1435,13 @@ func _handle_debug_input(event: InputEvent) -> void:
 		# DEBUG-ONLY: jump directly to Fortress level for fast iteration
 		get_viewport().set_input_as_handled()
 		get_tree().change_scene_to_file("res://src/fortress_stage.tscn")
+	elif event.keycode == KEY_F2:
+		# DEBUG-ONLY (RC1 BUG #002B): jump directly into the REAL production
+		# Stage 3 flow (entered at W4) so the normal Stage3 -> HM3 -> Fortress
+		# handoff can be reproduced quickly. Gated behind F11 debug mode like
+		# every other shortcut; no release gameplay path calls this.
+		get_viewport().set_input_as_handled()
+		_debug_enter_stage_3()
 	elif event.keycode == KEY_F3:
 		GreyboxTarget.debug_overlay_visible = not GreyboxTarget.debug_overlay_visible
 	elif event.keycode == KEY_F5:
@@ -2501,6 +2593,7 @@ func _cancel_hero_moment_1() -> void:
 
 func _on_wave_completed() -> void:
 	if current_wave_idx + 1 < max_waves_in_stage:
+		_rc1_trace("WAVE %d COMPLETE -> intermission" % (current_wave_idx + 1))
 		# Short wave breath
 		is_wave_intermission = true
 		wave_intermission_timer = 2.5
@@ -2508,9 +2601,11 @@ func _on_wave_completed() -> void:
 		_show_banner("WAVE %d CLEARED" % (current_wave_idx + 1), STRUCTURAL_PURPLE, 1.8)
 	else:
 		# Stage Cleared! Enter Hero Moment
+		_rc1_trace("WAVE %d COMPLETE -> FINAL WAVE (stage complete)" % (current_wave_idx + 1))
 		_on_stage_completed()
 
 func _on_stage_completed() -> void:
+	_rc1_trace("_on_stage_completed ENTER stage=%s wave=%d" % [current_stage, current_wave_idx])
 	_clear_targets()
 	
 	match current_stage:
@@ -2556,6 +2651,7 @@ func _on_stage_completed() -> void:
 			
 		StageID.STAGE_3_HYPERSPACE:
 			current_stage = StageID.STAGE_3_ARRIVAL_REVEAL
+			_rc1_trace("current_stage = STAGE_3_ARRIVAL_REVEAL")
 			if starfield:
 				starfield.set_warp_speed(20.0, 2.0)
 			target_fov = 65.0
@@ -2992,6 +3088,7 @@ func _process_hero_moment_2_sam_choreography(t: float) -> void:
 # (CUT 1), unchanged.
 # =========================================================================
 func _start_hero_moment_3() -> void:
+	_rc1_trace("_start_hero_moment_3 BEGIN")
 	if player:
 		player.set_intro_locked(true)
 
@@ -3023,6 +3120,7 @@ func _start_hero_moment_3() -> void:
 			panel.offset_top = 0.0
 			panel.offset_right = 0.0
 			panel.offset_bottom = 0.0
+	_rc1_trace("_start_hero_moment_3 END (COLLAPSE armed)")
 
 func _process_hero_moment_3(delta: float) -> void:
 	if hm3_phase == HM3Phase.NONE:
@@ -3079,6 +3177,7 @@ func _process_hm3_collapse(t: float) -> void:
 	stage3_visuals._apply_vortex_parameters()
 
 func _hm3_enter_phase(phase: HM3Phase) -> void:
+	_rc1_trace("HM3 PHASE ENTER %s" % HM3Phase.keys()[int(phase)])
 	hm3_phase = phase
 	hm3_phase_elapsed = 0.0
 

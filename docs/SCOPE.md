@@ -1,5 +1,11 @@
 # THE LAST WARP RAIDER --- Scope & Jam Contract
 
+**Final status (2026-09-16): DEVELOPMENT CLOSED / FEATURES FROZEN. NEXT CUT: NONE.**
+The retained game has three stages with four combat waves each, followed by the
+Fortress Run and its Core/Stabilizer ending. Development-order and candidate
+sections below are historical jam planning, not an active backlog.
+Only release validation, attribution and confirmed release blockers remain in scope.
+
 ## Prime Directive
 
 **First make it fun. Then make it spectacular. Do not build technology

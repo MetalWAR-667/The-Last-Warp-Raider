@@ -5,7 +5,7 @@ extends SceneTree
 # ==============================================================================
 
 const FortressStage = preload("res://src/fortress_stage.gd")
-const SHADER_PATH = "res://reference_shaders/test_reference_heavy_oval_industrial.gdshader"
+const SHADER_PATH = "res://src/fortress_hull.gdshader"
 
 func _fail(msg: String) -> void:
 	push_error("[TEST FAIL] %s" % msg)
@@ -467,15 +467,18 @@ func _init() -> void:
 	var shader_text = shader_file.get_as_text()
 	shader_file.close()
 
-	if not shader_text.contains("float d = 0.0;"):
-		_fail("Shader no longer seeds `d` at 0.0 -- travel authority contract broken!")
+	if not shader_text.contains("float t = 0.0;"):
+		_fail("Shader no longer seeds its march accumulator `t` at 0.0 -- travel authority contract broken!")
 		return
-	print("[TEST PASS] Shader still seeds `d = 0.0` (pure per-ray march accumulator).")
+	print("[TEST PASS] Shader still seeds its per-ray march accumulator at 0.0 (CUT B raymarch).")
 
-	if not shader_text.contains("p.z -= travel_z_offset;"):
-		_fail("Shader no longer subtracts travel_z_offset from p.z -- travel authority contract broken!")
+	if not shader_text.contains("z_pat = local_z - travel_z_offset"):
+		_fail("Shader no longer derives pattern travel from continuous local tunnel distance!")
 		return
-	print("[TEST PASS] Shader still uses `p.z -= travel_z_offset` as the travel authority.")
+	if not shader_text.contains("tunnel_local_space(p, local_cross, local_z)"):
+		_fail("Shader no longer shares the curved local frame between geometry and materials!")
+		return
+	print("[TEST PASS] Shader keeps pattern travel separate from geometry using the shared local tunnel frame.")
 
 	scene.debug_force_travel_speed = FortressStage.TRAVEL_SPEED_CRUISE
 	var offset_a = scene.travel_z_offset

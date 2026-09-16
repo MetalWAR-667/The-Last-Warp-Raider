@@ -204,6 +204,7 @@ func _ready() -> void:
 	sam_audio_player = AudioStreamPlayer.new()
 	sam_audio_player.name = "SAMPlayer"
 	sam_audio_player.volume_db = 0.0
+	sam_audio_player.bus = &"Voice"
 	add_child(sam_audio_player)
 	
 	sfx_audio_player = AudioStreamPlayer.new()

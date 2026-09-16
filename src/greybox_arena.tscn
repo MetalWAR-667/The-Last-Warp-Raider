@@ -162,6 +162,7 @@ visible = false
 [node name="Stage3Visuals" parent="." unique_id=294817503 instance=ExtResource("9_stage3_vis")]
 
 [node name="HeroAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=1322438488]
+bus = &"Voice"
 stream = ExtResource("7_voice")
 volume_db = -2.0
 

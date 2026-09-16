@@ -3,12 +3,12 @@
 [ext_resource type="Script" uid="uid://wwj1dymp8yls" path="res://src/fortress_stage.gd" id="1_stage"]
 [ext_resource type="Script" uid="uid://cplne45eplrih" path="res://src/fortress_timeline_point.gd" id="2_kyxbs"]
 [ext_resource type="PackedScene" uid="uid://86db6ds32rak" path="res://src/player_ship.tscn" id="2_player"]
-[ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="3_reticle"]
 [ext_resource type="Script" uid="uid://bhs58ldke1n4i" path="res://src/rayfan_target_markers.gd" id="3_rayfan_markers"]
+[ext_resource type="Script" uid="uid://cxg5urv12jytf" path="res://src/aim_reticle.gd" id="3_reticle"]
 [ext_resource type="FontFile" uid="uid://cawl0isy3p06r" path="res://assets/fonts/Ikaruga/Ikaruga.ttf" id="4_font"]
-[ext_resource type="Shader" path="res://src/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
+[ext_resource type="Shader" uid="uid://ps4xn6ti348d" path="res://src/rayfan_retina_filter.gdshader" id="5_rayfan_filtersh"]
 [ext_resource type="PackedScene" path="res://src/pause_menu.tscn" id="6_pause_menu"]
-[ext_resource type="Script" path="res://src/sam_lives_display.gd" id="7_sam_lives"]
+[ext_resource type="Script" uid="uid://ix2ix3lkihnf" path="res://src/sam_lives_display.gd" id="7_sam_lives"]
 
 [sub_resource type="Resource" id="Resource_kyxbs"]
 script = ExtResource("2_kyxbs")
@@ -19,19 +19,19 @@ structure_intensity = 0
 script = ExtResource("2_kyxbs")
 time_sec = 10.0
 travel_speed = 240.0
-twist_amount = 0.16
-structure_intensity = 3
+curve_amount = 0.69
+structure_intensity = 0
 
 [sub_resource type="Resource" id="Resource_p03"]
 script = ExtResource("2_kyxbs")
 time_sec = 14.0
 travel_speed = 480.0
+structure_intensity = 3
 
 [sub_resource type="Resource" id="Resource_p04"]
 script = ExtResource("2_kyxbs")
 time_sec = 28.0
 travel_speed = 600.0
-twist_amount = 0.62
 structure_intensity = 3
 
 [sub_resource type="Resource" id="Resource_p05"]
@@ -44,20 +44,20 @@ structure_intensity = 0
 script = ExtResource("2_kyxbs")
 time_sec = 42.0
 travel_speed = 1000.0
+curve_amount = -0.6599999999999999
 structure_intensity = 3
 
 [sub_resource type="Resource" id="Resource_p07"]
 script = ExtResource("2_kyxbs")
 time_sec = 60.0
 travel_speed = 1500.0
-twist_amount = 0.25
 structure_intensity = 3
 
 [sub_resource type="Resource" id="Resource_p08"]
 script = ExtResource("2_kyxbs")
 time_sec = 70.0
 travel_speed = 2000.0
-curve_amount = -0.41
+curve_amount = -0.17000000000000004
 twist_amount = 0.66
 
 [sub_resource type="Resource" id="Resource_p09"]
@@ -92,7 +92,7 @@ structure_intensity = 0
 script = ExtResource("2_kyxbs")
 time_sec = 120.0
 travel_speed = 2000.0
-curve_amount = -0.52
+curve_amount = -0.42
 structure_intensity = 0
 
 [sub_resource type="Resource" id="Resource_p14"]
@@ -117,8 +117,8 @@ structure_intensity = 0
 script = ExtResource("2_kyxbs")
 time_sec = 175.0
 travel_speed = 2000.0
-curve_amount = -0.72
-twist_amount = 1.6600000000000001
+curve_amount = 0.27
+twist_amount = 1.49
 structure_intensity = 0
 
 [sub_resource type="Resource" id="Resource_p18"]
@@ -140,8 +140,8 @@ structure_intensity = 3
 script = ExtResource("2_kyxbs")
 time_sec = 193.0
 travel_speed = 2000.0
-curve_amount = -0.32999999999999996
-twist_amount = 0.58
+curve_amount = -0.52
+twist_amount = 1.78
 structure_intensity = 0
 papilla = true
 
@@ -173,11 +173,15 @@ shader_parameter/highlight_compression = 0.0
 shader_parameter/tint_color = Color(0.12, 0.22, 0.32, 1)
 shader_parameter/tint_strength = 0.0
 shader_parameter/glow_attenuation = 1.0
+shader_parameter/target_vision_enabled = false
+shader_parameter/target_mono_strength = 0.85
+shader_parameter/target_scanline_intensity = 0.35
+shader_parameter/target_noise_strength = 0.04
 
 [node name="FortressStage" type="Node3D" unique_id=329125798]
 script = ExtResource("1_stage")
 x_slow_speed = 45.0
-x_slowdown_delay = 2.6
+x_slowdown_delay = 2.1
 armed_speed = 400.0
 unarmed_hazard_speed = 1000.0
 speed_transition_time = 0.8
@@ -230,7 +234,7 @@ mesh = SubResource("TorusMesh_reticle")
 
 [node name="Targets" type="Node3D" parent="." unique_id=602095474]
 
-[node name="PauseMenu" parent="." instance=ExtResource("6_pause_menu")]
+[node name="PauseMenu" parent="." unique_id=873729904 instance=ExtResource("6_pause_menu")]
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=866811925]
 
@@ -260,12 +264,11 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1, 1, 1, 1)
 
 [node name="ObjectiveLabel" type="Label" parent="CanvasLayer" unique_id=1149721018]
 visible = false
 z_index = 9
-anchors_preset = 8
+anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
@@ -276,8 +279,7 @@ offset_right = 420.0
 offset_bottom = -210.0
 grow_horizontal = 2
 grow_vertical = 0
-mouse_filter = 2
-theme_override_colors/font_color = Color(3.0, 0.5, 0.2, 1.0)
+theme_override_colors/font_color = Color(3, 0.5, 0.2, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("4_font")
@@ -335,7 +337,7 @@ color = Color(1, 1, 1, 0)
 [node name="EndHoldPrompt" type="Label" parent="CanvasLayer" unique_id=1149721023]
 visible = false
 z_index = 9
-anchors_preset = 8
+anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
@@ -346,8 +348,7 @@ offset_right = 300.0
 offset_bottom = -50.0
 grow_horizontal = 2
 grow_vertical = 0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.55, 1.0, 1.9, 1.0)
+theme_override_colors/font_color = Color(0.55, 1, 1.9, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("4_font")
@@ -366,7 +367,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3_reticle")
 
-[node name="RayFanTargetMarkers" type="Control" parent="CanvasLayer"]
+[node name="RayFanTargetMarkers" type="Control" parent="CanvasLayer" unique_id=1168022225]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -407,7 +408,7 @@ theme_override_fonts/font = ExtResource("4_font")
 text = "SCORE 000000"
 horizontal_alignment = 2
 
-[node name="SamLivesDisplay" type="HBoxContainer" parent="CanvasLayer"]
+[node name="SamLivesDisplay" type="HBoxContainer" parent="CanvasLayer" unique_id=1594635263]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -417,8 +418,8 @@ offset_right = -13.0
 offset_bottom = 70.0
 grow_horizontal = 0
 mouse_filter = 2
-alignment = 2
 theme_override_constants/separation = 4
+alignment = 2
 script = ExtResource("7_sam_lives")
 
 [node name="PowerLabel" type="Label" parent="CanvasLayer" unique_id=1679403442]
@@ -499,4 +500,3 @@ grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
-

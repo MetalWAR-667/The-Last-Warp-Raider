@@ -1,10 +1,68 @@
 # THE LAST WARP RAIDER --- Production Asset & Third-Party License Audit
 
+## Final reconciliation — 2026-09-16 (current authority)
+
+Final acceptance update: Metal's packaged Windows playthrough and voice-mix
+validation PASS. Windows/voice runtime blockers CLOSED. The 19 approved WAV hashes
+remain valid. Metal also confirmed the 17 unreferenced retained WAVs were regenerated
+with Robot Text-To-WAV. Their provenance ambiguity is CLOSED; he chooses to omit
+them as unused, not because of rejected rights. Git ignores do not untrack existing files.
+Final public-source decision: `FINAL_PUBLICATION_GATE.md`. Prior build-pending
+observations below are dated audit history, superseded by this acceptance update.
+
+The dated audit below is preserved as historical evidence. This section supersedes
+its stale file paths, pending confirmations and release-status statements.
+
+- Engine authority: Godot **4.7.2** stable, Forward+ / Windows D3D12.
+- All five retained music files are `.ogg`. The Fortress final cut is now
+  `assets/sound/music/give_back_my_beer_fortress_level_finalcut.ogg`; the documented
+  Fortress WAV variants are absent. Do not restore them.
+- Metal confirmed both final **Vector** tracks use his short synth melody, Treblo
+  processing and final Suno **FREE** generation (2026-09-16). Their provenance
+  confirmation is CLOSED. Apply the existing audited free/non-commercial Suno
+  classification and required attribution; no commercial permission is inferred.
+- VOICE / SAM PROVENANCE BLOCKER: **CLOSED**. Metal generated and manually accepted
+  all 19 active same-path WAV replacements with Robot Text-To-WAV by 2nd Law Games.
+  [Official tool page](https://2ndlawgames.itch.io/text-to-wav) states: "Generated files
+  may be used for personal or commercial projects". This is output permission, not
+  an ownership transfer or an inference from eSpeak NG's software GPL.
+  Backend: eSpeak NG, upstream GNU GPL v3.0 or later. Version/voice/settings were not
+  recorded. Neither tool is integrated into or shipped with the game. No new model
+  dependency or WAV processing. Evidence: `assets/sound/voice/Licensecrap_screenshot.png`
+  and `Licence.md`. Exact final hashes/references/validation: `VOICE_ASSET_CLOSURE.md`.
+  No old SAM WAV byte match remains in assets/tools/build. Unreferenced voices and
+  experimental folders remain REVIEW and are shipping-excluded; old SAM records are history.
+- Current in-game credits now credit Suno, Treblo, Metal, Robot Text-To-WAV/eSpeak NG, Pixabay and EmilMG,
+  remove the pending-audit placeholder, and reference Godot's MIT notice.
+- Production visuals/effects formerly under `art_tests/` now live in `src/`.
+  Both `art_tests/` and `reference_shaders/` are absent from the final filesystem.
+  The lab/snapshot/provenance-header claims in the historical sections are not
+  descriptions of files currently retained.
+- `Ikaruga.ttf` and its Public Domain creator/source notice exist. UI MP3s and their
+  Pixabay source notice exist. BoldPixels remains unused and excluded from export;
+  keep its bundled license with any source copy, or omit the whole unused directory.
+- No exact duplicate asset content was found. Static quoted production resource
+  references resolve; unreferenced asset candidates are listed in the closure report.
+- Retained source/assets use their individual provenance records. No blanket
+  project code/asset license has been selected by Metal; Godot's MIT notice applies
+  to the engine, not automatically to this game.
+- Windows release export was attempted and failed because matching 4.7.2 export
+  templates are absent. Distribute `GODOT_LICENSE.txt` and `CREDITS.md` beside the
+  accepted executable. FINAL PUBLICATION STATUS: **READY**, release blockers NONE.
+  Historical sweep was 46 PASS / 1 invalid-timeline fallback FAIL; subsequent triage
+  classified it NON_BLOCKING_TEST_ISSUE, not an open gameplay/release blocker.
+
+## Historical development audit (2026-09-14 onward)
+
+Entries below retain the original findings and chronology. Where they disagree
+with the final filesystem or status, use the final reconciliation above.
+
 **Audit date:** 2026-09-14
 **Release target:** Windows, free distribution, non-commercial game-jam release, no paid sale planned.
 **Scope:** assets/dependencies reachable from the production game only. `art_tests/` lab tools,
-`reference_shaders/`, and `test_*.gd` are NOT production content unless explicitly preloaded by
-production code (a few are -- see below).
+`test_*.gd` are NOT production content unless explicitly preloaded by production code (a few are --
+see below). `reference_shaders/` was **deleted entirely in CUT B** (see §18); it no longer exists in
+the repository.
 
 > "Free/non-commercial" is the licensing target. Items that lack commercial rights are NOT
 > rejected for this release; they are flagged separately for any future commercial release.
@@ -229,8 +287,9 @@ no longer referenced by production and is excluded from the package.
 | "Vector ..." tracks | SOURCE_CONFIRMATION_REQUIRED | SOURCE_CONFIRMATION_REQUIRED | Treblo vs Metal |
 | SAM voice clips | SOURCE_CONFIRMATION_REQUIRED | SOURCE_CONFIRMATION_REQUIRED | TTS/voice tool unknown |
 | BoldPixels font | NOT_APPLICABLE (unused) | NOT_APPLICABLE | excluded from package |
-| non-production `reference_shaders/`, lab `art_tests/` | NOT_APPLICABLE_TO_PRODUCTION | -- | excluded wholesale (CUT 8) |
-| Fortress hull shader (`src/fortress_hull.gdshader`) | CLEAR | CLEAR | project-authored clean-room replacement (CUT 8) |
+| non-production lab `art_tests/` | NOT_APPLICABLE_TO_PRODUCTION | -- | excluded wholesale (CUT 8) |
+| `reference_shaders/` (restrictive refs, incl. CC BY-NC-SA) | REMOVED | -- | **DELETED ENTIRELY (CUT B, §18)** — no longer in the repo |
+| Fortress hull shader (`src/fortress_hull.gdshader`) | CLEAR | CLEAR | project-authored clean-room raymarch (CUT 8 replacement, promoted to production in CUT B) |
 | relocated production visuals/effects (`src/*_mesh_visual.gd`, `src/shield_envelope.*`, `src/enemy_destruction_burst.gd`, `src/rayfan_retina_filter.gdshader`) | CLEAR | CLEAR | project-authored; moved out of `art_tests/` (CUT 8) |
 
 ---
@@ -289,6 +348,10 @@ whose terms require attribution to Suno.)
 - **None.** The CUT 7 Fortress reference-shader blocker was resolved in CUT 8: the Fortress hull now
   uses the project-authored `src/fortress_hull.gdshader`, and production has zero dependencies on
   `reference_shaders/` and `art_tests/`.
+- CUT B closed the remaining license loose end: the `reference_shaders/` directory (which held the
+  restrictively-licensed references, including CC BY-NC-SA material) was **deleted entirely** once
+  every remaining consumer was repointed or dropped (§18). No restrictive reference content remains
+  in the repository.
 
 ---
 
@@ -337,3 +400,30 @@ whose terms require attribution to Suno.)
 | `art_tests/shield_envelope.gd` | `src/shield_envelope.gd` |
 | `art_tests/shield_envelope.gdshader` | `src/shield_envelope.gdshader` |
 | `reference_shaders/test_reference_heavy_oval_industrial.gdshader` (Fortress hull) | `src/fortress_hull.gdshader` (new clean-room) |
+
+---
+
+## 18. CUT B — Fortress hull raymarch promotion & `reference_shaders/` removal
+
+**What changed:** the CUT A clean-room raymarch prototype was promoted into production and the
+`reference_shaders/` development tree was deleted.
+
+- **Promotion:** `src/fortress_hull.gdshader` now contains the spec-driven raymarch (was: the CUT 8
+  "corridor backdrop" hull). Same filename / preload path, so no production consumer changed. The
+  provenance header retains "ZERO DERIVATION from reference_shaders/". A `beat_phase` writer + `bpm`
+  export were added to `src/fortress_stage.gd` (music-clock driven pulses).
+- **`reference_shaders/` DELETED ENTIRELY.** The last consumers were repointed to production or
+  dropped:
+  - `test_fortress_encounter_presentation.gd`, `test_fortress_presentation_authority.gd`,
+    `test_fortress_timeline.gd` — shader-source contract checks repointed to
+    `res://src/fortress_hull.gdshader` and updated to the raymarch's tokens.
+  - `art_tests/fortress_integration_test.gd` — hull material preload repointed to production.
+  - `art_tests/fortress_tunnel_sandbox.gd` — the `[G]/[O]/[I]` study-reference material slots and
+    their machinery were removed.
+- **License effect:** the restrictively-licensed references (including CC BY-NC-SA
+  `test_reference_objetivo.frag` and the Shadertoy-derived ports) are **gone from the repository**,
+  not merely excluded from the export package. The `export_presets.cfg` `reference_shaders/*`
+  exclusion is now harmless legacy (the directory no longer exists).
+- **Lab note:** `art_tests/fortress_hull_pre_raymarch_snapshot.gdshader` is a lab-only frozen copy of
+  the retired pre-raymarch hull, kept so the lab A/B harness has a "before" side. It is NOT
+  production content and is excluded with the rest of `art_tests/`.

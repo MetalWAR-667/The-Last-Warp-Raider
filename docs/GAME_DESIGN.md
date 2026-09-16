@@ -1,5 +1,11 @@
 # THE LAST WARP RAIDER --- Game Design
 
+**Final retained state (2026-09-16): feature-frozen jam game.**
+Three stages, four waves per stage, authored Hero Moments, Fortress Run,
+destructible Stabilizer/Core climax, win/loss flow and local Top 10/credits.
+Current balance values live in source/scenes/resources; historical baseline
+numbers below are not instructions to retune them. No new mechanics are authorized.
+
 ## Design Contract
 
 **Feature Freeze:** the core gameplay design is closed. A new mechanic
@@ -129,7 +135,7 @@ The player ship features a layered survival system based on discrete hits:
      - `Shield ACTIVE` + RMB → Ignored (no power spent, no SAM voice).
 
 ### Lethal Threshold
-- Reaching `Hull == 0` disables player inputs/actions and emits `player_lethal_condition` (handling for final Game Over sequence deferred to designated cut).
+- Reaching `Hull == 0` disables player inputs/actions and emits `player_lethal_condition`; the retained failure flow opens the existing result/high-score screen.
 
 ## Game Feel Contract
 

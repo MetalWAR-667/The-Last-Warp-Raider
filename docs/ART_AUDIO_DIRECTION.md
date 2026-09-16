@@ -1,5 +1,11 @@
 # THE LAST WARP RAIDER --- Art & Audio Direction
 
+**Final status (2026-09-16): audiovisual content is FROZEN.**
+The retained desktop game uses Godot 3D geometry, procedural shaders, bloom,
+particles and pre-rendered audio, plus authored splash/story/tutorial/ending art.
+Candidate treatments and production priorities below preserve the original
+direction; they are not future work. No further visual/audio polish is scheduled.
+
 ## Visual North Star
 
 # SIMPLE GEOMETRY. VIVID COLOR. FLUID MOTION.
@@ -381,6 +387,10 @@ without requiring runtime audio technology.
 **Short. Synthetic. Immediate. Punchy.**
 
 ## Voice --- SAM / Synthetic Arcade Speech
+
+Final asset source: Metal's approved Robot Text-To-WAV renders (2nd Law Games,
+eSpeak NG backend). SAM-style wording below is historical direction, not a claim
+that the final WAVs use the SAM synthesizer. No runtime TTS is bundled.
 
 Use pre-rendered synthetic speech with an intentionally early-computer
 character.

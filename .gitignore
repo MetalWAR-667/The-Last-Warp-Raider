@@ -2,6 +2,39 @@
 .godot/
 *.tmp
 *.exe
+*.pck
+*.log
+/release/
+/build/
+export_credentials.cfg
+/test_out.txt
+/.claude/
+/.codex/
+/tools/
+/assets/sound/voice_test/
+/assets/sound/voice_test_male/
+/test_fortress_hull_raymarch_lab.gd
+/test_fortress_hull_raymarch_lab.gd.uid
+# Licensed unused voices: keep local, omit from the public source snapshot.
+# Already tracked files require Metal's manual index removal; ignore is not retroactive.
+/assets/sound/voice/a_big_mf_incomming.*
+/assets/sound/voice/alert3x.*
+/assets/sound/voice/die_geometric_bastard.*
+/assets/sound/voice/die.*
+/assets/sound/voice/dont_drink_my_beer.*
+/assets/sound/voice/enemy_wave.*
+/assets/sound/voice/incomming_weave.*
+/assets/sound/voice/lights_out.*
+/assets/sound/voice/not_yet.*
+/assets/sound/voice/ohno_game_is_over.*
+/assets/sound/voice/ouch.*
+/assets/sound/voice/seek_and_destroy.*
+/assets/sound/voice/seeya.*
+/assets/sound/voice/shield_low.*
+/assets/sound/voice/system_initializating.*
+/assets/sound/voice/this_war_is_over.*
+/assets/sound/voice/wiplash.*
+/assets/sound/voice/you_are_the_last_warp_raider.*
 
 # OS / IDE
 .DS_Store

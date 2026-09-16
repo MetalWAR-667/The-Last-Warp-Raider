@@ -161,6 +161,13 @@ func _init() -> void:
 	if fortress.debug_mode_enabled:
 		_fail("Fortress debug_mode_enabled must also default to false")
 		return
+	if fortress.debug_compound_curve_enabled or fortress.mat_hull.get_shader_parameter("compound_curve_enabled"):
+		_fail("Experimental ARC2 must default OFF in both script and shader")
+		return
+	fortress._unhandled_input(_key(KEY_G))
+	if fortress.debug_compound_curve_enabled:
+		_fail("ARC2 [G] must do nothing outside F11 debug mode")
+		return
 	var phase_before = fortress.final_phase
 	fortress._unhandled_input(_key(KEY_C)) # DEBUG-ONLY: Core jump
 	if fortress.final_phase != phase_before:
@@ -170,6 +177,10 @@ func _init() -> void:
 	if not fortress.debug_mode_enabled:
 		_fail("Fortress F11 should toggle debug_mode_enabled to true")
 		return
+	fortress._unhandled_input(_key(KEY_G))
+	if not fortress.debug_compound_curve_enabled or not fortress.mat_hull.get_shader_parameter("compound_curve_enabled"):
+		_fail("ARC2 [G] must activate only through the enabled debug route")
+		return
 	fortress._unhandled_input(_key(KEY_C))
 	if fortress.final_phase != fortress.FortressFinalPhase.CORE_REVEAL:
 		_fail("Fortress [C] debug jump should work once debug_mode_enabled is true")
@@ -177,6 +188,9 @@ func _init() -> void:
 	fortress._unhandled_input(_key(KEY_F11))
 	if fortress.debug_mode_enabled:
 		_fail("A second F11 press should disable Fortress debug mode again")
+		return
+	if fortress.debug_compound_curve_enabled or fortress.mat_hull.get_shader_parameter("compound_curve_enabled"):
+		_fail("Leaving F11 debug must clear ARC2 in script and shader")
 		return
 	print("[TEST PASS] Fortress mirrors the exact same F11 debug-mode authority (default OFF, gates [C], toggles cleanly).")
 

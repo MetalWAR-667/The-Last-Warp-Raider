@@ -2,7 +2,9 @@
 
 ## Mission
 
-Help finish **The Last Warp Raider** as a small solo game-jam entry.
+Development is CLOSED and features are FROZEN. Only documentation, attribution,
+release validation and confirmed release-blocking defects are in scope.
+Do not start a new production cut. NEXT CUT: NONE.
 
 The project values:
 
@@ -14,10 +16,10 @@ This is not an architecture project.
 
 Before changing gameplay or presentation, read:
 
-1.  `GAME_DESIGN.md` --- gameplay authority.
-2.  `ART_AUDIO_DIRECTION.md` --- visual/audio authority.
-3.  `SCOPE.md` --- scope, development order and cut authority.
-4.  `CURRENT_STATE.md` --- current operational state and immediate next
+1.  `docs/GAME_DESIGN.md` --- gameplay authority.
+2.  `docs/ART_AUDIO_DIRECTION.md` --- visual/audio authority.
+3.  `docs/SCOPE.md` --- frozen scope and historical development contract.
+4.  `docs/CURRENT_STATE.md` --- final operational state and release
     cut.
 
 If implementation convenience conflicts with these documents, do not
@@ -60,6 +62,9 @@ into a separate game.
 -   Use the simplest Godot primitive/mesh approach that proves
     sufficient.
 -   Optimize only against observed problems.
+
+GODOT_AUTHORITY = Godot 4.7.2 stable, Forward+ (Windows D3D12).
+The engine installation is local tooling; do not publish editor executables.
 
 ## Visual Contract
 
@@ -107,12 +112,7 @@ expansion instead of implementing it.
 -   Tests are useful where they cheaply protect gameplay-critical logic;
     do not build a large test infrastructure for the jam.
 -   Fix observed bugs before speculative optimization.
-- For visual-effect work, consult `docs/JACK.md`.
-  JACK is the demoscene visual engineering authority for spectacle,
-  motion, warp, glow, depth, and cheap high-impact effects.
-  JACK remains subordinate to `GAME_DESIGN.md`,
-  `ART_AUDIO_DIRECTION.md`, and `SCOPE.md`; visual ambition never
-  overrides gameplay readability, scope, or completion.
+
 
 ## Development Order
 

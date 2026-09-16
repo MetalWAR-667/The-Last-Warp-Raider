@@ -6,7 +6,7 @@ extends SceneTree
 
 const FortressStage = preload("res://src/fortress_stage.gd")
 const FortressTimelinePoint = preload("res://src/fortress_timeline_point.gd")
-const SHADER_PATH = "res://reference_shaders/test_reference_heavy_oval_industrial.gdshader"
+const SHADER_PATH = "res://src/fortress_hull.gdshader"
 
 func _fail(msg: String) -> void:
 	push_error("[TEST FAIL] %s" % msg)
@@ -334,16 +334,19 @@ func _init() -> void:
 		return
 	var shader_text = shader_file.get_as_text()
 	shader_file.close()
-	if not shader_text.contains("float d = 0.0;"):
-		_fail("Shader no longer seeds `d` at 0.0!")
+	if not shader_text.contains("float t = 0.0;"):
+		_fail("Shader no longer seeds its march accumulator `t` at 0.0!")
 		return
-	if not shader_text.contains("p.z -= travel_z_offset;"):
-		_fail("Shader no longer subtracts travel_z_offset from p.z!")
+	if not shader_text.contains("z_pat = local_z - travel_z_offset"):
+		_fail("Shader no longer derives scrolling pattern space from local tunnel distance minus travel_z_offset!")
 		return
-	if not shader_text.contains("q.z += t;"):
-		_fail("Shader no longer adds ambient `t` to q.z!")
+	if not shader_text.contains("tunnel_local_space(p, local_cross, local_z)"):
+		_fail("Shader no longer derives geometry and material coordinates from the shared curved local frame!")
 		return
-	print("[TEST PASS] Shader still seeds d=0.0, uses p.z -= travel_z_offset, and q.z += t.")
+	if not shader_text.contains("CRAWL_DENSITY"):
+		_fail("Shader no longer carries an ambient crawl term!")
+		return
+	print("[TEST PASS] Shader seeds its march at 0.0, derives pattern travel from local_z, shares the curved local frame, and keeps the ambient crawl term.")
 
 	scene.debug_force_travel_speed = FortressStage.TRAVEL_SPEED_CRUISE
 	var offset_a = scene.travel_z_offset
